@@ -1,0 +1,20 @@
+[GH #618]
+Constexpr assignment from a value-initialized temporary and unions
+
+Zero-initialization makes the first named member of each union subobject
+active.  When the constexpr interpreter zero-initialized a class object, it
+recorded the active member of each union subobject and then cleared that
+record again, so a union inside a value-initialized temporary had no active
+member.  Assigning such a temporary to an object in constant evaluation
+therefore left the object's unions with no active member.  For example, with
+--c++20:
+
+  struct R { union { int a; long b; }; };
+  constexpr int f() {
+    R x;
+    x = R();
+    return x.a;
+  }
+  static_assert(f() == 0);   // Previously not a constant.
+
+This is now fixed.
