@@ -1,0 +1,27 @@
+fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_version 999999 Test_name.c
+"Test_name.c", line 9: error: static assertion failed with ""
+  static_assert(sizeof(+X().e) == sizeof(int), "");
+  ^
+"Test_name.c", line 9: note: the final comparison was 8 == 4
+  static_assert(sizeof(+X().e) == sizeof(int), "");
+                               ^
+
+"Test_name.c", line 10: error: static assertion failed with ""
+  static_assert(sizeof(X().e + 1) == sizeof(int), "");
+  ^
+"Test_name.c", line 10: note: the final comparison was 8 == 4
+  static_assert(sizeof(X().e + 1) == sizeof(int), "");
+                                  ^
+
+"Test_name.c", line 11: error: static assertion failed with ""
+  static_assert(sizeof(true ? X().e : 0) == sizeof(int), "");
+  ^
+"Test_name.c", line 11: note: the final comparison was 8 == 4
+  static_assert(sizeof(true ? X().e : 0) == sizeof(int), "");
+                                         ^
+
+"Test_name.c", line 13: error: identifier "__LONG_LONG_MAX__" is undefined
+  enum E : long long { a = __LONG_LONG_MAX__ };
+                           ^
+
+4 errors detected in the compilation of "Test_name.c".

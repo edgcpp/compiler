@@ -1,0 +1,26 @@
+cpfe -DTEST_NUMBER=1 --c++23 Test_name.c
+"Test_name.c", line 69: warning: expression has no effect
+    (auto(i));
+    ^
+
+"Test_name.c", line 70: warning: expression has no effect
+    (auto(q))[0];
+    ^
+
+"Test_name.c", line 39: error: "DBL" is ambiguous
+  auto v5 = auto{gi} + (DBL)gd; 
+                        ^
+
+"Test_name.c", line 41: error: "BOOL" is ambiguous
+  bool b1 = auto{gb} && !((BOOL)gb); 
+                           ^
+
+"Test_name.c", line 42: error: "INT" is ambiguous
+  int b2 = (auto{gb}) ? -(auto{gi}) : (~((INT)gi)); 
+                                          ^
+
+"Test_name.c", line 63: error: "DBL" is ambiguous
+  auto c1 = (DBL)(fn(), gd); 
+             ^
+
+4 errors detected in the compilation of "Test_name.c".

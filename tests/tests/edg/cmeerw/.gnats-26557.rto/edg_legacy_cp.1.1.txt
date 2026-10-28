@@ -1,0 +1,34 @@
+edg-first-stage-il -DTEST_NUMBER=1 --no_il_lower --il_display --sys_include=$EDG_BASE/include --c++20 Test_name.c
+func-scope statement#1
+position.seq:            218
+kind:                    stmk_goto
+label:                   func-scope label#1: label done
+lifetime:                func-scope object-lifetime#1
+
+func-scope statement#2
+position.seq:            219
+kind:                    stmk_label
+label:                   func-scope label#1: label done
+lifetime:                func-scope object-lifetime#1
+
+func-scope statement#3
+kind:                    stmk_coroutine
+final_suspend_label:     func-scope label#2
+get_return_object_call:  func-scope expr-node#1
+position.seq:            237
+body_generated:          TRUE
+
+func-scope statement#4
+position.seq:            240
+kind:                    stmk_coroutine_return
+
+func-scope statement#5
+kind:                    stmk_goto
+label:                   func-scope label#2
+lifetime:                func-scope object-lifetime#2
+
+func-scope statement#6
+kind:                    stmk_label
+label:                   func-scope label#2
+lifetime:                func-scope object-lifetime#2
+

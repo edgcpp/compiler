@@ -1,0 +1,48 @@
+eccp -DTEST_NUMBER=2 --c++26 -tused Test_name.c
+"Test_name.c", line 230: error: fold expression does not refer to a parameter pack
+        n += x + (rest + ...) + e;
+                         ^
+          detected during:
+            expansion of element 1 of the expansion statement at line 229
+            instantiation of "int dependent_init_statement_binding_pack::f(T) [with T=int]" at line 234
+
+"Test_name.c", line 230: error: fold expression does not refer to a parameter pack
+        n += x + (rest + ...) + e;
+                         ^
+          detected during:
+            expansion of element 2 of the expansion statement at line 229
+            instantiation of "int dependent_init_statement_binding_pack::f(T) [with T=int]" at line 234
+
+"Test_name.c", line 250: error: fold expression does not refer to a parameter pack
+          n += x + (rest + ...) + e + e2;
+                           ^
+          detected during:
+            expansion of element 1 of the expansion statement at line 249
+            expansion of element 1 of the expansion statement at line 248
+            instantiation of "int dependent_nested_init_statement_binding_pack::f(T) [with T=int]" at line 255
+
+"Test_name.c", line 250: error: fold expression does not refer to a parameter pack
+          n += x + (rest + ...) + e + e2;
+                           ^
+          detected during:
+            expansion of element 2 of the expansion statement at line 249
+            expansion of element 1 of the expansion statement at line 248
+            instantiation of "int dependent_nested_init_statement_binding_pack::f(T) [with T=int]" at line 255
+
+"Test_name.c", line 250: error: fold expression does not refer to a parameter pack
+          n += x + (rest + ...) + e + e2;
+                           ^
+          detected during:
+            expansion of element 1 of the expansion statement at line 249
+            expansion of element 2 of the expansion statement at line 248
+            instantiation of "int dependent_nested_init_statement_binding_pack::f(T) [with T=int]" at line 255
+
+"Test_name.c", line 250: error: fold expression does not refer to a parameter pack
+          n += x + (rest + ...) + e + e2;
+                           ^
+          detected during:
+            expansion of element 2 of the expansion statement at line 249
+            expansion of element 2 of the expansion statement at line 248
+            instantiation of "int dependent_nested_init_statement_binding_pack::f(T) [with T=int]" at line 255
+
+6 errors detected in the compilation of "Test_name.c".

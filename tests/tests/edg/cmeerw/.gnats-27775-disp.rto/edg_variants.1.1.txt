@@ -1,0 +1,219 @@
+edg-first-stage-il -DTEST_NUMBER=1 --c++26 --no_il_lower --il_display Test_name.c
+file-scope variable#1
+  name:                  file-scope id-name#1: "t0"
+  enclosing_routine:     file-scope routine#1: f
+next:                    file-scope variable#2: tx
+type:                    file-scope type#1: <unnamed#1>
+container:               file-scope variable#3
+storage_class:           sc_static
+init_kind:               initk_none
+
+file-scope variable#2
+  name:                  file-scope id-name#2: "tx"
+  enclosing_routine:     file-scope routine#1: f
+next:                    file-scope variable#4: tl
+type:                    file-scope type#1: <unnamed#1>
+container:               file-scope variable#3
+storage_class:           sc_static
+is_pack:                 TRUE
+init_kind:               initk_none
+
+file-scope variable#4
+  name:                  file-scope id-name#3: "tl"
+  enclosing_routine:     file-scope routine#1: f
+next:                    NULL
+type:                    file-scope type#1: <unnamed#1>
+container:               file-scope variable#3
+storage_class:           sc_static
+init_kind:               initk_none
+
+file-scope variable#3
+  enclosing_routine:     file-scope routine#1: f
+next:                    file-scope variable#1: t0
+type:                    file-scope type#2: auto
+bindings:                file-scope variable#1
+storage_class:           sc_static
+init_kind:               initk_function_local
+
+file-scope variable#5
+  name:                  file-scope id-name#1: "t0"
+  enclosing_routine:     file-scope routine#2: f
+next:                    file-scope variable#6: tx
+type:                    file-scope type#3: char
+container:               file-scope variable#7
+storage_class:           sc_static
+init_kind:               initk_binding
+
+file-scope variable#8
+  name:                  file-scope id-name#2: "tx"
+  enclosing_routine:     file-scope routine#2: f
+next:                    file-scope variable#9: tx
+type:                    file-scope type#4: int
+container:               file-scope variable#7
+storage_class:           sc_static
+is_pack_element:         TRUE
+init_kind:               initk_binding
+
+file-scope variable#9
+  name:                  file-scope id-name#2: "tx"
+  enclosing_routine:     file-scope routine#2: f
+next:                    NULL
+type:                    file-scope type#4: int
+container:               file-scope variable#7
+storage_class:           sc_static
+is_pack_element:         TRUE
+init_kind:               initk_binding
+
+file-scope variable#10
+  name:                  file-scope id-name#3: "tl"
+  enclosing_routine:     file-scope routine#2: f
+next:                    file-scope variable#8: tx
+type:                    file-scope type#5: long
+container:               file-scope variable#7
+storage_class:           sc_static
+init_kind:               initk_binding
+
+file-scope variable#7
+  enclosing_routine:     file-scope routine#2: f
+next:                    file-scope variable#5: t0
+type:                    file-scope type#6: C
+bindings:                file-scope variable#5
+storage_class:           sc_static
+init_kind:               initk_function_local
+
+file-scope variable#6
+  name:                  file-scope id-name#2: "tx"
+  enclosing_routine:     file-scope routine#2: f
+next:                    file-scope variable#10: tl
+type:                    file-scope type#7: auto
+container:               file-scope variable#7
+storage_class:           sc_static
+is_pack:                 TRUE
+init_kind:               initk_none
+
+func-scope variable#1
+  name:                  file-scope id-name#4: "t"
+  enclosing_routine:     file-scope routine#1: f
+next:                    func-scope variable#2: c
+type:                    file-scope type#8: T#(1,1)
+storage_class:           sc_auto
+init_kind:               initk_none
+
+func-scope variable#2
+  name:                  file-scope id-name#5: "c"
+  enclosing_routine:     file-scope routine#1: f
+next:                    NULL
+type:                    file-scope type#6: C
+storage_class:           sc_auto
+init_kind:               initk_none
+
+func-scope variable#3
+  name:                  file-scope id-name#6: "c0"
+  enclosing_routine:     file-scope routine#1: f
+next:                    func-scope variable#4: cx
+type:                    file-scope type#3: char
+container:               func-scope variable#5
+storage_class:           sc_auto
+init_kind:               initk_binding
+
+func-scope variable#4
+  name:                  file-scope id-name#7: "cx"
+  enclosing_routine:     file-scope routine#1: f
+next:                    func-scope variable#6: cl
+type:                    file-scope type#1: <unnamed#1>
+container:               func-scope variable#5
+storage_class:           sc_auto
+is_pack:                 TRUE
+init_kind:               initk_none
+
+func-scope variable#6
+  name:                  file-scope id-name#8: "cl"
+  enclosing_routine:     file-scope routine#1: f
+next:                    NULL
+type:                    file-scope type#5: long
+container:               func-scope variable#5
+storage_class:           sc_auto
+init_kind:               initk_binding
+
+func-scope variable#5
+  enclosing_routine:     file-scope routine#1: f
+next:                    func-scope variable#3: c0
+type:                    file-scope type#6: C
+bindings:                func-scope variable#3
+storage_class:           sc_auto
+init_kind:               initk_dynamic
+dynamic:                 func-scope dynamic-init#1
+
+func-scope variable#7
+  name:                  file-scope id-name#4: "t"
+  enclosing_routine:     file-scope routine#2: f
+next:                    func-scope variable#8: c
+type:                    file-scope type#6: C
+storage_class:           sc_auto
+init_kind:               initk_none
+
+func-scope variable#8
+  name:                  file-scope id-name#5: "c"
+  enclosing_routine:     file-scope routine#2: f
+next:                    NULL
+type:                    file-scope type#6: C
+storage_class:           sc_auto
+init_kind:               initk_none
+
+func-scope variable#9
+  name:                  file-scope id-name#6: "c0"
+  enclosing_routine:     file-scope routine#2: f
+next:                    func-scope variable#10: cx
+type:                    file-scope type#3: char
+container:               func-scope variable#11
+storage_class:           sc_auto
+init_kind:               initk_binding
+
+func-scope variable#12
+  name:                  file-scope id-name#7: "cx"
+  enclosing_routine:     file-scope routine#2: f
+next:                    func-scope variable#13: cx
+type:                    file-scope type#4: int
+container:               func-scope variable#11
+storage_class:           sc_auto
+is_pack_element:         TRUE
+init_kind:               initk_binding
+
+func-scope variable#13
+  name:                  file-scope id-name#7: "cx"
+  enclosing_routine:     file-scope routine#2: f
+next:                    NULL
+type:                    file-scope type#4: int
+container:               func-scope variable#11
+storage_class:           sc_auto
+is_pack_element:         TRUE
+init_kind:               initk_binding
+
+func-scope variable#14
+  name:                  file-scope id-name#8: "cl"
+  enclosing_routine:     file-scope routine#2: f
+next:                    func-scope variable#12: cx
+type:                    file-scope type#5: long
+container:               func-scope variable#11
+storage_class:           sc_auto
+init_kind:               initk_binding
+
+func-scope variable#11
+  enclosing_routine:     file-scope routine#2: f
+next:                    func-scope variable#9: c0
+type:                    file-scope type#6: C
+bindings:                func-scope variable#9
+storage_class:           sc_auto
+init_kind:               initk_dynamic
+dynamic:                 func-scope dynamic-init#2
+
+func-scope variable#10
+  name:                  file-scope id-name#7: "cx"
+  enclosing_routine:     file-scope routine#2: f
+next:                    func-scope variable#14: cl
+type:                    file-scope type#9: auto
+container:               func-scope variable#11
+storage_class:           sc_auto
+is_pack:                 TRUE
+init_kind:               initk_none
+

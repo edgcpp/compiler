@@ -1,0 +1,21 @@
+edg-first-stage-il -DTEST_NUMBER=2 --il_display --c++17 --g++ -DARRAY Test_name.c
+file-scope expr-node#1
+type:                    file-scope type#1: unsigned long
+constant:                file-scope constant#1: 4UL
+
+func-scope expr-node#1
+type:                    file-scope type#1: unsigned long
+constant:                file-scope constant#2: 10UL
+
+func-scope expr-node#2
+type:                    file-scope type#2: align_val_t
+constant:                file-scope constant#3: (align_val_t)32UL
+
+func-scope expr-node#3
+type:                    file-scope type#3: const nothrow_t &
+constant:                file-scope constant#4: nothrow
+
+func-scope expr-node#4
+type:                    file-scope type#1: unsigned long
+constant:                file-scope constant#5: 32UL
+

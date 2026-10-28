@@ -1,0 +1,70 @@
+fe_only -DTEST_NUMBER=1 --c++17 --gnu_version 150200 Test_name.c
+"Test_name.c", line 24: error: too many initializer values
+  RV v1 = RV{1, 2, 3, 4};
+                ^
+
+"Test_name.c", line 25: error: too many initializer values
+  const V &v2{1, 2, 3, 4};
+                 ^
+
+"Test_name.c", line 26: error: too many initializer values
+  auto &&v3 = RV{1, 2, 3, 4};
+                    ^
+
+"Test_name.c", line 27: error: too many initializer values
+  auto &&v4 = RRV{1, 2, 3, 4};
+                     ^
+
+"Test_name.c", line 28: error: too many initializer values
+  V &&v5{1, 2, 3, 4};
+            ^
+
+"Test_name.c", line 32: error: too many initializer values
+  static_assert(same<decltype((RV{1, 2, 3, 4})), RV>::value, "");
+                                     ^
+
+"Test_name.c", line 32: error: static assertion failed with ""
+  static_assert(same<decltype((RV{1, 2, 3, 4})), RV>::value, "");
+  ^
+
+"Test_name.c", line 33: error: too many initializer values
+  static_assert(same<decltype((RRV{1, 2, 3, 4})), RRV>::value, "");
+                                      ^
+
+"Test_name.c", line 33: error: static assertion failed with ""
+  static_assert(same<decltype((RRV{1, 2, 3, 4})), RRV>::value, "");
+  ^
+
+"Test_name.c", line 35: error: too many initializer values
+  static_assert(is_lvalue(RV{1, 2, 3, 4}) && !is_lvalue(RRV{1, 2, 3, 4}), "");
+                                ^
+
+"Test_name.c", line 35: error: too many initializer values
+  static_assert(is_lvalue(RV{1, 2, 3, 4}) && !is_lvalue(RRV{1, 2, 3, 4}), "");
+                                                               ^
+
+"Test_name.c", line 37: error: too many initializer values
+    auto &&a = RV{i, 2, 3, 4};
+                     ^
+
+"Test_name.c", line 38: error: too many initializer values
+    const V &b{1, i, 3, 4};
+                  ^
+
+"Test_name.c", line 40: error: too many initializer values
+    auto &&d = RRV{1, 2, i, 4};
+                      ^
+
+"Test_name.c", line 41: error: too many initializer values
+    V &&e{1, 2, 3, i};
+             ^
+
+"Test_name.c", line 44: error: too many initializer values
+           size(RV{1, 2, 3, i}) + size(RRV{i, 2, 3, 4});
+                      ^
+
+"Test_name.c", line 44: error: too many initializer values
+           size(RV{1, 2, 3, i}) + size(RRV{i, 2, 3, 4});
+                                              ^
+
+17 errors detected in the compilation of "Test_name.c".

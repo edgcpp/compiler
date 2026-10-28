@@ -1,0 +1,15 @@
+array-new-aligned-throw-delete.sft.cpp:rp:-DTEST_NUMBER=1 --c++17:ABORT(COMPILE):
+array-new-aligned-throw-delete.sft.cpp:rp:-DTEST_NUMBER=2 --c++20:ABORT(COMPILE):
+gh-183.sft.cpp:fp:-DTEST_NUMBER=1 --c++17:PASS:
+gh-224.sft.cpp:fp:-DTEST_NUMBER=1 --c++20 --g++ --gnu_version=150200:ABORT:Constant evaluation of GNU vector objects and their elements.
+gh-224.sft.cpp:fp:-DTEST_NUMBER=2 --c++20 --clang --clang_version=220100:ABORT:Constant evaluation of GNU vector objects and their elements.
+gh-470.sft.cpp:fp:-DTEST_NUMBER=2 --c++20 --g++ --gnu_version=130300 -DHIDDEN=1:PASS:
+gh-470.sft.cpp:fp:-DTEST_NUMBER=3 --c++20 --g++ --gnu_version=150200 -DHIDDEN=1:PASS:
+gh-470.sft.cpp:fp:-DTEST_NUMBER=5 --c++20 --clang --clang_version=160000 -DHIDDEN=1:PASS:
+gh-470.sft.cpp:fp:-DTEST_NUMBER=7 --ms_c++20 --microsoft_version=1944 -DHIDDEN=1:PASS:
+gh-536.sft.cpp:rp:-DTEST_NUMBER=1 --c++17 --g++ --gnu_version=150000:PASS:
+gh-536.sft.cpp:rp:-DTEST_NUMBER=2 --c++17 --g++ --gnu_version=150000 -tused:PASS:
+gh-536.sft.cpp:rp:-DTEST_NUMBER=3 --c++17 --clang --clang_version=190100:PASS:
+gh-642.sft.cpp:fp:-DTEST_NUMBER=4 --ms_c++20 --microsoft_version 1952:PASS:
+gh-725-il.sft.cpp:fp:-DTEST_NUMBER=1 --c++11:PASS:
+spaceship-nan-eval-order.sft.cpp:rp:-DTEST_NUMBER=1:ABORT(COMPILE):

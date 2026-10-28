@@ -1,0 +1,74 @@
+fe_only -DTEST_NUMBER=1 --c++14 Test_name.c
+"Test_name.c", line 20: error: identifier "__underlying_type" is undefined
+    static_assert(is_same<__underlying_type(C), unsigned>::value, "const");
+                          ^
+
+"Test_name.c", line 20: error: static assertion failed with "const"
+    static_assert(is_same<__underlying_type(C), unsigned>::value, "const");
+    ^
+
+"Test_name.c", line 23: error: identifier "__underlying_type" is undefined
+    static_assert(is_same<__underlying_type(V), unsigned>::value, "volatile");
+                          ^
+
+"Test_name.c", line 23: error: static assertion failed with "volatile"
+    static_assert(is_same<__underlying_type(V), unsigned>::value, "volatile");
+    ^
+
+"Test_name.c", line 26: error: identifier "__underlying_type" is undefined
+    static_assert(is_same<__underlying_type(CV), unsigned>::value,
+                          ^
+
+"Test_name.c", line 26: error: static assertion failed with "const volatile"
+    static_assert(is_same<__underlying_type(CV), unsigned>::value,
+    ^
+
+"Test_name.c", line 34: error: identifier "__underlying_type" is undefined
+    static_assert(is_same<__underlying_type(E), unsigned>::value, "typedef");
+                          ^
+
+"Test_name.c", line 34: error: static assertion failed with "typedef"
+    static_assert(is_same<__underlying_type(E), unsigned>::value, "typedef");
+    ^
+
+"Test_name.c", line 38: error: identifier "__underlying_type" is undefined
+    static_assert(is_same<__underlying_type(F), unsigned>::value,
+                          ^
+
+"Test_name.c", line 38: error: static assertion failed with "qualified typedef"
+    static_assert(is_same<__underlying_type(F), unsigned>::value,
+    ^
+
+"Test_name.c", line 42: error: identifier "__underlying_type" is undefined
+    static_assert(is_same<__underlying_type(G), unsigned>::value,
+                          ^
+
+"Test_name.c", line 42: error: static assertion failed with "qualified typedef use"
+    static_assert(is_same<__underlying_type(G), unsigned>::value,
+    ^
+
+"Test_name.c", line 47: error: identifier "__underlying_type" is undefined
+    static_assert(is_same<__underlying_type(H), unsigned>::value,
+                          ^
+
+"Test_name.c", line 47: error: static assertion failed with "mixed qualified typedef"
+    static_assert(is_same<__underlying_type(H), unsigned>::value,
+    ^
+
+"Test_name.c", line 82: error: identifier "__underlying_type" is undefined
+        is_same<__underlying_type(S<const unsigned>::E), unsigned>::value,
+                ^
+
+"Test_name.c", line 81: error: static assertion failed with "dependent type"
+    static_assert(
+    ^
+
+"Test_name.c", line 108: error: identifier "__underlying_type" is undefined
+    static_assert(is_same<__underlying_type(V<unsigned>::E), unsigned>::value,
+                          ^
+
+"Test_name.c", line 108: error: static assertion failed with "const dependent type"
+    static_assert(is_same<__underlying_type(V<unsigned>::E), unsigned>::value,
+    ^
+
+18 errors detected in the compilation of "Test_name.c".

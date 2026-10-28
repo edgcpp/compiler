@@ -1,0 +1,22 @@
+edg-first-stage-il -DTEST_NUMBER=1 --il_display --no_il_lower --c++11 Test_name.c
+func-scope constant#1
+type:                    file-scope type#1: <unnamed#1>
+kind:                    ck_template_param
+kind:                    tpck_template_ref
+con:                     file-scope constant#1: f
+arg_list:                
+  constant:              file-scope constant#2: temp(T#(1,1)):(<zero-init>)
+  explicitly_specified:  TRUE
+  is_pack:               TRUE
+
+func-scope expr-node#1
+type:                    file-scope type#1: <unnamed#1>
+kind:                    enk_constant
+constant:                func-scope constant#1: value_init_pack::f<temp(T#(1,1)):(<zero-init>)...>
+
+func-scope expr-node#2
+type:                    file-scope type#1: <unnamed#1>
+kind:                    enk_operation
+operation.kind:          eok_call
+operands:                func-scope expr-node#1
+

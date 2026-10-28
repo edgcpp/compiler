@@ -1,0 +1,14 @@
+cpfe -DTEST_NUMBER=1 --module_import_diagnostics -d-module_report --c++20 --gnu_version=120000 --modules --module_interface foo.ixx
+"foo.ixx", line 6: error: identifier "__float80" is undefined
+  export __float80 f80_id(__float80 v) { return v; }
+         ^
+
+"foo.ixx", line 6: error: identifier "__float80" is undefined
+  export __float80 f80_id(__float80 v) { return v; }
+                          ^
+
+"foo.ixx", line 24: error: identifier "__float80" is undefined
+    __float80 e;
+    ^
+
+3 errors detected in the compilation of "foo.ixx".
