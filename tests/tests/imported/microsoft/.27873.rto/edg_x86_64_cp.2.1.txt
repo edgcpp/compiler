@@ -1,0 +1,6 @@
+cpfe -DTEST_NUMBER=2 --microsoft_v 1944 --ms_c++23 Test_name.c
+"Test_name.c", line 4: error: attribute "noreturn" does not apply here
+  auto a = [] [[noreturn]](auto z)  [[noreturn]] { throw z; } ; typedef decltype(a) __T1;
+                                      ^
+
+1 error detected in the compilation of "Test_name.c".

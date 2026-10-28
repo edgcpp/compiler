@@ -1,0 +1,120 @@
+eccp -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_diagnostics --c++20 Test_name.c
+"./opt/pr94589-5.C", line 11: warning: unknown attribute "noipa"
+  __attribute__((noipa)) bool f3 (double i, double j) { auto c = i <=> j; return c > 0; }
+                 ^
+
+"./opt/pr94589-5.C", line 12: warning: unknown attribute "noipa"
+  __attribute__((noipa)) bool f4 (double i, double j) { auto c = i <=> j; return c < 0; }
+                 ^
+
+"./opt/pr94589-5.C", line 13: warning: unknown attribute "noipa"
+  __attribute__((noipa)) bool f5 (double i, double j) { auto c = i <=> j; return c >= 0; }
+                 ^
+
+"./opt/pr94589-5.C", line 14: warning: unknown attribute "noipa"
+  __attribute__((noipa)) bool f6 (double i, double j) { auto c = i <=> j; return c <= 0; }
+                 ^
+
+"./opt/pr94589-5.C", line 15: warning: unknown attribute "noipa"
+  __attribute__((noipa)) bool f7 (double i, double j) { auto c = i <=> j; return c == std::partial_ordering::less; }
+                 ^
+
+"./opt/pr94589-5.C", line 16: warning: unknown attribute "noipa"
+  __attribute__((noipa)) bool f8 (double i, double j) { auto c = i <=> j; return c != std::partial_ordering::less; }
+                 ^
+
+"./opt/pr94589-5.C", line 17: warning: unknown attribute "noipa"
+  __attribute__((noipa)) bool f11 (double i, double j) { auto c = i <=> j; return c == std::partial_ordering::greater; }
+                 ^
+
+"./opt/pr94589-5.C", line 18: warning: unknown attribute "noipa"
+  __attribute__((noipa)) bool f12 (double i, double j) { auto c = i <=> j; return c != std::partial_ordering::greater; }
+                 ^
+
+"./opt/pr94589-5.C", line 19: warning: unknown attribute "noipa"
+  __attribute__((noipa)) bool f15 (double i) { auto c = i <=> 5.0; return c > 0; }
+                 ^
+
+"./opt/pr94589-5.C", line 20: warning: unknown attribute "noipa"
+  __attribute__((noipa)) bool f16 (double i) { auto c = i <=> 5.0; return c < 0; }
+                 ^
+
+"./opt/pr94589-5.C", line 21: warning: unknown attribute "noipa"
+  __attribute__((noipa)) bool f17 (double i) { auto c = i <=> 5.0; return c >= 0; }
+                 ^
+
+"./opt/pr94589-5.C", line 22: warning: unknown attribute "noipa"
+  __attribute__((noipa)) bool f18 (double i) { auto c = i <=> 5.0; return c <= 0; }
+                 ^
+
+"./opt/pr94589-5.C", line 23: warning: unknown attribute "noipa"
+  __attribute__((noipa)) bool f19 (double i) { auto c = i <=> 5.0; return c == std::partial_ordering::less; }
+                 ^
+
+"./opt/pr94589-5.C", line 24: warning: unknown attribute "noipa"
+  __attribute__((noipa)) bool f20 (double i) { auto c = i <=> 5.0; return c != std::partial_ordering::less; }
+                 ^
+
+"./opt/pr94589-5.C", line 25: warning: unknown attribute "noipa"
+  __attribute__((noipa)) bool f23 (double i) { auto c = i <=> 5.0; return c == std::partial_ordering::greater; }
+                 ^
+
+"./opt/pr94589-5.C", line 26: warning: unknown attribute "noipa"
+  __attribute__((noipa)) bool f24 (double i) { auto c = i <=> 5.0; return c != std::partial_ordering::greater; }
+                 ^
+
+"./opt/pr94589-6.C", line 7: warning: unknown attribute "noipa"
+  __attribute__((noipa)) bool f1 (double i, double j) { auto c = i <=> j; return c == 0; }
+                 ^
+
+"./opt/pr94589-6.C", line 8: warning: unknown attribute "noipa"
+  __attribute__((noipa)) bool f2 (double i, double j) { auto c = i <=> j; return c != 0; }
+                 ^
+
+"./opt/pr94589-6.C", line 9: warning: unknown attribute "noipa"
+  __attribute__((noipa)) bool f9 (double i, double j) { auto c = i <=> j; return c == std::partial_ordering::equivalent; }
+                 ^
+
+"./opt/pr94589-6.C", line 10: warning: unknown attribute "noipa"
+  __attribute__((noipa)) bool f10 (double i, double j) { auto c = i <=> j; return c != std::partial_ordering::equivalent; }
+                 ^
+
+"./opt/pr94589-6.C", line 11: warning: unknown attribute "noipa"
+  __attribute__((noipa)) bool f13 (double i) { auto c = i <=> 5.0; return c == 0; }
+                 ^
+
+"./opt/pr94589-6.C", line 12: warning: unknown attribute "noipa"
+  __attribute__((noipa)) bool f14 (double i) { auto c = i <=> 5.0; return c != 0; }
+                 ^
+
+"./opt/pr94589-6.C", line 13: warning: unknown attribute "noipa"
+  __attribute__((noipa)) bool f21 (double i) { auto c = i <=> 5.0; return c == std::partial_ordering::equivalent; }
+                 ^
+
+"./opt/pr94589-6.C", line 14: warning: unknown attribute "noipa"
+  __attribute__((noipa)) bool f22 (double i) { auto c = i <=> 5.0; return c != std::partial_ordering::equivalent; }
+                 ^
+
+"./opt/pr94589-6.C", line 15: warning: unknown attribute "noipa"
+  __attribute__((noipa)) bool f25 (double i, double j) { auto c = i <=> j; return c == std::partial_ordering::unordered; }
+                 ^
+
+"./opt/pr94589-6.C", line 16: warning: unknown attribute "noipa"
+  __attribute__((noipa)) bool f26 (double i, double j) { auto c = i <=> j; return c != std::partial_ordering::unordered; }
+                 ^
+
+"./opt/pr94589-6.C", line 17: warning: unknown attribute "noipa"
+  __attribute__((noipa)) bool f27 (double i) { auto c = i <=> 5.0; return c == std::partial_ordering::unordered; }
+                 ^
+
+"./opt/pr94589-6.C", line 18: warning: unknown attribute "noipa"
+  __attribute__((noipa)) bool f28 (double i) { auto c = i <=> 5.0; return c != std::partial_ordering::unordered; }
+                 ^
+
+"./opt/pr94589-5.C", line 11 (col. 60): internal error: assertion failed at: "c_gen_be.c", line <suppressed> in dump_boolean_controlling_expression
+
+
+1 catastrophic error detected in the compilation of "Test_name.c".
+Compilation aborted.
+Aborted
+eccp: front end returned an exit status of 134

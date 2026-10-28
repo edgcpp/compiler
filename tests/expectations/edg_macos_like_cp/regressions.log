@@ -1,0 +1,9 @@
+gh-224.sft.cpp:fp:-DTEST_NUMBER=1 --c++20 --g++ --gnu_version=150200:FAIL:Constant evaluation of GNU vector objects and their elements.
+gh-224.sft.cpp:fp:-DTEST_NUMBER=2 --c++20 --clang --clang_version=220100:FAIL:Constant evaluation of GNU vector objects and their elements.
+gh-536-negative.sft.cpp:fn:-DTEST_NUMBER=1 --c++17 --g++ --gnu_version=150000 -tused:REQUIREMENTS NOT MET:Diagnostics for instances of "__thread" variable templates
+gh-536-negative.sft.cpp:fn:-DTEST_NUMBER=2 --c++17 --clang --clang_version=190100 -tused:REQUIREMENTS NOT MET:Diagnostics for instances of "__thread" variable templates
+gh-536.sft.cpp:rp:-DTEST_NUMBER=1 --c++17 --g++ --gnu_version=150000:REQUIREMENTS NOT MET:Instances of "__thread" variable templates are thread-local
+gh-536.sft.cpp:rp:-DTEST_NUMBER=2 --c++17 --g++ --gnu_version=150000 -tused:REQUIREMENTS NOT MET:Instances of "__thread" variable templates are thread-local
+gh-536.sft.cpp:rp:-DTEST_NUMBER=3 --c++17 --clang --clang_version=190100:REQUIREMENTS NOT MET:Instances of "__thread" variable templates are thread-local
+gh-90-vector.sft.cpp:fp:-DTEST_NUMBER=1 --g++ --gnu_version=150200:FAIL:
+gh-90-vector.sft.cpp:fp:-DTEST_NUMBER=2 --clang --clang_version=190100:FAIL:

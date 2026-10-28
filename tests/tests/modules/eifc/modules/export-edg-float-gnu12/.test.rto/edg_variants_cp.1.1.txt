@@ -1,0 +1,30 @@
+cpfe -DTEST_NUMBER=1 --module_import_diagnostics -d-module_report --c++20 --gnu_version=120000 --modules --module_interface foo.ixx
+"foo.ixx", line 7: error: identifier "__float128" is undefined
+  export __float128 quad(__float128 v) { return v * 4; }
+         ^
+
+"foo.ixx", line 7: error: identifier "__float128" is undefined
+  export __float128 quad(__float128 v) { return v * 4; }
+                         ^
+
+"foo.ixx", line 13: error: declaration is incompatible with overloaded function "kind" (declared at line 10)
+  export constexpr int kind(__float128) { return 4; }
+                       ^
+
+"foo.ixx", line 13: error: identifier "__float128" is undefined
+  export constexpr int kind(__float128) { return 4; }
+                            ^
+
+"foo.ixx", line 13: error: expected a ";"
+  export constexpr int kind(__float128) { return 4; }
+                                        ^
+
+"foo.ixx", line 26: warning: parsing restarts here after previous syntax error
+  };
+   ^
+
+"foo.ixx", line 28: error: "__float128" is not a type name
+  export using quad_t = __float128;
+                        ^
+
+6 errors detected in the compilation of "foo.ixx".

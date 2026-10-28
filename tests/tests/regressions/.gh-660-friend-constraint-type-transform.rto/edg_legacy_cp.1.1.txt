@@ -1,0 +1,373 @@
+fe_only -DTEST_NUMBER=1 --c++20 Test_name.c
+"Test_name.c", line 11: error: this operator cannot appear at the top level (without parentheses) in a requires-clause
+    requires __is_base_of(C, __remove_cvref(T))
+                         ^
+
+"Test_name.c", line 11: error: type name is not allowed
+    requires __is_base_of(C, __remove_cvref(T))
+                          ^
+
+"Test_name.c", line 11: error: type name is not allowed
+    requires __is_base_of(C, __remove_cvref(T))
+                                            ^
+
+"Test_name.c", line 11: error: identifier "__remove_cvref" is undefined
+    requires __is_base_of(C, __remove_cvref(T))
+                             ^
+
+"Test_name.c", line 11: error: identifier "__is_base_of" is undefined
+    requires __is_base_of(C, __remove_cvref(T))
+             ^
+
+"Test_name.c", line 16: error: this operator cannot appear at the top level (without parentheses) in a requires-clause
+    requires __is_base_of(C, __decay(T))
+                         ^
+
+"Test_name.c", line 16: error: type name is not allowed
+    requires __is_base_of(C, __decay(T))
+                          ^
+
+"Test_name.c", line 16: error: type name is not allowed
+    requires __is_base_of(C, __decay(T))
+                                     ^
+
+"Test_name.c", line 16: error: identifier "__decay" is undefined
+    requires __is_base_of(C, __decay(T))
+                             ^
+
+"Test_name.c", line 16: error: identifier "__is_base_of" is undefined
+    requires __is_base_of(C, __decay(T))
+             ^
+
+"Test_name.c", line 19: error: this operator cannot appear at the top level (without parentheses) in a requires-clause
+    requires __is_base_of(C, __remove_reference(T &&))
+                         ^
+
+"Test_name.c", line 19: error: type name is not allowed
+    requires __is_base_of(C, __remove_reference(T &&))
+                          ^
+
+"Test_name.c", line 19: error: type name is not allowed
+    requires __is_base_of(C, __remove_reference(T &&))
+                                                ^
+
+"Test_name.c", line 19: error: expected an expression
+    requires __is_base_of(C, __remove_reference(T &&))
+                                                    ^
+
+"Test_name.c", line 19: error: identifier "__remove_reference" is undefined
+    requires __is_base_of(C, __remove_reference(T &&))
+                             ^
+
+"Test_name.c", line 19: error: identifier "__is_base_of" is undefined
+    requires __is_base_of(C, __remove_reference(T &&))
+             ^
+
+"Test_name.c", line 22: error: this operator cannot appear at the top level (without parentheses) in a requires-clause
+    requires __is_base_of(C, __remove_cvref(const T))
+                         ^
+
+"Test_name.c", line 22: error: type name is not allowed
+    requires __is_base_of(C, __remove_cvref(const T))
+                          ^
+
+"Test_name.c", line 22: error: expected an expression
+    requires __is_base_of(C, __remove_cvref(const T))
+                                            ^
+
+"Test_name.c", line 22: error: identifier "__remove_cvref" is undefined
+    requires __is_base_of(C, __remove_cvref(const T))
+                             ^
+
+"Test_name.c", line 22: error: identifier "__is_base_of" is undefined
+    requires __is_base_of(C, __remove_cvref(const T))
+             ^
+
+"Test_name.c", line 25: error: this operator cannot appear at the top level (without parentheses) in a requires-clause
+    requires __is_base_of(C, __remove_cvref(typename T::self))
+                         ^
+
+"Test_name.c", line 25: error: type name is not allowed
+    requires __is_base_of(C, __remove_cvref(typename T::self))
+                          ^
+
+"Test_name.c", line 25: error: type name is not allowed
+    requires __is_base_of(C, __remove_cvref(typename T::self))
+                                            ^
+
+"Test_name.c", line 25: error: identifier "__remove_cvref" is undefined
+    requires __is_base_of(C, __remove_cvref(typename T::self))
+                             ^
+
+"Test_name.c", line 25: error: identifier "__is_base_of" is undefined
+    requires __is_base_of(C, __remove_cvref(typename T::self))
+             ^
+
+"Test_name.c", line 35: error: no operator "!" matches these operands
+            operand types are: ! D
+  int x1 = !d;     // T = D&
+           ^
+"Test_name.c", line 12: note: substituting "<D &>" for function template "operator!" failed constraints
+    friend int operator!(T &&) { return 0; }
+               ^
+"Test_name.c", line 11: note: atomic constraint failed substitution
+    requires __is_base_of(C, __remove_cvref(T))
+             ^
+"Test_name.c", line 35: note: built-in operator!(<bool>) does not match because argument #1 does not match parameter
+  int x1 = !d;     // T = D&
+           ^
+
+"Test_name.c", line 36: error: no operator "!" matches these operands
+            operand types are: ! const D
+  int x2 = !cd;    // T = const D&
+           ^
+"Test_name.c", line 12: note: substituting "<const D &>" for function template "operator!" failed constraints
+    friend int operator!(T &&) { return 0; }
+               ^
+"Test_name.c", line 11: note: atomic constraint failed substitution
+    requires __is_base_of(C, __remove_cvref(T))
+             ^
+"Test_name.c", line 36: note: built-in operator!(<bool>) does not match because argument #1 does not match parameter
+  int x2 = !cd;    // T = const D&
+           ^
+
+"Test_name.c", line 37: error: no operator "!" matches these operands
+            operand types are: ! D
+  int x3 = !D();   // T = D
+           ^
+"Test_name.c", line 12: note: substituting "<D>" for function template "operator!" failed constraints
+    friend int operator!(T &&) { return 0; }
+               ^
+"Test_name.c", line 11: note: atomic constraint failed substitution
+    requires __is_base_of(C, __remove_cvref(T))
+             ^
+"Test_name.c", line 37: note: built-in operator!(<bool>) does not match because argument #1 does not match parameter
+  int x3 = !D();   // T = D
+           ^
+
+"Test_name.c", line 38: error: no operator "~" matches these operands
+            operand types are: ~ D
+  int x4 = ~d;
+           ^
+"Test_name.c", line 17: note: substituting "<D &>" for function template "operator~" failed constraints
+    friend int operator~(T &&) { return 0; }
+               ^
+"Test_name.c", line 16: note: atomic constraint failed substitution
+    requires __is_base_of(C, __decay(T))
+             ^
+"Test_name.c", line 38: note: built-in operator~(<promoted integral>) does not match because argument #1 does not match parameter
+  int x4 = ~d;
+           ^
+
+"Test_name.c", line 39: error: no operator "+" matches these operands
+            operand types are: + D
+  int x5 = +d;
+           ^
+"Test_name.c", line 20: note: substituting "<D &>" for function template "operator+" failed constraints
+    friend int operator+(T &&) { return 0; }
+               ^
+"Test_name.c", line 19: note: atomic constraint failed substitution
+    requires __is_base_of(C, __remove_reference(T &&))
+             ^
+"Test_name.c", line 39: note: built-in operator+(<promoted arithmetic>) does not match because argument #1 does not match parameter
+  int x5 = +d;
+           ^
+"Test_name.c", line 39: note: built-in operator+(<pointer>) does not match because argument #1 does not match parameter
+  int x5 = +d;
+           ^
+
+"Test_name.c", line 40: error: no operator "-" matches these operands
+            operand types are: - D
+  int x6 = -d;
+           ^
+"Test_name.c", line 23: note: substituting "<D &>" for function template "operator-" failed constraints
+    friend int operator-(T &&) { return 0; }
+               ^
+"Test_name.c", line 22: note: atomic constraint failed substitution
+    requires __is_base_of(C, __remove_cvref(const T))
+             ^
+"Test_name.c", line 40: note: built-in operator-(<promoted arithmetic>) does not match because argument #1 does not match parameter
+  int x6 = -d;
+           ^
+
+"Test_name.c", line 41: error: no operator "*" matches these operands
+            operand types are: * D
+  int x7 = *D();   // T::self is D&
+           ^
+"Test_name.c", line 26: note: substituting "<D>" for function template "operator*" failed constraints
+    friend int operator*(T &&) { return 0; }
+               ^
+"Test_name.c", line 25: note: atomic constraint failed substitution
+    requires __is_base_of(C, __remove_cvref(typename T::self))
+             ^
+"Test_name.c", line 41: note: built-in operator*(<pointer to object>) does not match because argument #1 does not match parameter
+  int x7 = *D();   // T::self is D&
+           ^
+"Test_name.c", line 41: note: built-in operator*(<pointer to function>) does not match because argument #1 does not match parameter
+  int x7 = *D();   // T::self is D&
+           ^
+
+"Test_name.c", line 48: error: static assertion failed
+  static_assert(can_not<D &>);
+  ^
+
+"Test_name.c", line 49: error: static assertion failed
+  static_assert(can_not<const D &>);
+  ^
+
+"Test_name.c", line 50: error: static assertion failed
+  static_assert(can_not<D>);
+  ^
+
+"Test_name.c", line 62: error: "__remove_pointer" not allowed in current mode
+    requires same<__remove_pointer(T *), T>
+                  ^
+
+"Test_name.c", line 65: error: "__remove_pointer" not allowed in current mode
+    requires same<__remove_pointer(T **), T *>
+                  ^
+
+"Test_name.c", line 68: error: "__add_pointer" not allowed in current mode
+    requires same<__add_pointer(T &), T *>
+                  ^
+
+"Test_name.c", line 72: error: no instance of "f1" matches the argument list
+            argument types are: (P<int>, int *)
+  int y1 = f1(P<int>(), ip);
+           ^
+"Test_name.c", line 63: note: substituting "<int *>" for function template "f1" failed constraints
+    friend int f1(P, T) { return 0; }
+               ^
+"Test_name.c", line 62: note: atomic constraint failed substitution
+    requires same<__remove_pointer(T *), T>
+             ^
+
+"Test_name.c", line 73: error: no instance of "f2" matches the argument list
+            argument types are: (P<int>, int *)
+  int y2 = f2(P<int>(), ip);
+           ^
+"Test_name.c", line 66: note: substituting "<int *>" for function template "f2" failed constraints
+    friend int f2(P, T) { return 0; }
+               ^
+"Test_name.c", line 65: note: atomic constraint failed substitution
+    requires same<__remove_pointer(T **), T *>
+             ^
+
+"Test_name.c", line 74: error: no instance of "f3" matches the argument list
+            argument types are: (P<int>, int *)
+  int y3 = f3(P<int>(), ip);
+           ^
+"Test_name.c", line 69: note: substituting "<int *>" for function template "f3" failed constraints
+    friend int f3(P, T) { return 0; }
+               ^
+"Test_name.c", line 68: note: atomic constraint failed substitution
+    requires same<__add_pointer(T &), T *>
+             ^
+
+"Test_name.c", line 78: error: "__remove_pointer" not allowed in current mode
+  requires same<__remove_pointer(T *), T>
+                ^
+
+"Test_name.c", line 81: error: "__add_pointer" not allowed in current mode
+  requires same<__add_pointer(T &), T *>
+                ^
+
+"Test_name.c", line 85: error: "__remove_pointer" not allowed in current mode
+    requires same<__remove_pointer(T **), T *>
+                  ^
+
+"Test_name.c", line 88: error: no instance of function template "g1" matches the argument list
+            argument types are: (int *)
+  int z1 = g1(ip);
+           ^
+"Test_name.c", line 79: note: substituting "<int *>" for function template "g1" failed constraints
+  int g1(T) { return 0; }
+      ^
+"Test_name.c", line 78: note: atomic constraint must have type bool
+  requires same<__remove_pointer(T *), T>
+           ^
+
+"Test_name.c", line 89: error: no instance of function template "g2" matches the argument list
+            argument types are: (int *)
+  int z2 = g2(ip);
+           ^
+"Test_name.c", line 82: note: substituting "<int *>" for function template "g2" failed constraints
+  int g2(T) { return 0; }
+      ^
+"Test_name.c", line 81: note: atomic constraint must have type bool
+  requires same<__add_pointer(T &), T *>
+           ^
+
+"Test_name.c", line 90: error: no instance of function template "M<<unnamed>>::h [with <unnamed>=int]" matches the argument list
+            argument types are: (int *)
+  int z3 = M<int>::h(ip);
+           ^
+"Test_name.c", line 86: note: substituting "<int *>" for function template "M<<unnamed>>::h [with <unnamed>=int]" failed constraints
+    static int h(T) { return 0; }
+               ^
+"Test_name.c", line 85: note: atomic constraint failed substitution
+    requires same<__remove_pointer(T **), T *>
+             ^
+
+"Test_name.c", line 96: error: "__remove_pointer" not allowed in current mode
+    requires same<__remove_pointer(X **), X *>
+                  ^
+
+"Test_name.c", line 99: error: "__add_pointer" not allowed in current mode
+    requires same<__add_pointer(X), int *>
+                  ^
+
+"Test_name.c", line 102: error: no instance of function template "MX<X>::h [with X=int *]" matches the argument list
+            argument types are: (int)
+  int w1 = MX<int *>::h(0);
+           ^
+"Test_name.c", line 97: note: substituting "<int>" for function template "MX<X>::h [with X=int *]" failed constraints
+    static int h(T) { return 0; }
+               ^
+"Test_name.c", line 96: note: atomic constraint failed substitution
+    requires same<__remove_pointer(X **), X *>
+             ^
+
+"Test_name.c", line 103: error: no instance of function template "MX<X>::k [with X=int &]" matches the argument list
+            argument types are: (int)
+  int w2 = MX<int &>::k(0);
+           ^
+"Test_name.c", line 100: note: substituting "<int>" for function template "MX<X>::k [with X=int &]" failed constraints
+    static int k(T) { return 0; }
+               ^
+"Test_name.c", line 99: note: atomic constraint failed substitution
+    requires same<__add_pointer(X), int *>
+             ^
+
+"Test_name.c", line 108: error: "__remove_pointer" not allowed in current mode
+    friend __remove_pointer(T *) r(R, T t) { return t; }
+           ^
+
+"Test_name.c", line 111: error: "__remove_pointer" not allowed in current mode
+  template <class T> __remove_pointer(T *) rt(T t) { return t; }
+                     ^
+
+"Test_name.c", line 113: error: "__remove_pointer" not allowed in current mode
+  template <class T> int pt(int, __remove_pointer(T *), T) { return 0; }
+                                 ^
+
+"Test_name.c", line 118: error: "__remove_pointer" not allowed in current mode
+  requires (same<__remove_pointer(T *), T> && ...)
+                 ^
+
+"Test_name.c", line 120: error: no instance of function template "pk" matches the argument list
+            argument types are: (int *, int *)
+  int w4 = pk(ip, ip);
+           ^
+"Test_name.c", line 119: note: substituting "<int *, int *>" for function template "pk" failed constraints
+  int pk(T...) { return 0; }
+      ^
+"Test_name.c", line 118: note: atomic constraint must have type bool
+  requires (same<__remove_pointer(T *), T> && ...)
+                                           ^
+
+"Test_name.c", line 121: error: "__remove_pointer" not allowed in current mode
+  auto lam = [](auto t) -> __remove_pointer(decltype(t) *) { return t; };
+                           ^
+
+58 errors detected in the compilation of "Test_name.c".

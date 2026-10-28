@@ -1,0 +1,22 @@
+eccp -DTEST_NUMBER=1 --module_import_diagnostics -d-module_report --c++20 --gnu_version=150100 --modules --module_interface foo.ixx
+"foo.ixx", line 3: error: identifier "__float128" is undefined
+  export __float128 quad(__float128 v) { return v * 4; }
+         ^
+
+"foo.ixx", line 3: error: identifier "__float128" is undefined
+  export __float128 quad(__float128 v) { return v * 4; }
+                         ^
+
+"foo.ixx", line 11: error: declaration is incompatible with overloaded function "kind" (declared at line 7)
+  export int kind(__float128) { return 5; }
+             ^
+
+"foo.ixx", line 11: error: identifier "__float128" is undefined
+  export int kind(__float128) { return 5; }
+                  ^
+
+"foo.ixx", line 11: error: expected a ";"
+  export int kind(__float128) { return 5; }
+                              ^
+
+5 errors detected in the compilation of "foo.ixx".
