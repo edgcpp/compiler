@@ -1,0 +1,10 @@
+eccp -DTEST_NUMBER=3 --c++17 --clang --clang_version=190100 Test_name.c
+eccp: diagnostics generated from compilation of Test_name.int.c:
+Test_name.c:33:21: error: redefinition of 'plain'
+Test_name.c:33:21: note: previous declaration of 'plain' with type 'int'
+Test_name.c:28:21: error: redefinition of 'st__tm__2_i__30__INTERNAL_11_Test_name_c_main'
+Test_name.c:28:21: note: previous declaration of 'st__tm__2_i__30__INTERNAL_11_Test_name_c_main' with type 'int'
+Test_name.c:27:21: error: redefinition of 'anon__tm__2_i__23__N_11_Test_name_c_main'
+Test_name.c:27:21: note: previous declaration of 'anon__tm__2_i__23__N_11_Test_name_c_main' with type 'int'
+eccp: end of diagnostics from compilation of Test_name.int.c
+eccp: gcc compilation of Test_name.int.c returned an exit status of 1

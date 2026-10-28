@@ -1,0 +1,138 @@
+fe_only -DTEST_NUMBER=2 --c++20 --clang --clang_version=220100 Test_name.c
+"Test_name.c", line 17: error: expression must have pointer-to-object type but it has type "int"
+    return (int)a[0];
+                  ^
+
+"Test_name.c", line 20: error: expression must have pointer-to-object type but it has type "int"
+  constexpr int f1() { vc64 a = vc64(); return a[63]; }
+                                                 ^
+
+"Test_name.c", line 23: error: expression must have pointer-to-object type but it has type "int"
+  constexpr int f2() { vc64 a{}; return a[0] + a[63]; }
+                                          ^
+
+"Test_name.c", line 23: error: expression must have pointer-to-object type but it has type "int"
+  constexpr int f2() { vc64 a{}; return a[0] + a[63]; }
+                                                 ^
+
+"Test_name.c", line 26: error: expression must have pointer-to-object type but it has type "int"
+  constexpr int f3() { vl8 a = vl8(); vl8 b = a; return (int)b[7]; }
+                                                               ^
+
+"Test_name.c", line 31: error: expression must have pointer-to-object type but it has type "int"
+    a[7] = 3;
+      ^
+
+"Test_name.c", line 34: error: expression must have pointer-to-object type but it has type "int"
+    return (int)b[7];
+                  ^
+
+"Test_name.c", line 39: error: expression must have pointer-to-object type but it has type "int"
+  constexpr int f5() { return g5()[63]; }
+                                   ^
+
+"Test_name.c", line 43: error: expression must have pointer-to-object type but it has type "int"
+  static_assert(v6[7] == 0, "");
+                   ^
+
+"Test_name.c", line 48: error: expression must have pointer-to-object type but it has type "int"
+  constexpr int f7() { S s{}; return (int)s.v[7]; }
+                                              ^
+
+"Test_name.c", line 51: error: expression must have pointer-to-object type but it has type "int"
+  constexpr int f8() { S s; s.v = vl8(); return (int)s.v[7]; }
+                                                         ^
+
+"Test_name.c", line 54: error: too many initializer values
+  constexpr int f9() { T t; t.v = vi4{1, 2, 3, 4}; t.i = 0; return t.v[3]; }
+                                         ^
+
+"Test_name.c", line 54: error: expression must have pointer-to-object type but it has type "int"
+  constexpr int f9() { T t; t.v = vi4{1, 2, 3, 4}; t.i = 0; return t.v[3]; }
+                                                                       ^
+
+"Test_name.c", line 57: error: too many initializer values
+  constexpr int f10() { vi4 a[2]; a[1] = vi4{1, 2, 3, 4}; return a[1][3]; }
+                                                ^
+
+"Test_name.c", line 57: error: expression must have pointer-to-object type but it has type "int"
+  constexpr int f10() { vi4 a[2]; a[1] = vi4{1, 2, 3, 4}; return a[1][3]; }
+                                                                      ^
+
+"Test_name.c", line 61: warning: extra braces are nonstandard
+  constexpr int f11() { T t{{1, 2, 3, 4}, 5}; return t.v[3]; }
+                            ^
+
+"Test_name.c", line 61: error: too many initializer values
+  constexpr int f11() { T t{{1, 2, 3, 4}, 5}; return t.v[3]; }
+                                ^
+
+"Test_name.c", line 61: error: expression must have pointer-to-object type but it has type "int"
+  constexpr int f11() { T t{{1, 2, 3, 4}, 5}; return t.v[3]; }
+                                                         ^
+
+"Test_name.c", line 64: error: too many initializer values
+  constexpr int f12() { T t{vi4{1, 2, 3, 4}, 5}; return t.v[3]; }
+                                   ^
+
+"Test_name.c", line 64: error: expression must have pointer-to-object type but it has type "int"
+  constexpr int f12() { T t{vi4{1, 2, 3, 4}, 5}; return t.v[3]; }
+                                                            ^
+
+"Test_name.c", line 68: error: too many initializer values
+    constexpr vi4 w{1, 2, 3, 4};
+                       ^
+
+"Test_name.c", line 70: error: expression must have pointer-to-object type but it has type "int"
+    return t.v[3];
+               ^
+
+"Test_name.c", line 74: warning: extra braces are nonstandard
+  constexpr int f14() { T t{{1, 2}, 5}; return t.v[1] + t.v[3]; }
+                            ^
+
+"Test_name.c", line 74: error: too many initializer values
+  constexpr int f14() { T t{{1, 2}, 5}; return t.v[1] + t.v[3]; }
+                                ^
+
+"Test_name.c", line 74: error: expression must have pointer-to-object type but it has type "int"
+  constexpr int f14() { T t{{1, 2}, 5}; return t.v[1] + t.v[3]; }
+                                                   ^
+
+"Test_name.c", line 74: error: expression must have pointer-to-object type but it has type "int"
+  constexpr int f14() { T t{{1, 2}, 5}; return t.v[1] + t.v[3]; }
+                                                            ^
+
+"Test_name.c", line 77: warning: extra braces are nonstandard
+  constexpr T t15{{1, 2, 3, 4}, 5};
+                  ^
+
+"Test_name.c", line 77: error: too many initializer values
+  constexpr T t15{{1, 2, 3, 4}, 5};
+                      ^
+
+"Test_name.c", line 78: error: expression must have pointer-to-object type but it has type "int"
+  static_assert(t15.v[3] == 4, "");
+                      ^
+
+"Test_name.c", line 80: warning: extra braces are nonstandard
+  constexpr int f16() { vi4 a[2] = {{1, 2, 3, 4}, {5, 6, 7, 8}}; return a[1][3]; }
+                                    ^
+
+"Test_name.c", line 80: error: too many initializer values
+  constexpr int f16() { vi4 a[2] = {{1, 2, 3, 4}, {5, 6, 7, 8}}; return a[1][3]; }
+                                        ^
+
+"Test_name.c", line 80: warning: extra braces are nonstandard
+  constexpr int f16() { vi4 a[2] = {{1, 2, 3, 4}, {5, 6, 7, 8}}; return a[1][3]; }
+                                                  ^
+
+"Test_name.c", line 80: error: too many initializer values
+  constexpr int f16() { vi4 a[2] = {{1, 2, 3, 4}, {5, 6, 7, 8}}; return a[1][3]; }
+                                                      ^
+
+"Test_name.c", line 80: error: expression must have pointer-to-object type but it has type "int"
+  constexpr int f16() { vi4 a[2] = {{1, 2, 3, 4}, {5, 6, 7, 8}}; return a[1][3]; }
+                                                                             ^
+
+29 errors detected in the compilation of "Test_name.c".

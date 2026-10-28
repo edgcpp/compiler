@@ -1,0 +1,220 @@
+fe_only -DTEST_NUMBER=1 --c++20 Test_name.c
+"Test_name.c", line 12: error: incomplete type "void" is not allowed
+  void f1(__remove_pointer(int *));
+       ^
+
+"Test_name.c", line 12: error: type name is not allowed
+  void f1(__remove_pointer(int *));
+                           ^
+
+"Test_name.c", line 12: error: expected an expression
+  void f1(__remove_pointer(int *));
+                                ^
+
+"Test_name.c", line 12: error: identifier "__remove_pointer" is undefined
+  void f1(__remove_pointer(int *));
+          ^
+
+"Test_name.c", line 14: error: incomplete type "void" is not allowed
+  void f2(__remove_pointer(int *) &&, __add_pointer(int));
+       ^
+
+"Test_name.c", line 14: error: type name is not allowed
+  void f2(__remove_pointer(int *) &&, __add_pointer(int));
+                           ^
+
+"Test_name.c", line 14: error: expected an expression
+  void f2(__remove_pointer(int *) &&, __add_pointer(int));
+                                ^
+
+"Test_name.c", line 14: error: expected an expression
+  void f2(__remove_pointer(int *) &&, __add_pointer(int));
+                                    ^
+
+"Test_name.c", line 14: error: type name is not allowed
+  void f2(__remove_pointer(int *) &&, __add_pointer(int));
+                                                    ^
+
+"Test_name.c", line 14: error: identifier "__add_pointer" is undefined
+  void f2(__remove_pointer(int *) &&, __add_pointer(int));
+                                      ^
+
+"Test_name.c", line 16: error: incomplete type "void" is not allowed
+  void f3(__decay(int[3]) p);
+       ^
+
+"Test_name.c", line 16: error: type name is not allowed
+  void f3(__decay(int[3]) p);
+                  ^
+
+"Test_name.c", line 16: error: identifier "__decay" is undefined
+  void f3(__decay(int[3]) p);
+          ^
+
+"Test_name.c", line 16: error: expected a ")"
+  void f3(__decay(int[3]) p);
+                          ^
+
+"Test_name.c", line 18: error: type name is not allowed
+  int f4(__remove_pointer(int *)());
+                          ^
+
+"Test_name.c", line 18: error: expected an expression
+  int f4(__remove_pointer(int *)());
+                               ^
+
+"Test_name.c", line 19: error: static assertion failed
+  static_assert(same<decltype(f4), int(int (*)())>);
+  ^
+
+"Test_name.c", line 22: error: expected a ")"
+    N(__remove_pointer(int *), int);
+                             ^
+
+"Test_name.c", line 22: error: expected an identifier
+    N(__remove_pointer(int *), int);
+                               ^
+
+"Test_name.c", line 24: error: too many initializer values
+  N n(1, 2);
+         ^
+
+"Test_name.c", line 27: error: expected a ")"
+    S(__remove_pointer(T *), T) {}
+                           ^
+
+"Test_name.c", line 27: error: incomplete type "S<T>" is not allowed
+    S(__remove_pointer(T *), T) {}
+                             ^
+
+"Test_name.c", line 27: error: template parameter "T" may not be redeclared in this scope
+    S(__remove_pointer(T *), T) {}
+                             ^
+
+"Test_name.c", line 27: error: expected a ";"
+    S(__remove_pointer(T *), T) {}
+                              ^
+
+"Test_name.c", line 29: error: no instance of constructor "S" matches the argument list
+            argument types are: (int, int)
+  S s(0, 0);
+    ^
+
+"Test_name.c", line 29: error: cannot deduce class template arguments
+  S s(0, 0);
+  ^
+
+"Test_name.c", line 33: error: expected a ")"
+    L(__add_lvalue_reference(T) &&, T);
+                                  ^
+
+"Test_name.c", line 33: error: incomplete type "L<T>" is not allowed
+    L(__add_lvalue_reference(T) &&, T);
+                                    ^
+
+"Test_name.c", line 33: error: template parameter "T" may not be redeclared in this scope
+    L(__add_lvalue_reference(T) &&, T);
+                                    ^
+
+"Test_name.c", line 33: error: expected a ";"
+    L(__add_lvalue_reference(T) &&, T);
+                                     ^
+
+"Test_name.c", line 36: error: no instance of constructor "L" matches the argument list
+            argument types are: (int, int)
+  L l(i, i);
+    ^
+
+"Test_name.c", line 36: error: cannot deduce class template arguments
+  L l(i, i);
+  ^
+
+"Test_name.c", line 40: error: argument list for variable template "g" is missing
+  void use_g() { g(1, 2); }
+                 ^
+
+"Test_name.c", line 43: error: incomplete type "void" is not allowed
+    void f5(__remove_pointer(int *) &&);
+         ^
+
+"Test_name.c", line 43: error: type name is not allowed
+    void f5(__remove_pointer(int *) &&);
+                             ^
+
+"Test_name.c", line 43: error: expected an expression
+    void f5(__remove_pointer(int *) &&);
+                                  ^
+
+"Test_name.c", line 43: error: expected an expression
+    void f5(__remove_pointer(int *) &&);
+                                      ^
+
+"Test_name.c", line 45: error: type name is not allowed
+    __remove_pointer(int *)(x);
+                     ^
+
+"Test_name.c", line 45: error: expected an expression
+    __remove_pointer(int *)(x);
+                          ^
+
+"Test_name.c", line 45: error: identifier "x" is undefined
+    __remove_pointer(int *)(x);
+                            ^
+
+"Test_name.c", line 50: error: type name is not allowed
+  static_assert(sizeof(__remove_pointer(char *)) == 1);
+                                        ^
+
+"Test_name.c", line 50: error: expected an expression
+  static_assert(sizeof(__remove_pointer(char *)) == 1);
+                                              ^
+
+"Test_name.c", line 52: error: type name is not allowed
+  int c = (__remove_pointer(int *))b;
+                            ^
+
+"Test_name.c", line 52: error: expected an expression
+  int c = (__remove_pointer(int *))b;
+                                 ^
+
+"Test_name.c", line 52: error: expected a ";"
+  int c = (__remove_pointer(int *))b;
+                                   ^
+
+"Test_name.c", line 53: error: type name is not allowed
+  int d = __remove_pointer(int *)(3);
+                           ^
+
+"Test_name.c", line 53: error: expected an expression
+  int d = __remove_pointer(int *)(3);
+                                ^
+
+"Test_name.c", line 54: error: type name is not allowed
+  int e(__remove_pointer(int *)(3));
+                         ^
+
+"Test_name.c", line 54: error: expected an expression
+  int e(__remove_pointer(int *)(3));
+                              ^
+
+"Test_name.c", line 59: error: type name is not allowed
+    __remove_pointer(T *){1};  // Expression statements, not declarations.
+                     ^
+
+"Test_name.c", line 59: error: expected an expression
+    __remove_pointer(T *){1};  // Expression statements, not declarations.
+                        ^
+
+"Test_name.c", line 59: error: expected a ";"
+    __remove_pointer(T *){1};  // Expression statements, not declarations.
+                         ^
+
+"Test_name.c", line 60: error: type name is not allowed
+    __remove_pointer(T *)(1);
+                     ^
+
+"Test_name.c", line 60: error: expected an expression
+    __remove_pointer(T *)(1);
+                        ^
+
+54 errors detected in the compilation of "Test_name.c".

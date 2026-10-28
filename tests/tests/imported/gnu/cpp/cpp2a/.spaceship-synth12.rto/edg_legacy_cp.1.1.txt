@@ -1,0 +1,20 @@
+eccp -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_diagnostics --c++20 Test_name.c
+C++ prelinker: std::operator ==(std::strong_ordering, std::__cmp_cat::__unspec) assigned to file Test_name.o
+C++ prelinker: executing: /edg/workspace/util/eccp.sh -c --no_wrap_diagnostics -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_diagnostics --c++20 Test_name.c
+C++ prelinker: std::operator ==(std::strong_ordering, std::__cmp_cat::__unspec) no longer needed in Test_name.o
+C++ prelinker: std::operator ==(std::strong_ordering, std::__cmp_cat::__unspec) assigned to file Test_name.o
+C++ prelinker: executing: /edg/workspace/util/eccp.sh -c --no_wrap_diagnostics -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_diagnostics --c++20 Test_name.c
+C++ prelinker: std::operator ==(std::strong_ordering, std::__cmp_cat::__unspec) no longer needed in Test_name.o
+C++ prelinker: std::operator ==(std::strong_ordering, std::__cmp_cat::__unspec) assigned to file Test_name.o
+C++ prelinker: executing: /edg/workspace/util/eccp.sh -c --no_wrap_diagnostics -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_diagnostics --c++20 Test_name.c
+C++ prelinker: std::operator ==(std::strong_ordering, std::__cmp_cat::__unspec) no longer needed in Test_name.o
+C++ prelinker: std::operator ==(std::strong_ordering, std::__cmp_cat::__unspec) assigned to file Test_name.o
+C++ prelinker: executing: /edg/workspace/util/eccp.sh -c --no_wrap_diagnostics -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_diagnostics --c++20 Test_name.c
+C++ prelinker: std::operator ==(std::strong_ordering, std::__cmp_cat::__unspec) no longer needed in Test_name.o
+C++ prelinker: internal error: instantiation loop
+Aborted
+/usr/sbin/ld: Test_name.o: in function `S::operator <=>(const S &) const':
+Test_name.int.c:(.text+0xXX): undefined reference to `std::operator ==(std::strong_ordering, std::__cmp_cat::__unspec)'
+/usr/sbin/ld: Test_name.o: in function `T::operator <=>(const T &) const':
+Test_name.int.c:(.text+0xXX): undefined reference to `std::operator ==(std::strong_ordering, std::__cmp_cat::__unspec)'
+collect2: error: ld returned 1 exit status

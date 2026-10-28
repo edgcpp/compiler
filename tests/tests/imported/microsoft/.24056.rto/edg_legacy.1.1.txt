@@ -1,0 +1,12 @@
+cpfe -DTEST_NUMBER=1 --c++17 Test_name.c
+"Test_name.c", line 3: error: type name is not allowed
+  inline constexpr bool is_nothrow_destructible_v = __is_nothrow_destructible(T);
+                                                                              ^
+          detected during instantiation of "const bool is_nothrow_destructible_v [with T=TrivialThrowingDtor]" at line 9
+
+"Test_name.c", line 3: error: identifier "__is_nothrow_destructible" is undefined
+  inline constexpr bool is_nothrow_destructible_v = __is_nothrow_destructible(T);
+                                                    ^
+          detected during instantiation of "const bool is_nothrow_destructible_v [with T=TrivialThrowingDtor]" at line 9
+
+2 errors detected in the compilation of "Test_name.c".

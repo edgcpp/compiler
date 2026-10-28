@@ -1,0 +1,26 @@
+fe_only -DTEST_NUMBER=1 --c++20 --g++ --gnu_version=150200 Test_name.c
+"Test_name.c", line 8: warning: unknown attribute "vector_size"
+  typedef int vi4 __attribute__((vector_size(16)));
+                                 ^
+
+"Test_name.c", line 9: warning: unknown attribute "vector_size"
+  typedef long long vl8 __attribute__((vector_size(64)));
+                                       ^
+
+"Test_name.c", line 11: error: too many initializer values
+  constexpr int d1() { vi4 a = {1, 2, 3, 4}; a.~vi4(); return a[3]; }
+                                   ^
+
+"Test_name.c", line 11: error: expression must have pointer-to-object type but it has type "int"
+  constexpr int d1() { vi4 a = {1, 2, 3, 4}; a.~vi4(); return a[3]; }
+                                                                ^
+
+"Test_name.c", line 14: error: expression must have pointer-to-object type but it has type "int"
+  constexpr int d2() { vl8 a = vl8(); a.~vl8(); return (int)a[7]; }
+                                                              ^
+
+"Test_name.c", line 18: error: expression must have pointer-to-object type but it has type "int"
+  constexpr int d3() { S s{}; s.v.~vl8(); return (int)s.v[7]; }
+                                                          ^
+
+4 errors detected in the compilation of "Test_name.c".

@@ -84,6 +84,13 @@ position.seq:            8
 position.column:         45
 
 file-scope expr-node#7
+type:                    file-scope type#8: int
+kind:                    enk_operation
+operation.kind:          eok_parens
+position.seq:            8
+position.column:         9
+
+file-scope expr-node#8
 type:                    file-scope type#11: void *(*)(unsigned long)
 orig_lvalue_type:        file-scope type#12: void *(unsigned long)
 kind:                    enk_routine
@@ -97,14 +104,14 @@ file-scope constant#7
 type:                    file-scope type#8: int
 kind:                    ck_integer
 
-file-scope expr-node#8
+file-scope expr-node#9
 type:                    file-scope type#8: int
 kind:                    enk_constant
 constant:                file-scope constant#7: 4
 position.seq:            11
 position.column:         35
 
-file-scope expr-node#9
+file-scope expr-node#10
 type:                    file-scope type#5: unsigned long
 kind:                    enk_operation
 operation.kind:          eok_cast
@@ -115,19 +122,26 @@ file-scope constant#8
 type:                    file-scope type#5: unsigned long
 kind:                    ck_integer
 
-file-scope expr-node#10
+file-scope expr-node#11
 type:                    file-scope type#5: unsigned long
 kind:                    enk_constant
 constant:                file-scope constant#8: 4UL
 position.seq:            11
 position.column:         35
 
-file-scope expr-node#11
+file-scope expr-node#12
 type:                    file-scope type#9: void *
 kind:                    enk_operation
 operation.kind:          eok_call
 position.seq:            11
 position.column:         34
+
+file-scope expr-node#13
+type:                    file-scope type#9: void *
+kind:                    enk_operation
+operation.kind:          eok_parens
+position.seq:            11
+position.column:         11
 
 file-scope constant#9
   name:                  file-scope id-name#3: "__builtin_operator_delete"
@@ -136,7 +150,7 @@ kind:                    ck_template_param
 kind:                    tpck_unknown_function
 is_qualified_name:       TRUE
 
-file-scope expr-node#12
+file-scope expr-node#14
 type:                    file-scope type#13: <unnamed#1>
 kind:                    enk_constant
 constant:                file-scope constant#9: __builtin_operator_delete
@@ -145,7 +159,7 @@ special_kind:            sfk_builtin_operator_delete
 position.seq:            14
 position.column:         10
 
-file-scope expr-node#13
+file-scope expr-node#15
 type:                    file-scope type#8: int
 orig_lvalue_type:        file-scope type#8: int
 kind:                    enk_variable
@@ -153,40 +167,47 @@ qualifier:               NULL
 position.seq:            14
 position.column:         41
 
-file-scope expr-node#14
+file-scope expr-node#16
 type:                    file-scope type#14: T#(1,1) *
 kind:                    enk_operation
 operation.kind:          eok_cast
 position.seq:            14
 position.column:         36
 
-file-scope expr-node#15
+file-scope expr-node#17
 type:                    file-scope type#13: <unnamed#1>
 kind:                    enk_operation
 operation.kind:          eok_call
 position.seq:            14
 position.column:         35
 
-file-scope expr-node#16
+file-scope expr-node#18
 type:                    file-scope type#8: int
 kind:                    enk_variable
 qualifier:               NULL
 position.seq:            15
 position.column:         10
 
-file-scope expr-node#17
+file-scope expr-node#19
 type:                    file-scope type#13: <unnamed#1>
 kind:                    enk_operation
 operation.kind:          eok_comma
 position.seq:            14
 position.column:         43
 
-file-scope expr-node#18
+file-scope expr-node#20
+type:                    file-scope type#13: <unnamed#1>
+kind:                    enk_operation
+operation.kind:          eok_parens
+position.seq:            14
+position.column:         9
+
+file-scope expr-node#21
 type:                    file-scope type#8: int
 kind:                    enk_operation
 operation.kind:          eok_cast
 position.seq:            14
-position.column:         43
+position.column:         9
 
 file-scope constant#10
   name:                  file-scope id-name#4: "__builtin_operator_new"
@@ -195,7 +216,7 @@ kind:                    ck_template_param
 kind:                    tpck_unknown_function
 is_qualified_name:       TRUE
 
-file-scope expr-node#19
+file-scope expr-node#22
 type:                    file-scope type#13: <unnamed#1>
 kind:                    enk_constant
 constant:                file-scope constant#10: __builtin_operator_new
@@ -204,35 +225,42 @@ special_kind:            sfk_builtin_operator_new
 position.seq:            18
 position.column:         12
 
-file-scope expr-node#20
+file-scope expr-node#23
 type:                    file-scope type#8: int
 kind:                    enk_variable
 qualifier:               NULL
 position.seq:            18
 position.column:         37
 
-file-scope expr-node#21
+file-scope expr-node#24
 type:                    file-scope type#15: T#(1,1)
 kind:                    enk_operation
 operation.kind:          eok_cast
 position.seq:            18
 position.column:         35
 
-file-scope expr-node#22
+file-scope expr-node#25
 type:                    file-scope type#13: <unnamed#1>
 kind:                    enk_operation
 operation.kind:          eok_call
 position.seq:            18
 position.column:         34
 
-file-scope expr-node#23
+file-scope expr-node#26
+type:                    file-scope type#13: <unnamed#1>
+kind:                    enk_operation
+operation.kind:          eok_parens
+position.seq:            18
+position.column:         11
+
+file-scope expr-node#27
 type:                    file-scope type#9: void *
 kind:                    enk_operation
 operation.kind:          eok_cast
 position.seq:            18
-position.column:         34
+position.column:         11
 
-file-scope expr-node#24
+file-scope expr-node#28
 type:                    file-scope type#16: int (*)(volatile void *, int, ...)
 orig_lvalue_type:        file-scope type#17: int (volatile void *, int, ...)
 kind:                    enk_routine
@@ -242,21 +270,21 @@ special_kind:            sfk_gnu_sync_concrete_function
 position.seq:            20
 position.column:         10
 
-file-scope expr-node#25
+file-scope expr-node#29
 type:                    file-scope type#8: int
 kind:                    enk_variable
 qualifier:               NULL
 position.seq:            20
 position.column:         32
 
-file-scope expr-node#26
+file-scope expr-node#30
 type:                    file-scope type#18: int *
 kind:                    enk_operation
 operation.kind:          eok_address_of
 position.seq:            20
 position.column:         31
 
-file-scope expr-node#27
+file-scope expr-node#31
 type:                    file-scope type#19: volatile void *
 kind:                    enk_operation
 operation.kind:          eok_cast
@@ -267,14 +295,14 @@ file-scope constant#11
 type:                    file-scope type#19: volatile void *
 kind:                    ck_address
 
-file-scope expr-node#28
+file-scope expr-node#32
 type:                    file-scope type#19: volatile void *
 kind:                    enk_constant
 constant:                file-scope constant#11: (volatile void *)(&v)
 position.seq:            20
 position.column:         31
 
-file-scope expr-node#29
+file-scope expr-node#33
 type:                    file-scope type#8: int
 orig_lvalue_type:        file-scope type#8: int
 kind:                    enk_variable
@@ -282,14 +310,14 @@ qualifier:               NULL
 position.seq:            20
 position.column:         35
 
-file-scope expr-node#30
+file-scope expr-node#34
 type:                    file-scope type#8: int
 kind:                    enk_operation
 operation.kind:          eok_call
 position.seq:            20
 position.column:         30
 
-file-scope expr-node#31
+file-scope expr-node#35
 type:                    file-scope type#20: unsigned int (*)(const volatile void *, int)
 orig_lvalue_type:        file-scope type#21: unsigned int (const volatile void *, int)
 kind:                    enk_routine
@@ -299,21 +327,21 @@ special_kind:            sfk_gnu_atomic_nongeneric_function
 position.seq:            20
 position.column:         39
 
-file-scope expr-node#32
+file-scope expr-node#36
 type:                    file-scope type#8: int
 kind:                    enk_variable
 qualifier:               NULL
 position.seq:            20
 position.column:         56
 
-file-scope expr-node#33
+file-scope expr-node#37
 type:                    file-scope type#18: int *
 kind:                    enk_operation
 operation.kind:          eok_address_of
 position.seq:            20
 position.column:         55
 
-file-scope expr-node#34
+file-scope expr-node#38
 type:                    file-scope type#22: const volatile void *
 kind:                    enk_operation
 operation.kind:          eok_cast
@@ -324,14 +352,14 @@ file-scope constant#12
 type:                    file-scope type#22: const volatile void *
 kind:                    ck_address
 
-file-scope expr-node#35
+file-scope expr-node#39
 type:                    file-scope type#22: const volatile void *
 kind:                    enk_constant
 constant:                file-scope constant#12: (const volatile void *)(&v)
 position.seq:            20
 position.column:         55
 
-file-scope expr-node#36
+file-scope expr-node#40
 type:                    file-scope type#8: int
 orig_lvalue_type:        file-scope type#8: int
 kind:                    enk_variable
@@ -339,26 +367,33 @@ qualifier:               NULL
 position.seq:            20
 position.column:         59
 
-file-scope expr-node#37
+file-scope expr-node#41
 type:                    file-scope type#23: unsigned int
 kind:                    enk_operation
 operation.kind:          eok_call
 position.seq:            20
 position.column:         54
 
-file-scope expr-node#38
+file-scope expr-node#42
 type:                    file-scope type#8: int
 kind:                    enk_operation
 operation.kind:          eok_cast
 position.seq:            20
 position.column:         39
 
-file-scope expr-node#39
+file-scope expr-node#43
 type:                    file-scope type#8: int
 kind:                    enk_operation
 operation.kind:          eok_comma
 position.seq:            20
 position.column:         37
+
+file-scope expr-node#44
+type:                    file-scope type#8: int
+kind:                    enk_operation
+operation.kind:          eok_parens
+position.seq:            20
+position.column:         9
 
 file-scope constant#13
   name:                  file-scope id-name#5: "__sync_add_and_fetch"
@@ -366,21 +401,21 @@ type:                    file-scope type#13: <unnamed#1>
 kind:                    ck_template_param
 kind:                    tpck_unknown_function
 
-file-scope expr-node#40
+file-scope expr-node#45
 type:                    file-scope type#13: <unnamed#1>
 kind:                    enk_constant
 constant:                file-scope constant#13: __sync_add_and_fetch
 position.seq:            23
 position.column:         10
 
-file-scope expr-node#41
+file-scope expr-node#46
 type:                    file-scope type#8: int
 kind:                    enk_variable
 qualifier:               NULL
 position.seq:            23
 position.column:         32
 
-file-scope expr-node#42
+file-scope expr-node#47
 type:                    file-scope type#18: int *
 kind:                    enk_operation
 operation.kind:          eok_address_of
@@ -391,7 +426,7 @@ file-scope constant#14
 type:                    file-scope type#18: int *
 kind:                    ck_address
 
-file-scope expr-node#43
+file-scope expr-node#48
 type:                    file-scope type#18: int *
 kind:                    enk_constant
 constant:                file-scope constant#14: &v
@@ -404,21 +439,21 @@ type:                    file-scope type#24: T#(1,1) &
 kind:                    ck_template_param
 kind:                    tpck_param
 
-file-scope expr-node#44
+file-scope expr-node#49
 type:                    file-scope type#8: int
 kind:                    enk_variable
 qualifier:               NULL
 position.seq:            23
 position.column:         37
 
-file-scope expr-node#45
+file-scope expr-node#50
 type:                    file-scope type#25: T#(1,1)
 kind:                    enk_operation
 operation.kind:          eok_cast
 position.seq:            23
 position.column:         35
 
-file-scope expr-node#46
+file-scope expr-node#51
 type:                    file-scope type#13: <unnamed#1>
 kind:                    enk_operation
 operation.kind:          eok_call
@@ -431,21 +466,21 @@ type:                    file-scope type#13: <unnamed#1>
 kind:                    ck_template_param
 kind:                    tpck_unknown_function
 
-file-scope expr-node#47
+file-scope expr-node#52
 type:                    file-scope type#13: <unnamed#1>
 kind:                    enk_constant
 constant:                file-scope constant#16: __atomic_load_n
 position.seq:            23
 position.column:         42
 
-file-scope expr-node#48
+file-scope expr-node#53
 type:                    file-scope type#8: int
 kind:                    enk_variable
 qualifier:               NULL
 position.seq:            23
 position.column:         59
 
-file-scope expr-node#49
+file-scope expr-node#54
 type:                    file-scope type#18: int *
 kind:                    enk_operation
 operation.kind:          eok_address_of
@@ -456,61 +491,61 @@ file-scope constant#17
 type:                    file-scope type#18: int *
 kind:                    ck_address
 
-file-scope expr-node#50
+file-scope expr-node#55
 type:                    file-scope type#18: int *
 kind:                    enk_constant
 constant:                file-scope constant#17: &v
 position.seq:            23
 position.column:         58
 
-file-scope expr-node#51
+file-scope expr-node#56
 type:                    file-scope type#8: int
 kind:                    enk_variable
 qualifier:               NULL
 position.seq:            23
 position.column:         64
 
-file-scope expr-node#52
+file-scope expr-node#57
 type:                    file-scope type#25: T#(1,1)
 kind:                    enk_operation
 operation.kind:          eok_cast
 position.seq:            23
 position.column:         62
 
-file-scope expr-node#53
+file-scope expr-node#58
 type:                    file-scope type#13: <unnamed#1>
 kind:                    enk_operation
 operation.kind:          eok_call
 position.seq:            23
 position.column:         57
 
-file-scope expr-node#54
+file-scope expr-node#59
 type:                    file-scope type#13: <unnamed#1>
 kind:                    enk_operation
 operation.kind:          eok_comma
 position.seq:            23
 position.column:         40
 
-file-scope expr-node#55
+file-scope expr-node#60
 type:                    file-scope type#13: <unnamed#1>
 kind:                    enk_constant
 constant:                file-scope constant#13: __sync_add_and_fetch
 position.seq:            24
 position.column:         10
 
-file-scope expr-node#56
+file-scope expr-node#61
 type:                    file-scope type#24: T#(1,1) &
 kind:                    enk_constant
 constant:                file-scope constant#15: r
 position.seq:            24
 position.column:         32
 
-file-scope expr-node#57
+file-scope expr-node#62
 type:                    file-scope type#25: T#(1,1)
 kind:                    enk_operation
 operation.kind:          eok_ref_indirect
 
-file-scope expr-node#58
+file-scope expr-node#63
 type:                    file-scope type#13: <unnamed#1>
 kind:                    enk_operation
 operation.kind:          eok_address_of
@@ -522,61 +557,61 @@ type:                    file-scope type#13: <unnamed#1>
 kind:                    ck_template_param
 kind:                    tpck_expression
 
-file-scope expr-node#59
+file-scope expr-node#64
 type:                    file-scope type#13: <unnamed#1>
 kind:                    enk_constant
 constant:                file-scope constant#18: (& (ref-* r))
 position.seq:            24
 position.column:         31
 
-file-scope expr-node#60
+file-scope expr-node#65
 type:                    file-scope type#8: int
 kind:                    enk_variable
 qualifier:               NULL
 position.seq:            24
 position.column:         37
 
-file-scope expr-node#61
+file-scope expr-node#66
 type:                    file-scope type#25: T#(1,1)
 kind:                    enk_operation
 operation.kind:          eok_cast
 position.seq:            24
 position.column:         35
 
-file-scope expr-node#62
+file-scope expr-node#67
 type:                    file-scope type#13: <unnamed#1>
 kind:                    enk_operation
 operation.kind:          eok_call
 position.seq:            24
 position.column:         30
 
-file-scope expr-node#63
+file-scope expr-node#68
 type:                    file-scope type#13: <unnamed#1>
 kind:                    enk_operation
 operation.kind:          eok_comma
 position.seq:            23
 position.column:         67
 
-file-scope expr-node#64
+file-scope expr-node#69
 type:                    file-scope type#13: <unnamed#1>
 kind:                    enk_constant
 constant:                file-scope constant#16: __atomic_load_n
 position.seq:            24
 position.column:         42
 
-file-scope expr-node#65
+file-scope expr-node#70
 type:                    file-scope type#24: T#(1,1) &
 kind:                    enk_constant
 constant:                file-scope constant#15: r
 position.seq:            24
 position.column:         59
 
-file-scope expr-node#66
+file-scope expr-node#71
 type:                    file-scope type#25: T#(1,1)
 kind:                    enk_operation
 operation.kind:          eok_ref_indirect
 
-file-scope expr-node#67
+file-scope expr-node#72
 type:                    file-scope type#13: <unnamed#1>
 kind:                    enk_operation
 operation.kind:          eok_address_of
@@ -588,45 +623,52 @@ type:                    file-scope type#13: <unnamed#1>
 kind:                    ck_template_param
 kind:                    tpck_expression
 
-file-scope expr-node#68
+file-scope expr-node#73
 type:                    file-scope type#13: <unnamed#1>
 kind:                    enk_constant
 constant:                file-scope constant#19: (& (ref-* r))
 position.seq:            24
 position.column:         58
 
-file-scope expr-node#69
+file-scope expr-node#74
 type:                    file-scope type#8: int
 kind:                    enk_variable
 qualifier:               NULL
 position.seq:            24
 position.column:         64
 
-file-scope expr-node#70
+file-scope expr-node#75
 type:                    file-scope type#25: T#(1,1)
 kind:                    enk_operation
 operation.kind:          eok_cast
 position.seq:            24
 position.column:         62
 
-file-scope expr-node#71
+file-scope expr-node#76
 type:                    file-scope type#13: <unnamed#1>
 kind:                    enk_operation
 operation.kind:          eok_call
 position.seq:            24
 position.column:         57
 
-file-scope expr-node#72
+file-scope expr-node#77
 type:                    file-scope type#13: <unnamed#1>
 kind:                    enk_operation
 operation.kind:          eok_comma
 position.seq:            24
 position.column:         40
 
-file-scope expr-node#73
+file-scope expr-node#78
+type:                    file-scope type#13: <unnamed#1>
+kind:                    enk_operation
+operation.kind:          eok_parens
+position.seq:            23
+position.column:         9
+
+file-scope expr-node#79
 type:                    file-scope type#8: int
 kind:                    enk_operation
 operation.kind:          eok_cast
-position.seq:            24
-position.column:         40
+position.seq:            23
+position.column:         9
 

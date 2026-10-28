@@ -243,31 +243,37 @@ expr:                    file-scope expr-node#29
 index_expr:              file-scope expr-node#30
 position.seq:            17
 
+file-scope expr-node#32
+type:                    file-scope type#3: <unnamed#1>
+is_parenthesized:        TRUE
+kind:                    enk_operation
+operation.kind:          eok_parens
+operands:                file-scope expr-node#31
+position.seq:            17
+
 file-scope type#13
 kind:                    tk_typeref
 typeref_type:            file-scope type#3: <unnamed#1>
-expr:                    file-scope expr-node#31
+expr:                    file-scope expr-node#32
 kind:                    is_decltype
-decltype_expr_not_parenthesized:
-                         TRUE
 is_dependent_type_operator:
                          TRUE
 
-file-scope expr-node#32
-type:                    file-scope type#13: decltype(Js...[I])
+file-scope expr-node#33
+type:                    file-scope type#13: decltype(((Js...[I])))
 kind:                    enk_temp_init
 position.seq:            17
 
-file-scope expr-node#33
-type:                    file-scope type#13: decltype(Js...[I])
+file-scope expr-node#34
+type:                    file-scope type#13: decltype(((Js...[I])))
 kind:                    enk_constant
-constant:                file-scope constant#18: (decltype(Js...[I]))temp(decltype(Js...[I])):(<constructor-call>)
+constant:                file-scope constant#18: (decltype(((Js...[I]))))temp(decltype(((Js...[I])))):(<constructor-call>)
 position.seq:            17
 
-file-scope expr-node#34
+file-scope expr-node#35
 type:                    file-scope type#14: auto
 kind:                    enk_operation
 operation.kind:          eok_cast
-operands:                file-scope expr-node#33
+operands:                file-scope expr-node#34
 position.seq:            17
 

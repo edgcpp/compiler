@@ -1,0 +1,16 @@
+cpfe -DTEST_NUMBER=1 --c++20 Test_name.c
+"Test_name.c", line 14: error: identifier "__underlying_type" is undefined
+  using underlying_type_t = __underlying_type(T);
+                            ^
+
+"Test_name.c", line 11: error: type name is not allowed
+  inline constexpr bool is_enum_v = __is_enum(_Ty);
+                                              ^
+          detected during instantiation of "const bool is_enum_v [with _Ty=Studio]" at line 23
+
+"Test_name.c", line 11: error: identifier "__is_enum" is undefined
+  inline constexpr bool is_enum_v = __is_enum(_Ty);
+                                    ^
+          detected during instantiation of "const bool is_enum_v [with _Ty=Studio]" at line 23
+
+3 errors detected in the compilation of "Test_name.c".

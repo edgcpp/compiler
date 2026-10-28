@@ -1,0 +1,56 @@
+fe_only -DTEST_NUMBER=1 --c++26 Test_name.c
+"Test_name.c", line 182: error: fold expression does not refer to a parameter pack
+        sum += (v + ...);
+                    ^
+          detected during:
+            expansion of element 1 of the expansion statement at line 180
+            instantiation of "int template_binding_pack_enumerating::f(auto) [with <auto-1>=int]" at line 188
+
+"Test_name.c", line 180: warning: structured binding "v" was set but never used
+      template for (auto [ ... v ] : { C{ i }, C{ 2*i }, C{ 3*i } })
+                               ^
+          detected during:
+            expansion of element 1 of the expansion statement at line 180
+            instantiation of "int template_binding_pack_enumerating::f(auto) [with <auto-1>=int]" at line 188
+
+"Test_name.c", line 182: error: fold expression does not refer to a parameter pack
+        sum += (v + ...);
+                    ^
+          detected during:
+            expansion of element 2 of the expansion statement at line 180
+            instantiation of "int template_binding_pack_enumerating::f(auto) [with <auto-1>=int]" at line 188
+
+"Test_name.c", line 180: warning: structured binding "v" was set but never used
+      template for (auto [ ... v ] : { C{ i }, C{ 2*i }, C{ 3*i } })
+                               ^
+          detected during:
+            expansion of element 2 of the expansion statement at line 180
+            instantiation of "int template_binding_pack_enumerating::f(auto) [with <auto-1>=int]" at line 188
+
+"Test_name.c", line 182: error: fold expression does not refer to a parameter pack
+        sum += (v + ...);
+                    ^
+          detected during:
+            expansion of element 3 of the expansion statement at line 180
+            instantiation of "int template_binding_pack_enumerating::f(auto) [with <auto-1>=int]" at line 188
+
+"Test_name.c", line 180: warning: structured binding "v" was set but never used
+      template for (auto [ ... v ] : { C{ i }, C{ 2*i }, C{ 3*i } })
+                               ^
+          detected during:
+            expansion of element 3 of the expansion statement at line 180
+            instantiation of "int template_binding_pack_enumerating::f(auto) [with <auto-1>=int]" at line 188
+
+"Test_name.c", line 200: warning: variable "<unnamed>" was declared but never referenced
+        static auto [ ...q ] = T{ };
+                    ^
+          detected during:
+            expansion of element 1 of the expansion statement at line 198
+            instantiation of "void empty_binding_pack::f<T>() [with T=empty_binding_pack::S]" at line 204
+
+"Test_name.c", line 197: warning: variable "<unnamed>" was declared but never referenced
+      static auto [ ...p ] = T{ };
+                  ^
+          detected during instantiation of "void empty_binding_pack::f<T>() [with T=empty_binding_pack::S]" at line 204
+
+3 errors detected in the compilation of "Test_name.c".

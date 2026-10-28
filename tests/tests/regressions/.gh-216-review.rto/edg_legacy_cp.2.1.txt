@@ -1,0 +1,34 @@
+fe_only -DTEST_NUMBER=2 --c++26 -tused Test_name.c
+"Test_name.c", line 38: warning: variable "a" was set but never used
+      int a = 0, b = 2;
+          ^
+
+"Test_name.c", line 66: error: expected a ")"
+        n = h((g(x...), x)...);
+                  ^
+          detected during:
+            expansion of element 1 of the expansion statement at line 64
+            instantiation of "int nested_binding_pack_restoration::f<T>() [with T=nested_binding_pack_restoration::S]" at line 70
+
+"Test_name.c", line 66: error: too few arguments in function call
+        n = h((g(x...), x)...);
+                  ^
+          detected during:
+            expansion of element 1 of the expansion statement at line 64
+            instantiation of "int nested_binding_pack_restoration::f<T>() [with T=nested_binding_pack_restoration::S]" at line 70
+
+"Test_name.c", line 66: error: expected a ")"
+        n = h((g(x...), x)...);
+                          ^
+          detected during:
+            expansion of element 1 of the expansion statement at line 64
+            instantiation of "int nested_binding_pack_restoration::f<T>() [with T=nested_binding_pack_restoration::S]" at line 70
+
+"Test_name.c", line 66: error: too few arguments in function call
+        n = h((g(x...), x)...);
+                          ^
+          detected during:
+            expansion of element 1 of the expansion statement at line 64
+            instantiation of "int nested_binding_pack_restoration::f<T>() [with T=nested_binding_pack_restoration::S]" at line 70
+
+4 errors detected in the compilation of "Test_name.c".

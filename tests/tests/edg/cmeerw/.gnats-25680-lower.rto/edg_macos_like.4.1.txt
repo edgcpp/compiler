@@ -1,0 +1,13 @@
+edg-first-stage-il -DTEST_NUMBER=4 --il_display --c++17 --clang -DATOMIC -DARRAY Test_name.c
+file-scope expr-node#1
+type:                    file-scope type#1: unsigned long
+constant:                file-scope constant#1: 4UL
+
+func-scope expr-node#1
+type:                    file-scope type#1: unsigned long
+constant:                file-scope constant#2: 16UL
+
+func-scope expr-node#2
+type:                    file-scope type#2: const nothrow_t &
+constant:                file-scope constant#3: nothrow
+
