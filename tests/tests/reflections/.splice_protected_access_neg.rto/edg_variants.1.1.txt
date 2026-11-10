@@ -1,0 +1,38 @@
+fe_only -DTEST_NUMBER=1 --c++26 --set_flag=reflection Test_name.c
+"/usr/include/wchar.h", line 432: error: identifier "_Float128" is undefined
+  extern _Float128 wcstof128 (const wchar_t *__restrict __nptr,
+         ^
+
+"/usr/include/wchar.h", line 661: error: identifier "_Float128" is undefined
+  extern _Float128 wcstof128_l (const wchar_t *__restrict __nptr,
+         ^
+
+"/usr/include/stdlib.h", line 153: error: identifier "_Float128" is undefined
+  extern _Float128 strtof128 (const char *__restrict __nptr,
+         ^
+
+"/usr/include/stdlib.h", line 311: error: identifier "_Float128" is undefined
+  			_Float128 __f)
+  			^
+
+"/usr/include/stdlib.h", line 450: error: identifier "_Float128" is undefined
+  extern _Float128 strtof128_l (const char *__restrict __nptr,
+         ^
+
+"Test_name.c", line 38: error: conversion to inaccessible base class "C" is not allowed
+    int a = e.[:^^C::pub:];                       // error: inaccessible base
+            ^
+
+"Test_name.c", line 39: error: conversion to inaccessible base class "C" is not allowed
+    int b = f.[:member_named(^^C, "prot"):];      // error: inaccessible base
+            ^
+
+"Test_name.c", line 40: error: conversion to inaccessible base class "C" is not allowed
+    int c = (&f)->[:member_named(^^C, "pub"):];   // error: inaccessible base
+            ^
+
+"Test_name.c", line 41: error: member "C::prot" (declared at line 29) is inaccessible
+    static_assert(^^C::prot != info{});           // error: inaccessible
+                       ^
+
+9 errors detected in the compilation of "Test_name.c".
