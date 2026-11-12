@@ -1,0 +1,115 @@
+=== child/ ===
+
+=== child/changes.elog ===
+
+=== child/suite/ ===
+
+=== child/suite/a.sft.rt.tar/ ===
+
+=== child/suite/a.sft.rt.tar/cases/1/1/output.txt ===
+unchanged output
+
+=== child/suite/a.sft.rt.tar/metadata.json ===
+{
+  "cases": [
+    {
+      "commands": [
+        {
+          "command": "cpfe -DTEST_NUMBER=1 Test_name.c",
+          "diff_hash": null
+        }
+      ],
+      "status": {
+        "result": "FAIL",
+        "type": "cp",
+        "variant": "-DTEST_NUMBER=1"
+      }
+    }
+  ],
+  "combined_diff_hash": null,
+  "path": "suite/a.sft.cpp",
+  "remark": "",
+  "version": 4
+}
+
+=== parent/ ===
+
+=== parent/changes.elog ===
+
+=== parent/suite/ ===
+
+=== parent/suite/a.sft.rt.tar/ ===
+
+=== parent/suite/a.sft.rt.tar/cases/1/1/output.txt ===
+unchanged output
+
+=== parent/suite/a.sft.rt.tar/metadata.json ===
+{
+  "cases": [
+    {
+      "commands": [
+        {
+          "command": "cpfe -DTEST_NUMBER=1 Test_name.c",
+          "diff_hash": null
+        }
+      ],
+      "status": {
+        "result": "FAIL",
+        "type": "cp",
+        "variant": "-DTEST_NUMBER=1"
+      }
+    }
+  ],
+  "combined_diff_hash": null,
+  "path": "suite/a.sft.cpp",
+  "remark": "",
+  "version": 4
+}
+
+=== patched-tests/ ===
+
+=== patched-tests/suite/ ===
+
+=== patched-tests/suite/.a.rto/ ===
+
+=== patched-tests/suite/.a.rto/default.1.1.txt ===
+cpfe -DTEST_NUMBER=1 Test_name.c
+unchanged output
+
+=== patched-tests/suite/a.sft.cpp ===
+//type:cp
+int changed;
+
+=== root/ ===
+
+=== root/changes.elog ===
+
+=== root/suite/ ===
+
+=== root/suite/a.sft.rt.tar/ ===
+
+=== root/suite/a.sft.rt.tar/cases/1/1/output.txt ===
+unchanged output
+
+=== root/suite/a.sft.rt.tar/metadata.json ===
+{
+  "cases": [
+    {
+      "commands": [
+        {
+          "command": "cpfe -DTEST_NUMBER=1 Test_name.c",
+          "diff_hash": null
+        }
+      ],
+      "status": {
+        "result": "FAIL",
+        "type": "cp",
+        "variant": "-DTEST_NUMBER=1"
+      }
+    }
+  ],
+  "combined_diff_hash": null,
+  "path": "suite/a.sft.cpp",
+  "remark": "",
+  "version": 4
+}

@@ -9,46 +9,31 @@ A run with a given configuration reads every test source, but only some of the
 per-configuration files:
 
   - recordings (in a test's .<bare>.rto/ directory): the configuration's own
-    recordings, falling back to the default configuration's "default."
-    recordings (see edgtest.runtest.get_recording_possible_names);
+    recordings and its ancestors', ending at the default's "default."
+    recordings (see edgtest.TestFileSystem);
   - expectations/<config>/ and flakey-tests/<config>/: the configuration's own
-    directory and the default configuration's (see edgtest.expectations).
+    expectation directories along its chain; flaky-test behavior is unchanged.
 
 hash_test_inputs hashes just those files, so that, e.g., re-recording a test
 for one configuration doesn't change the hash for the others.  It reads git
-trees only (never file contents), so it also works in a blob-less clone.
+trees and the configuration blob only, never test file contents.
 
 Keep this in sync with how edgy selects these files.
 '''
 
 import hashlib
+import json
 import shutil
 import subprocess
 
 from pathlib import Path, PurePosixPath
 from typing import Set
 
-from edgtest import runtest
+from edgtest import TestFileSystem
 
 TOOL_PATH_GIT = shutil.which('git')
 
 _PER_CONFIG_DIRS = ('expectations', 'flakey-tests')
-
-def is_input_for_config(path: PurePosixPath,
-                        config: str, default_config: str) -> bool:
-  '''Return whether a run of config can read the file at path (relative to the
-  test home), where default_config is the default configuration.'''
-  parent = path.parent.name
-  if parent.startswith('.') and parent.endswith('.rto'):
-    # Only the default configuration's recordings are named "default."; its
-    # own name is never consulted.
-    prefixes = ['default.']
-    if config != default_config:
-      prefixes.append(f"{config}.")
-    return path.name.startswith(tuple(prefixes))
-  if len(path.parts) >= 3 and path.parts[0] in _PER_CONFIG_DIRS:
-    return path.parts[1] in (config, default_config)
-  return True
 
 def hash_test_inputs(test_home: Path, config: str, *,
                      rev: str = 'HEAD') -> str:
@@ -59,7 +44,13 @@ def hash_test_inputs(test_home: Path, config: str, *,
   of every per-configuration directory (edgy requires each configured one to
   exist, so removing another configuration's directory changes the digest).'''
   assert TOOL_PATH_GIT is not None, 'git is required'
-  default_config = runtest.get_default_config_name()
+  config_blob = subprocess.run(
+    [TOOL_PATH_GIT, 'show', f"{rev}:./.edgy/config.json"],
+    cwd = test_home,
+    stdout = subprocess.PIPE,
+    check = True
+  ).stdout
+  test_fs = TestFileSystem(test_home, config = json.loads(config_blob))
   listing = subprocess.run(
     [TOOL_PATH_GIT, 'ls-tree', '-r', '-z', rev, '--', '.'],
     cwd = test_home,
@@ -78,7 +69,7 @@ def hash_test_inputs(test_home: Path, config: str, *,
     path = PurePosixPath(raw_path.decode('utf-8', errors = 'surrogateescape'))
     if len(path.parts) >= 3 and path.parts[0] in _PER_CONFIG_DIRS:
       per_config_dirs.add(f"{path.parts[0]}/{path.parts[1]}")
-    if is_input_for_config(path, config, default_config):
+    if test_fs.is_input_for_config(path, config):
       digest.update(info + b'\t' + raw_path + b'\0')
   for name in sorted(per_config_dirs):
     digest.update(f"dir\t{name}\0".encode('utf-8', errors = 'surrogateescape'))

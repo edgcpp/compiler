@@ -42,7 +42,13 @@ def free_port() -> int:
 def synthesize_results(home: Path) -> Path:
   '''Make a private test home; never read or write the real test results.'''
   (home / '.edgy').mkdir(parents = True)
-  (home / '.edgy' / 'config.json').write_text('{}\n', encoding = 'utf-8')
+  (home / '.edgy' / 'config.json').write_text(
+    json.dumps({
+      'default_config': 'smoke',
+      'config': {'c': {'variants': [{'name': 'smoke'}]}},
+    }),
+    encoding = 'utf-8'
+  )
   suite = home / 'tests' / 'smoke'
   suite.mkdir(parents = True)
   config = home / 'runs' / 'synthetic' / 'smoke'

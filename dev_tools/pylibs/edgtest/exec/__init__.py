@@ -4,6 +4,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 import asyncio
+import filecmp
 import io
 import os
 import re
@@ -60,56 +61,6 @@ _MODE_OPTION_REGEXES = {
     r'(^|(?<=\s))--(no_)?(gnu\w*|g\+\+|gcc\w*|clang\w*)'
   )
 }
-
-def get_output_filename(env: Dict[str, str],
-                        case_number: int,
-                        command_number: int) -> str:
-  assert case_number >= 1, "case numbers start at 1"
-  assert command_number >= 1, "command numbers start at 1"
-  active_config = env['EDG_CONFIG']
-  default_config = runtest.get_default_config_name(env)
-  if active_config == default_config:
-    return f"default.{case_number}.{command_number}.txt"
-  else:
-    return f"{active_config}.{case_number}.{command_number}.txt"
-
-def get_matches_filename(env: Dict[str, str], case_number: int) -> str:
-  '''Return the case-scoped match-report recording name.'''
-  assert case_number >= 1, "case numbers start at 1"
-  active_config = env['EDG_CONFIG']
-  default_config = runtest.get_default_config_name(env)
-  if active_config == default_config:
-    return f"default.{case_number}.matches.txt"
-  return f"{active_config}.{case_number}.matches.txt"
-
-def find_exisiting_output_file(recording_dir: Path,
-                               output_filename: str,
-                               case_number: int,
-                               command_number: int) -> Optional[Path]:
-  specialized_case_file = recording_dir / output_filename
-  if specialized_case_file.exists():
-    return specialized_case_file
-
-  default_case_file = (
-    recording_dir / f"default.{case_number}.{command_number}.txt"
-  )
-  if default_case_file.exists():
-    return default_case_file
-
-  return None
-
-def find_existing_matches_file(recording_dir: Path,
-                               matches_filename: str,
-                               case_number: int) -> Optional[Path]:
-  specialized_case_file = recording_dir / matches_filename
-  if specialized_case_file.exists():
-    return specialized_case_file
-
-  default_case_file = recording_dir / f"default.{case_number}.matches.txt"
-  if default_case_file.exists():
-    return default_case_file
-
-  return None
 
 def get_command(test_descript: runtest.TestDescription,
                 test_type: runtest.TestType) -> Tuple[List[str], str]:
@@ -604,20 +555,133 @@ def aggregate_output_comparison(
     return OutputComparison.PREV_MISSING
   return OutputComparison.EQUAL
 
-def update_command_recording(
-    *,
-    case_number: int,
-    command_number: int,
-    command_str: str,
-    body_file: Path,
-    test_recordings: Path,
-    env: Dict[str, str],
-    rt_contents: runtest.RtTarContents,
-    command_body_files: List[Path],
-    command_metadata: List[Dict[str, Any]]) -> None:
+def _finalize_test_recordings(test_fs: edgtest.TestFileSystem, test_path: Path,
+                              staging_dir: Path) -> None:
+  '''Compute the final overlay before changing any source recording.
+
+  Leave staging intact on publication errors. Unknown files and old commands
+  without a replacement retain their existing behavior.
+  '''
+  recording_dir = test_fs.get_recordings_dir(test_path)
+  existing = {
+    path.name: path for path in recording_dir.glob('*.txt')
+  }
+  overlay = dict(existing)
+  overlay.update({path.name: path for path in staging_dir.glob('*.txt')})
+  removed = set()
+  for config in sorted(
+    test_fs.configs,
+    key = lambda name: len(test_fs.get_config_chain(name))
+  ):
+    chain = test_fs.get_config_chain(config)
+    if len(chain) == 1:
+      continue
+    for name in list(overlay):
+      if not name.startswith(config + '.'):
+        continue
+      suffix = name[len(config):]
+      if re.fullmatch(r'\.\d+\.(?:\d+|matches)\.txt', suffix) is None:
+        continue
+      parent = next(
+        (overlay[prefix + suffix]
+         for prefix in [*chain[1:-1], 'default']
+         if prefix + suffix in overlay),
+        None
+      )
+      if parent is not None and filecmp.cmp(
+        overlay[name],
+        parent,
+        shallow = False
+      ):
+        del overlay[name]
+        removed.add(name)
+
+  # Install retained replacements before removing overrides. A run directory
+  # can be on another filesystem, so create replacement files at destination.
+  for name, source in overlay.items():
+    previous = existing.get(name)
+    if previous is not None and (
+      previous == source or filecmp.cmp(previous, source, shallow = False)
+    ):
+      continue
+    recording_dir.mkdir(parents = True, exist_ok = True)
+    with tempfile.NamedTemporaryFile(
+      dir = recording_dir,
+      prefix = '.recording-',
+      delete = False
+    ) as output:
+      temporary = Path(output.name)
+      try:
+        with source.open('rb') as body:
+          shutil.copyfileobj(body, output)
+      except BaseException:
+        temporary.unlink()
+        raise
+    try:
+      shutil.copymode(previous or source, temporary)
+      os.replace(temporary, recording_dir / name)
+    finally:
+      temporary.unlink(missing_ok = True)
+  for name in removed:
+    if name in existing:
+      existing[name].unlink()
+  if staging_dir.exists():
+    shutil.rmtree(staging_dir)
+
+
+async def finalize_test_recordings(test_fs: edgtest.TestFileSystem,
+                                   test_path: Path,
+                                   staging_dir: Path) -> None:
+  '''Finish recording updates even when the caller is cancelled.
+
+  Shield blocks cancellation propagated from the caller, but cannot block a
+  direct Task.cancel(). Our signal handler cancels every Task on the loop,
+  including the Task shield would create for an async_to_thread coroutine.
+  Use an executor Future instead, so the handler cannot cancel it directly.
+
+  The caller still receives CancelledError while awaiting shield. Keep waiting
+  until the thread finishes before propagating cancellation, so the caller's
+  cleanup cannot remove staging while recording updates are still using it.
+  '''
+  future = edgutil.get_running_event_loop().run_in_executor(
+    None,
+    _finalize_test_recordings,
+    test_fs,
+    test_path,
+    staging_dir
+  )
+  interrupted = False
+  while not future.done():
+    try:
+      await asyncio.shield(future)
+    except asyncio.CancelledError:
+      interrupted = True
+  future.result()
+  if interrupted:
+    raise asyncio.CancelledError
+
+def update_command_recording(test_fs: edgtest.TestFileSystem, *,
+                             case_number: int,
+                             command_number: int,
+                             command_str: str,
+                             body_file: Path,
+                             test_path: Path,
+                             env: Dict[str, str],
+                             rt_contents: runtest.RtTarContents,
+                             command_body_files: List[Path],
+                             command_metadata: List[Dict[str, Any]],
+                             recording_dir: Optional[Path] = None) -> None:
   '''Write the updated recording and register the body in rt_contents.'''
+  destination = test_fs.get_recording_path(
+    test_path,
+    env['EDG_CONFIG'],
+    case_number,
+    command_number
+  )
+  if recording_dir is not None:
+    destination = recording_dir / destination.name
   write_recording_file(
-    test_recordings / get_output_filename(env, case_number, command_number),
+    destination,
     command_str,
     body_file
   )
@@ -634,22 +698,20 @@ def update_command_recording(
   })
 
 async def process_command_mismatch(
-    *,
-    case_number: int,
-    command_number: int,
-    command_str: str,
-    body_file: Path,
-    test_recordings: Path,
-    env: Dict[str, str],
-    rt_contents: runtest.RtTarContents,
-    command_body_files: List[Path],
-    command_metadata: List[Dict[str, Any]]
-    ) -> OutputComparison:
+                   test_fs: edgtest.TestFileSystem, *,
+                   case_number: int,
+                   command_number: int,
+                   command_str: str,
+                   body_file: Path,
+                   test_path: Path,
+                   env: Dict[str, str],
+                   rt_contents: runtest.RtTarContents,
+                   command_body_files: List[Path],
+                   command_metadata: List[Dict[str, Any]]) -> OutputComparison:
   '''Diff observed body vs recording; register members in rt_contents.'''
-  output_filename = get_output_filename(env, case_number, command_number)
-  old_output_file = find_exisiting_output_file(
-    test_recordings,
-    output_filename,
+  old_output_file = test_fs.find_recording(
+    test_path,
+    env['EDG_CONFIG'],
     case_number,
     command_number
   )
@@ -681,16 +743,22 @@ async def process_command_mismatch(
   })
   return output_cmp_result
 
-def update_matches_recording(
-    *,
-    case_number: int,
-    matches_file: Path,
-    test_recordings: Path,
-    env: Dict[str, str],
-    rt_contents: runtest.RtTarContents,
-    matches_metadata: Dict[str, Any]) -> None:
+def update_matches_recording(test_fs: edgtest.TestFileSystem, *,
+                             case_number: int,
+                             matches_file: Path,
+                             test_path: Path,
+                             env: Dict[str, str],
+                             rt_contents: runtest.RtTarContents,
+                             matches_metadata: Dict[str, Any],
+                             recording_dir: Optional[Path] = None) -> None:
   '''Copy the observed match report into the recordings directory.'''
-  dest = test_recordings / get_matches_filename(env, case_number)
+  dest = test_fs.get_matches_path(
+    test_path,
+    env['EDG_CONFIG'],
+    case_number
+  )
+  if recording_dir is not None:
+    dest = recording_dir / dest.name
   dest.parent.mkdir(parents = True, exist_ok = True)
   shutil.copyfile(matches_file, dest)
   rt_contents.add_case_file(
@@ -702,19 +770,17 @@ def update_matches_recording(
   matches_metadata['diff_hash'] = None
 
 async def process_matches_mismatch(
-    *,
-    case_number: int,
-    matches_file: Path,
-    test_recordings: Path,
-    env: Dict[str, str],
-    rt_contents: runtest.RtTarContents,
-    matches_metadata: Dict[str, Any]
-    ) -> OutputComparison:
+                         test_fs: edgtest.TestFileSystem, *,
+                         case_number: int,
+                         matches_file: Path,
+                         test_path: Path,
+                         env: Dict[str, str],
+                         rt_contents: runtest.RtTarContents,
+                         matches_metadata: Dict[str, Any]) -> OutputComparison:
   '''Diff observed match report vs recording; register matches members.'''
-  matches_filename = get_matches_filename(env, case_number)
-  old_matches_file = find_existing_matches_file(
-    test_recordings,
-    matches_filename,
+  old_matches_file = test_fs.find_matches(
+    test_path,
+    env['EDG_CONFIG'],
     case_number
   )
   change_diff_path = matches_file.parent / 'change.diff'
@@ -748,9 +814,11 @@ async def process_matches_mismatch(
   matches_metadata['diff_hash'] = diff_hash
   return output_cmp_result
 
-async def run_test_with_options(test_descript: runtest.TestDescription,
-                                test_path: Path, test_recordings: Path,
-                                output_dir: Path, working_dir: Path,
+async def run_test_with_options(test_fs: edgtest.TestFileSystem,
+                                test_descript: runtest.TestDescription,
+                                test_path: Path,
+                                output_dir: Path,
+                                working_dir: Path,
                                 env: Dict[str, str],
                                 build_constants: BuildConstants,
                                 test_type: runtest.TestType,
@@ -765,7 +833,9 @@ async def run_test_with_options(test_descript: runtest.TestDescription,
                                 driver_debug: bool,
                                 faster_mode: bool,
                                 update_recording: bool,
-                                quiet_results: bool) -> Optional[str]:
+                                quiet_results: bool,
+                                recording_dir: Optional[Path] = None
+                               ) -> Optional[str]:
   common_cmd_args = []
   common_cmd_args.append(f"-DTEST_NUMBER={case_number}")
   common_cmd_args.extend(cmd_options)
@@ -783,24 +853,27 @@ async def run_test_with_options(test_descript: runtest.TestDescription,
                            body_file: Path) -> None:
     if update_recording:
       update_command_recording(
+        test_fs,
         case_number = case_number,
         command_number = command_number,
         command_str = command_str,
         body_file = body_file,
-        test_recordings = test_recordings,
+        test_path = test_path,
         env = env,
         rt_contents = rt_contents,
         command_body_files = command_body_files,
-        command_metadata = command_metadata
+        command_metadata = command_metadata,
+        recording_dir = recording_dir
       )
       command_comparisons.append(OutputComparison.EQUAL)
     else:
       comparison = await process_command_mismatch(
+        test_fs,
         case_number = case_number,
         command_number = command_number,
         command_str = command_str,
         body_file = body_file,
-        test_recordings = test_recordings,
+        test_path = test_path,
         env = env,
         rt_contents = rt_contents,
         command_body_files = command_body_files,
@@ -936,19 +1009,22 @@ async def run_test_with_options(test_descript: runtest.TestDescription,
     matches_metadata = {}
     if update_recording:
       update_matches_recording(
+        test_fs,
         case_number = case_number,
         matches_file = matches_file,
-        test_recordings = test_recordings,
+        test_path = test_path,
         env = env,
         rt_contents = rt_contents,
-        matches_metadata = matches_metadata
+        matches_metadata = matches_metadata,
+        recording_dir = recording_dir
       )
       command_comparisons.append(OutputComparison.EQUAL)
     else:
       comparison = await process_matches_mismatch(
+        test_fs,
         case_number = case_number,
         matches_file = matches_file,
-        test_recordings = test_recordings,
+        test_path = test_path,
         env = env,
         rt_contents = rt_contents,
         matches_metadata = matches_metadata
@@ -1022,17 +1098,19 @@ def _case_requests_unsupported_mode(
       return True
   return False
 
-async def run_test(test_path: Path, *, top_dir: Path, output_dir: Path,
-                   env: Dict[str, str], build_constants: BuildConstants,
-                   faster_mode: bool, update_recording: bool, debug_mode: bool,
+async def run_test(test_fs: edgtest.TestFileSystem, test_path: Path, *,
+                   top_dir: Path,
+                   output_dir: Path,
+                   env: Dict[str, str],
+                   build_constants: BuildConstants,
+                   faster_mode: bool,
+                   update_recording: bool,
+                   debug_mode: bool,
                    driver_debug_mode: bool,
-                   quiet_results: bool = True) -> List[str]:
+                   quiet_results: bool = True,
+                   recording_dir: Optional[Path] = None) -> List[str]:
   try:
     test_descript = runtest.load_description(test_path, top_dir = top_dir)
-
-    test_recordings = edgtest.runtest.get_assoc_recordings_path(test_path)
-    if update_recording:
-      test_recordings.mkdir(parents = True, exist_ok = True)
 
     # Set up a test output directory. The test output directory is relative to
     # the output directory matching the test file's position relative to the
@@ -1194,9 +1272,9 @@ async def run_test(test_path: Path, *, top_dir: Path, output_dir: Path,
           env['ASAN_OPTIONS'] = f"exitcode=139:log_path={working_dir}/asan"
 
           status_message = await run_test_with_options(
+            test_fs,
             test_descript,
             test_path,
-            test_recordings,
             test_output_dir,
             working_dir,
             env,
@@ -1213,7 +1291,8 @@ async def run_test(test_path: Path, *, top_dir: Path, output_dir: Path,
             driver_debug = driver_debug_mode,
             faster_mode = faster_mode,
             update_recording = update_recording,
-            quiet_results = quiet_results
+            quiet_results = quiet_results,
+            recording_dir = recording_dir
           )
           if status_message is not None:
             test_results.append(status_message)
@@ -1232,8 +1311,6 @@ async def run_test(test_path: Path, *, top_dir: Path, output_dir: Path,
           remark = test_descript.remark
         )
 
-    if update_recording:
-      runtest.dedupe_recording_directory(test_recordings, env = env)
   except Exception as e:
     if sys.version_info >= (3, 11):
       e.add_note(f"test file: {test_path}")

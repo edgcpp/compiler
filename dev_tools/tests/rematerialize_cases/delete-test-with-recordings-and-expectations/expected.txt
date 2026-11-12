@@ -1,0 +1,153 @@
+=== child/ ===
+
+=== child/changes.elist ===
+suite/b.sft.cpp
+
+=== child/changes.elog ===
+- suite/b.sft.cpp cp:-DTEST_NUMBER=1:FAIL:
++ suite/b.sft.cpp cp:-DTEST_NUMBER=1:FAIL--OUTPUT MISMATCH:
+
+=== child/suite/ ===
+
+=== child/suite/b.sft.rt.tar/ ===
+
+=== child/suite/b.sft.rt.tar/cases/1/1/change.diff ===
+--- Expected Output
++++ Observed Output
+@@ -1 +1 @@
+-old B
++new B
+
+=== child/suite/b.sft.rt.tar/cases/1/1/output.txt ===
+new B
+
+=== child/suite/b.sft.rt.tar/metadata.json ===
+{
+  "cases": [
+    {
+      "commands": [
+        {
+          "command": "cpfe -DTEST_NUMBER=1 Test_name.c",
+          "diff_hash": "8787edd0c24c17dd38b275b518be48c82f4680d341e71fb2358f49dc1f2ffe50"
+        }
+      ],
+      "status": {
+        "result": "FAIL--OUTPUT MISMATCH",
+        "type": "cp",
+        "variant": "-DTEST_NUMBER=1"
+      }
+    }
+  ],
+  "combined_diff_hash": "2f61162ec0ea6ce79e48093b15c15748db653853ef113dd034c3b85e2032f7bd",
+  "path": "suite/b.sft.cpp",
+  "remark": "",
+  "version": 4
+}
+
+=== parent/ ===
+
+=== parent/changes.elist ===
+suite/b.sft.cpp
+
+=== parent/changes.elog ===
+- suite/b.sft.cpp cp:-DTEST_NUMBER=1:FAIL:
++ suite/b.sft.cpp cp:-DTEST_NUMBER=1:FAIL--OUTPUT MISMATCH:
+
+=== parent/suite/ ===
+
+=== parent/suite/b.sft.rt.tar/ ===
+
+=== parent/suite/b.sft.rt.tar/cases/1/1/change.diff ===
+--- Expected Output
++++ Observed Output
+@@ -1 +1 @@
+-old B
++new B
+
+=== parent/suite/b.sft.rt.tar/cases/1/1/output.txt ===
+new B
+
+=== parent/suite/b.sft.rt.tar/metadata.json ===
+{
+  "cases": [
+    {
+      "commands": [
+        {
+          "command": "cpfe -DTEST_NUMBER=1 Test_name.c",
+          "diff_hash": "8787edd0c24c17dd38b275b518be48c82f4680d341e71fb2358f49dc1f2ffe50"
+        }
+      ],
+      "status": {
+        "result": "FAIL--OUTPUT MISMATCH",
+        "type": "cp",
+        "variant": "-DTEST_NUMBER=1"
+      }
+    }
+  ],
+  "combined_diff_hash": "2f61162ec0ea6ce79e48093b15c15748db653853ef113dd034c3b85e2032f7bd",
+  "path": "suite/b.sft.cpp",
+  "remark": "",
+  "version": 4
+}
+
+=== patched-tests/ ===
+
+=== patched-tests/suite/ ===
+
+=== patched-tests/suite/.a.rto/ ===
+
+=== patched-tests/suite/.b.rto/ ===
+
+=== patched-tests/suite/.b.rto/default.1.1.txt ===
+cpfe -DTEST_NUMBER=1 Test_name.c
+new B
+
+=== patched-tests/suite/b.sft.cpp ===
+//type:cp
+int b;
+
+=== root/ ===
+
+=== root/changes.elist ===
+suite/b.sft.cpp
+
+=== root/changes.elog ===
+- suite/b.sft.cpp cp:-DTEST_NUMBER=1:FAIL:
++ suite/b.sft.cpp cp:-DTEST_NUMBER=1:FAIL--OUTPUT MISMATCH:
+
+=== root/suite/ ===
+
+=== root/suite/b.sft.rt.tar/ ===
+
+=== root/suite/b.sft.rt.tar/cases/1/1/change.diff ===
+--- Expected Output
++++ Observed Output
+@@ -1 +1 @@
+-old B
++new B
+
+=== root/suite/b.sft.rt.tar/cases/1/1/output.txt ===
+new B
+
+=== root/suite/b.sft.rt.tar/metadata.json ===
+{
+  "cases": [
+    {
+      "commands": [
+        {
+          "command": "cpfe -DTEST_NUMBER=1 Test_name.c",
+          "diff_hash": "8787edd0c24c17dd38b275b518be48c82f4680d341e71fb2358f49dc1f2ffe50"
+        }
+      ],
+      "status": {
+        "result": "FAIL--OUTPUT MISMATCH",
+        "type": "cp",
+        "variant": "-DTEST_NUMBER=1"
+      }
+    }
+  ],
+  "combined_diff_hash": "2f61162ec0ea6ce79e48093b15c15748db653853ef113dd034c3b85e2032f7bd",
+  "path": "suite/b.sft.cpp",
+  "remark": "",
+  "version": 4
+}

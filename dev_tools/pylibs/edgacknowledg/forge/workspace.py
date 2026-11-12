@@ -57,7 +57,7 @@ from edgtest.runtest import get_bare_name
 
 _log = logging.getLogger(__name__)
 
-# Test file extensions (see edgtest.DEFAULT_TEST_EXTENSIONS).
+# Test file extensions (see edgtest.TEST_EXTENSIONS).
 _TEST_EXTENSIONS = ('sft.cpp', 'sft.c', 'mft.cpp', 'mft.c')
 
 _DIFF_HEADER = re.compile(r'^diff --git a/(.*) b/(.*)$')

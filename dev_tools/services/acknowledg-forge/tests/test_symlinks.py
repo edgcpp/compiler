@@ -19,6 +19,8 @@ from typing import Any, Optional, Sequence
 
 import pytest
 
+import edgtest
+
 from edgacknowledg import RequestTags, encode_message, message
 from edgacknowledg.client.bench import (
   BenchEditHandler,
@@ -471,7 +473,13 @@ def test_recordings_are_validated(tmp_path: Path, secret: Path) -> None:
   home, _ = _test_tree(tmp_path, secret)
   recordings = home / 'tests' / 'suite' / '.a.rto'
   recordings.mkdir()
-  env = {'EDG_CONFIG': 'edg_x86_64', 'RUN_TEST_DEFAULT_CONFIG': 'edg_x86_64'}
+  test_fs = edgtest.TestFileSystem(
+    home,
+    config = {
+      'default_config': 'edg_x86_64',
+      'config': {'c': {'variants': [{'name': 'edg_x86_64'}]}},
+    }
+  )
   trusted = SandboxContext(home).subpath(recordings)
   untrusted = SandboxContext(home, allow_symlinks = False).subpath(recordings)
 
@@ -480,16 +488,16 @@ def test_recordings_are_validated(tmp_path: Path, secret: Path) -> None:
   os.symlink(secret, recordings / 'default.1.1.txt')
   for tree in (trusted, untrusted):
     with pytest.raises(IllegalFileAccessError):
-      _test_if_any_output_exists(tree, env, 1, 1)
+      _test_if_any_output_exists(test_fs, tree, 'edg_x86_64', 1, 1)
 
   (recordings / 'default.1.1.txt').unlink()
   (recordings / 'real.txt').write_text('output\n')
   os.symlink('real.txt', recordings / 'default.1.1.txt')
-  assert _test_if_any_output_exists(trusted, env, 1, 1) == (
+  assert _test_if_any_output_exists(test_fs, trusted, 'edg_x86_64', 1, 1) == (
     trusted / 'default.1.1.txt'
   )
   with pytest.raises(IllegalFileAccessError):
-    _test_if_any_output_exists(untrusted, env, 1, 1)
+    _test_if_any_output_exists(test_fs, untrusted, 'edg_x86_64', 1, 1)
 
 
 def test_bench_reads_are_confined(tmp_path: Path) -> None:

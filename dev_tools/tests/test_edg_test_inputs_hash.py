@@ -10,6 +10,7 @@ Run with: python3 -m unittest discover -s dev_tools/tests
 (with dev_tools/pylibs on PYTHONPATH).
 '''
 
+import json
 import os
 import subprocess
 import sys
@@ -18,21 +19,28 @@ import unittest
 
 from pathlib import Path, PurePosixPath
 from typing import Dict
-from unittest import mock
 
-from edgtest import inputs
+from edgtest import TestFileSystem, inputs
 
 DEV_TOOLS_DIR = Path(__file__).resolve().parents[1]
 HASH_TOOL_PATH = DEV_TOOLS_DIR / 'bin' / 'edg-test-inputs-hash'
 
 CONFIGS = ('edg_x86_64', 'edg_x86_64_cp', 'edg_x86_32', 'edg_x86_32_cp')
+CONFIG_DATA = {
+  'default_config': 'edg_x86_64',
+  'config': {'c': {'variants': [{'name': name} for name in CONFIGS]}},
+}
+
 
 class IsInputForConfigTests(unittest.TestCase):
   '''The selection rule, file by file.'''
 
   def check(self, path: str, config: str, expected: bool) -> None:
     self.assertEqual(
-      inputs.is_input_for_config(PurePosixPath(path), config, 'edg_x86_64'),
+      TestFileSystem(Path('.'), config = CONFIG_DATA).is_input_for_config(
+        PurePosixPath(path),
+        config
+      ),
       expected,
       f"{path} for {config}"
     )
@@ -73,7 +81,7 @@ class HashTestInputsTests(unittest.TestCase):
     self.git = ['git', '-C', str(self.repo)]
     subprocess.run(self.git + ['init', '-q'], check = True)
     self.write({
-      '.edgy/config.json': '{}\n',
+      '.edgy/config.json': json.dumps(CONFIG_DATA),
       'tests/edg/t.c': 'int main() { return 0; }\n',
       'tests/edg/.t.rto/default.1.1.txt': 'default\n',
       'tests/edg/.t.rto/edg_x86_32.1.1.txt': 'x86_32\n',
@@ -81,10 +89,6 @@ class HashTestInputsTests(unittest.TestCase):
       **{f"expectations/{config}/edg.log": f"{config}\n"
          for config in CONFIGS}
     })
-    self.env = mock.patch.dict(os.environ)
-    self.env.start()
-    self.addCleanup(self.env.stop)
-    os.environ.pop('RUN_TEST_DEFAULT_CONFIG', None)
 
   def write(self, files: Dict[str, str]) -> None:
     for name, content in files.items():
@@ -159,22 +163,56 @@ class HashTestInputsTests(unittest.TestCase):
     self.remove('expectations/edg_x86_32')
     self.assert_changed(before, *CONFIGS)
 
-  def test_default_config_override(self) -> None:
+  def test_configured_default_from_requested_revision(self) -> None:
     before = self.hashes()
-    os.environ['RUN_TEST_DEFAULT_CONFIG'] = 'edg_x86_32'
-    after = self.hashes()
-    # edg_x86_32 is now the default: it reads only "default." recordings and
-    # its own expectations, and every configuration inherits from it.
+    data = {**CONFIG_DATA, 'default_config': 'edg_x86_32'}
+    self.write({'.edgy/config.json': json.dumps(data)})
     for config in CONFIGS:
-      self.assertNotEqual(before[config], after[config], config)
-    before = after
-    self.write({'expectations/edg_x86_32/edg.log': 'changed\n'})
+      self.assertEqual(
+        inputs.hash_test_inputs(self.test_home, config, rev = 'HEAD~1'),
+        before[config]
+      )
+    before = self.hashes()
+    self.write({'expectations/edg_x86_32/edg.log': 'new root failure'})
     self.assert_changed(before, *CONFIGS)
+    before = self.hashes()
+    self.write({'expectations/edg_x86_64/edg.log': 'former root failure'})
+    self.assert_changed(before, 'edg_x86_64')
 
   def test_uncommitted_changes_ignored(self) -> None:
     before = self.hashes()
     (self.test_home / 'tests' / 'edg' / 't.c').write_text('uncommitted\n')
     self.assert_changed(before)
+
+  def test_chain_hashes_ancestors_from_requested_revision(self) -> None:
+    config_path = self.test_home / '.edgy' / 'config.json'
+    data = {
+      'default_config': 'edg_x86_64',
+      'config': {'c': {'variants': [{'name': name} for name in CONFIGS]}},
+      'inheritance': {'edg_x86_32_cp': 'edg_x86_64_cp'}
+    }
+    old_hash = inputs.hash_test_inputs(self.test_home, 'edg_x86_32_cp')
+    self.write({'.edgy/config.json': json.dumps(data)})
+    self.assertEqual(
+      old_hash,
+      inputs.hash_test_inputs(
+        self.test_home,
+        'edg_x86_32_cp',
+        rev = 'HEAD~1'
+      )
+    )
+    before = self.hashes()
+    self.write({'tests/edg/.t.rto/edg_x86_64_cp.2.1.txt': 'parent output'})
+    self.assert_changed(before, 'edg_x86_64_cp', 'edg_x86_32_cp')
+    before = self.hashes()
+    self.write({'expectations/edg_x86_64_cp/edg.log': 'parent failure'})
+    self.assert_changed(before, 'edg_x86_64_cp', 'edg_x86_32_cp')
+    before = self.hashes()
+    self.write({'tests/edg/.t.rto/edg_x86_32.2.1.txt': 'sibling output'})
+    self.assert_changed(before, 'edg_x86_32')
+    # An uncommitted relationship change must not affect revision resolution.
+    config_path.write_text(json.dumps(CONFIG_DATA))
+    self.assert_changed(self.hashes())
 
   def test_tool(self) -> None:
     result = subprocess.run(

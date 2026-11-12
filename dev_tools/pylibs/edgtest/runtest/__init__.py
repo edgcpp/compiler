@@ -8,7 +8,6 @@
 # interpretation should not be put here.
 
 import asyncio
-import filecmp
 import functools
 import hashlib
 import io
@@ -31,58 +30,6 @@ from typing import (
   Any, Callable, Dict, Generator, IO, Iterator, List, Mapping, NamedTuple,
   Optional, Pattern, Set, Tuple, cast
 )
-
-def get_default_config_name(env: Optional[Dict[str, str]] = None) -> str:
-  env_to_use = env or os.environ
-  if 'RUN_TEST_DEFAULT_CONFIG' in env_to_use:
-    return env_to_use['RUN_TEST_DEFAULT_CONFIG']
-  return 'edg_x86_64'
-
-def get_parent_config_name(
-                       config_name: str,
-                       env: Optional[Dict[str, str]] = None) -> Optional[str]:
-  '''Return the configuration config_name inherits expectations from.
-
-  This is the default configuration, or None for the default configuration
-  itself.
-  '''
-  default_config_name = get_default_config_name(env)
-  if config_name == default_config_name:
-    return None
-  return default_config_name
-
-def get_recording_possible_names(test_suite_env: Dict[str, str],
-                                 case_number: int,
-                                 command_number: int) -> List[str]:
-  assert case_number >= 1, "case numbers start at 1"
-  assert command_number >= 1, "command numbers start at 1"
-  results = []
-
-  env = cast(Dict[str, str], test_suite_env or os.environ)
-
-  active_config = env['EDG_CONFIG']
-  default_config = get_default_config_name(env)
-
-  if active_config != default_config:
-    results.append(f"{active_config}.{case_number}.{command_number}.txt")
-  results.append(f"default.{case_number}.{command_number}.txt")
-  return results
-
-def get_matches_possible_names(test_suite_env: Dict[str, str],
-                               case_number: int) -> List[str]:
-  '''Return ordered candidate names for a case match-report recording.'''
-  assert case_number >= 1, "case numbers start at 1"
-  results = []
-
-  env = cast(Dict[str, str], test_suite_env or os.environ)
-
-  active_config = env['EDG_CONFIG']
-  default_config = get_default_config_name(env)
-
-  if active_config != default_config:
-    results.append(f"{active_config}.{case_number}.matches.txt")
-  results.append(f"default.{case_number}.matches.txt")
-  return results
 
 def get_bare_name(test_file_path: PurePath) -> str:
   '''Return the test name without the file extension.'''
@@ -792,102 +739,6 @@ def parse_test_status_diff(
     if sys.version_info >= (3, 11):
       e.add_note(f"while parsing:\n{status_line}\n")
     raise
-
-def _group_files_in_list(file_list: List[str]) -> Tuple[List[str], List[str]]:
-  '''Group the given list of file names into a tuple of two lists, (default
-  files, other files).'''
-  default_files = []
-  other_files = []
-  for filename in file_list:
-    if filename.startswith('default'):
-      default_files.append(filename)
-    else:
-      other_files.append(filename)
-  return (default_files, other_files)
-
-def _get_suffix_on_default_file(filename: str) -> str:
-  '''Return the suffix of a default file.
-
-  e.g. 'default.1.2.txt' becomes '.1.2.txt'
-  '''
-  assert filename.startswith('default')
-  return filename[len('default'):]
-
-def _remove_duplicates(recording_dir: Path, filenames: List[str]) -> None:
-  '''Remove duplicates of any default files in the list of file names.'''
-  # Split things between default and non-default outputs.
-  default_files, other_files = _group_files_in_list(filenames)
-
-  for default_file in default_files:
-    file_suffix = _get_suffix_on_default_file(default_file)
-    duplicates_to_remove = []
-    for other_file in other_files:
-      # Skip files that do not have the correct suffix.
-      if not other_file.endswith(file_suffix):
-        continue
-      # If the files are not the same, there's definitely no duplicate to
-      # remove.
-      if not filecmp.cmp(
-        recording_dir / default_file,
-        recording_dir / other_file,
-        shallow = False
-      ):
-        continue
-
-      duplicates_to_remove.append(other_file)
-    for file_to_remove in duplicates_to_remove:
-      os.remove(recording_dir / file_to_remove)
-      other_files.remove(file_to_remove)
-
-def _map_file_to_file_size(file_size_to_filename: Dict[int, List[str]],
-                           recording_dir: Path, filename: str) -> None:
-  # Group the recordings by size.
-  file_size = os.path.getsize(recording_dir / filename)
-  if file_size not in file_size_to_filename:
-    file_size_to_filename[file_size] = []
-  file_size_to_filename[file_size].append(filename)
-
-def dedupe_recording_directory(recording_dir: Path, *,
-                               env: Optional[Dict[str, str]] = None) -> None:
-  default_config_name = get_default_config_name(env)
-  default_files, other_files = _group_files_in_list(os.listdir(recording_dir))
-
-  # Check for the case where the previous default was config "A" and the config
-  # is now "B".  In this situation there are "B.1.1.txt" files that should be
-  # removed as the recording should now be under "default.1.1.txt".
-  for default_file in default_files:
-    file_suffix = _get_suffix_on_default_file(default_file)
-
-    old_default_files = []
-
-    for other_file in other_files:
-      # Skip files that do not have the correct suffix.
-      if not other_file.endswith(file_suffix):
-        continue
-
-      file_base_name = other_file[:-len(file_suffix)]
-      if file_base_name == default_config_name:
-        old_default_files.append(other_file)
-
-    # Remove matching files.
-    for old_default_file in old_default_files:
-      os.remove(recording_dir / old_default_file)
-      other_files.remove(old_default_file)
-
-  # Map the file size to the file name of the remaining files.
-  file_size_to_filename: Dict[int, List[str]] = {}
-  for filename in default_files:
-    _map_file_to_file_size(file_size_to_filename, recording_dir, filename)
-  for filename in other_files:
-    _map_file_to_file_size(file_size_to_filename, recording_dir, filename)
-
-  # Compare files of equivalent size for duplicates.
-  for filenames in file_size_to_filename.values():
-    # Skip any file sizes that don't have the same filename.
-    if len(filenames) < 2:
-      continue
-
-    _remove_duplicates(recording_dir, filenames)
 
 # ---------------------------------------------------------------------------
 # Structured .rt.tar[.gz] run-test artifacts

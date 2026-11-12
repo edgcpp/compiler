@@ -552,21 +552,15 @@ def lazy_init_event_loop() -> asyncio.AbstractEventLoop:
   asyncio.set_event_loop(loop)
   return loop
 
-def _install_asyncio_signal_handlers(loop: asyncio.AbstractEventLoop) -> None:
-  '''Configure SIGINT/SIGTERM to cancel active tasks on ``loop``.'''
-  for signame in {'SIGINT', 'SIGTERM'}:
-    loop.add_signal_handler(
-      getattr(signal, signame),
-      functools.partial(_stop_asyncio_loop, loop)
-    )
-
 def run_asyncio_loop(
-       task_consumer: Callable[[asyncio.AbstractEventLoop], Coroutine],
-       *,
-       install_signal_handlers: bool = True) -> Any:
-  '''Run an asyncio loop.  If run at the root level, this function will
-  configure a new event loop, optionally with signal handlers configured to
-  terminate tasks upon receiving SIGINT or SIGTERM signals.
+            task_consumer: Callable[[asyncio.AbstractEventLoop], Coroutine], *,
+            install_signal_handlers: bool = True,
+            interruptible: bool = True) -> Any:
+  '''Run a task on the shared event loop.
+
+  By default SIGINT/SIGTERM cancel active tasks. Pass ``interruptible=False``
+  to ignore these signals until the task and its cleanup finish. Signal
+  handlers installed by this function are restored on return or exception.
 
   task_consumer is a lambda function consuming the created loop and returning
   the initial async function asyncio.
@@ -581,8 +575,6 @@ def run_asyncio_loop(
   process-level handlers and must not have them replaced by the event loop.
   '''
   loop = lazy_init_event_loop()
-  if install_signal_handlers:
-    _install_asyncio_signal_handlers(loop)
 
   async def run_task_consumer() -> Any:
     try:
@@ -591,12 +583,26 @@ def run_asyncio_loop(
       _stop_asyncio_loop(loop)
       raise
 
-  consumer = loop.create_task(run_task_consumer())
-  try:
-    return loop.run_until_complete(consumer)
-  finally:
-    if consumer in _stopped_asyncio_tasks:
-      _finish_asyncio_tasks(loop)
+  with contextlib.ExitStack() as exit_stack:
+    if install_signal_handlers:
+      for signum in (signal.SIGINT, signal.SIGTERM):
+        previous_handler = signal.getsignal(signum)
+        exit_stack.callback(signal.signal, signum, previous_handler)
+        if interruptible:
+          loop.add_signal_handler(
+            signum,
+            functools.partial(_stop_asyncio_loop, loop)
+          )
+          exit_stack.callback(loop.remove_signal_handler, signum)
+        else:
+          signal.signal(signum, signal.SIG_IGN)
+
+    consumer = loop.create_task(run_task_consumer())
+    try:
+      return loop.run_until_complete(consumer)
+    finally:
+      if consumer in _stopped_asyncio_tasks:
+        _finish_asyncio_tasks(loop)
 
 async def async_terminate_within(process: asyncio.subprocess.Process,
                                  allowance: float) -> int:
@@ -722,9 +728,9 @@ class AsyncJobLoop:
 
         self.active_tasks = list(pending)
       except asyncio.CancelledError:
-        # It's assumed other tasks have also raised a cancellation exception,
-        # so reducing our target quantity of jobs to 0 is sufficient.
+        # Stop workers even when only the supplier's caller was cancelled.
         self.max_jobs = 0
+        self.cancel_active_tasks()
 
 class AsyncStatusReporter:
   def __init__(self, status_line_fn: Callable[[], str]) -> None:

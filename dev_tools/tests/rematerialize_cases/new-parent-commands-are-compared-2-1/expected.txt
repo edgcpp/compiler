@@ -1,0 +1,137 @@
+=== child/ ===
+
+=== child/changes.elist ===
+suite/a.sft.cpp
+
+=== child/changes.elog ===
++ suite/a.sft.cpp s:-DTEST_NUMBER=2:PASS--NO PREVIOUS OUTPUT:
+
+=== child/suite/ ===
+
+=== child/suite/a.sft.rt.tar/ ===
+
+=== child/suite/a.sft.rt.tar/cases/1/1/output.txt ===
+first command
+
+=== child/suite/a.sft.rt.tar/cases/2/1/change.diff ===
+--- Expected Output
++++ Observed Output
+@@ -0,0 +1 @@
++new output
+
+=== child/suite/a.sft.rt.tar/cases/2/1/output.txt ===
+new output
+
+=== child/suite/a.sft.rt.tar/metadata.json ===
+{
+  "cases": [
+    {
+      "commands": [
+        {
+          "command": "cpfe -DTEST_NUMBER=1 Test_name.c",
+          "diff_hash": null
+        }
+      ],
+      "status": {
+        "result": "PASS",
+        "type": "cp",
+        "variant": "-DTEST_NUMBER=1"
+      }
+    },
+    {
+      "commands": [
+        {
+          "command": "cpfe -DTEST_NUMBER=1 Test_name.c",
+          "diff_hash": "04a86e94de9a20699b749fe51f64e094cd963af4b3aa9339df10e93a792a85df"
+        }
+      ],
+      "status": {
+        "result": "PASS--NO PREVIOUS OUTPUT",
+        "type": "s",
+        "variant": "-DTEST_NUMBER=2"
+      }
+    }
+  ],
+  "combined_diff_hash": "5de7a313231d3fd5d51e38d35d41f12abf33d4868152aef4157efb12857e5817",
+  "path": "suite/a.sft.cpp",
+  "remark": "",
+  "version": 4
+}
+
+=== parent/ ===
+
+=== parent/changes.elist ===
+suite/a.sft.cpp
+
+=== parent/changes.elog ===
++ suite/a.sft.cpp s:-DTEST_NUMBER=2:PASS--NO PREVIOUS OUTPUT:
+
+=== parent/suite/ ===
+
+=== parent/suite/a.sft.rt.tar/ ===
+
+=== parent/suite/a.sft.rt.tar/cases/1/1/output.txt ===
+first command
+
+=== parent/suite/a.sft.rt.tar/cases/2/1/change.diff ===
+--- Expected Output
++++ Observed Output
+@@ -0,0 +1 @@
++new output
+
+=== parent/suite/a.sft.rt.tar/cases/2/1/output.txt ===
+new output
+
+=== parent/suite/a.sft.rt.tar/metadata.json ===
+{
+  "cases": [
+    {
+      "commands": [
+        {
+          "command": "cpfe -DTEST_NUMBER=1 Test_name.c",
+          "diff_hash": null
+        }
+      ],
+      "status": {
+        "result": "PASS",
+        "type": "cp",
+        "variant": "-DTEST_NUMBER=1"
+      }
+    },
+    {
+      "commands": [
+        {
+          "command": "cpfe -DTEST_NUMBER=1 Test_name.c",
+          "diff_hash": "04a86e94de9a20699b749fe51f64e094cd963af4b3aa9339df10e93a792a85df"
+        }
+      ],
+      "status": {
+        "result": "PASS--NO PREVIOUS OUTPUT",
+        "type": "s",
+        "variant": "-DTEST_NUMBER=2"
+      }
+    }
+  ],
+  "combined_diff_hash": "5de7a313231d3fd5d51e38d35d41f12abf33d4868152aef4157efb12857e5817",
+  "path": "suite/a.sft.cpp",
+  "remark": "",
+  "version": 4
+}
+
+=== patched-tests/ ===
+
+=== patched-tests/suite/ ===
+
+=== patched-tests/suite/.a.rto/ ===
+
+=== patched-tests/suite/.a.rto/parent.1.1.txt ===
+cpfe -DTEST_NUMBER=1 Test_name.c
+first command
+
+=== patched-tests/suite/.a.rto/parent.2.1.txt ===
+cpfe -DTEST_NUMBER=1 Test_name.c
+new output
+
+=== patched-tests/suite/a.sft.cpp ===
+//type:cp
+int x;
