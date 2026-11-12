@@ -11,16 +11,22 @@ ensure_launched_with_alsr_disabled()
 
 import argparse
 import asyncio
+import contextlib
 import os
 import sys
+import tempfile
 
+import edgtest
 import edgutil
 
 from pathlib import Path
 from typing import List, Optional, cast
 
 from edgutil import eprint
-from edgtest.exec import run_test
+from edgtest.exec import (
+  finalize_test_recordings,
+  run_test
+)
 from edgtest.filter import load_build_constants
 
 def parse_args() -> argparse.Namespace:
@@ -121,6 +127,18 @@ def main() -> None:
   resolved_cpfe = cast(Path, cpfe_path)
 
   env = os.environ.copy()
+  # Prefer an explicit test home, then an enclosing test home, then the
+  # repository test home.
+  candidates = ([Path(env['EDG_TEST_HOME'])] if 'EDG_TEST_HOME' in env else
+                [args.top_dir.resolve(), *args.top_dir.resolve().parents])
+  for candidate in candidates:
+    if (candidate / '.edgy' / 'config.json').is_file():
+      test_fs = edgtest.TestFileSystem(candidate)
+      break
+  else:
+    test_fs = edgtest.TestFileSystem(
+      edgtest.load_test_home_or_exit()
+    )
 
   # Resolve and check that the test files actually exist.
   #
@@ -148,18 +166,27 @@ def main() -> None:
     # The function is declared prior to the loop to further emphasize this
     # point.
     async def store_test_result(test_index: int, test_path: Path) -> None:
-      tests_results[test_index] = await run_test(
-        test_path,
-        top_dir = args.top_dir,
-        output_dir = args.output_dir.resolve(),
-        env = env,
-        quiet_results = args.quiet_mode,
-        build_constants = build_constants,
-        faster_mode = args.faster_mode,
-        update_recording = args.rerecord_output,
-        debug_mode = args.debug_mode,
-        driver_debug_mode = args.driver_debug_mode
-      )
+      with contextlib.ExitStack() as temporary_files:
+        staging_dir = (
+          Path(temporary_files.enter_context(tempfile.TemporaryDirectory()))
+          if args.rerecord_output else None
+        )
+        tests_results[test_index] = await run_test(
+          test_fs,
+          test_path,
+          top_dir = args.top_dir,
+          output_dir = args.output_dir.resolve(),
+          env = env,
+          quiet_results = args.quiet_mode,
+          build_constants = build_constants,
+          faster_mode = args.faster_mode,
+          update_recording = args.rerecord_output,
+          debug_mode = args.debug_mode,
+          driver_debug_mode = args.driver_debug_mode,
+          recording_dir = staging_dir
+        )
+        if staging_dir is not None:
+          await finalize_test_recordings(test_fs, test_path, staging_dir)
 
     for index, test_path in enumerate(test_files):
       # In debug modes run serially to prevent debug output from becoming
@@ -171,7 +198,12 @@ def main() -> None:
         test_tasks.append(test_task)
 
     if len(test_tasks) != 0:
-      await asyncio.wait(test_tasks)
+      try:
+        await asyncio.gather(*test_tasks)
+      finally:
+        for task in test_tasks:
+          task.cancel()
+        await asyncio.gather(*test_tasks, return_exceptions = True)
 
     for test_results in tests_results:
       for test_result in test_results:

@@ -3,23 +3,24 @@
 # See https://edgcpp.org/LICENSE.txt for license information.
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-'''Inheritance of test expectations from the default configuration.
+'''Inheritance of test expectations through configuration chains.
 
 The expectations of a non-default configuration extend the expectations of the
-default configuration (see edgtest.runtest.get_default_config_name).  Lines
-are matched by the key edgtest.runtest.parse_test_status returns (the test
-path, the test type, and the case options), and for a given key:
+parent chain (see edgtest.TestFileSystem).  Lines are matched by the key
+edgtest.runtest.parse_test_status returns (the test path, the test type, and
+the case options), and for a given key:
 
   - the configuration's own line wins, otherwise
-  - the default configuration's line applies, otherwise
+  - the nearest ancestor's line applies, otherwise
   - the test is expected to pass.
 
 Because "no line" means "inherit", a configuration that passes a test the
-default configuration fails records an explicit PASS line.  Explicit PASS
-lines only exist in the files: the effective expectations (see
+parent chain fails records an explicit PASS line.  Explicit PASS lines only
+exist in the files: the effective expectations (see
 overlay_expectations) never contain them.
 '''
 
+from pathlib import Path
 from typing import Dict, Iterable, List, Tuple
 
 from edgtest import runtest
@@ -112,3 +113,15 @@ def compute_expectation_delta(
       delta_lines.append(effective_line.line)
 
   return delta_lines
+
+
+def load_effective_lines(paths: Iterable[Path]) -> List[str]:
+  '''Overlay expectation paths supplied in nearest-to-root order.'''
+  result: List[str] = []
+  for path in reversed(list(paths)):
+    if path.is_file():
+      result = overlay_expectations(
+        result,
+        path.read_text(encoding = 'utf-8').splitlines()
+      )
+  return result

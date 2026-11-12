@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+
+# Part of the EDG Compiler Project, under the Apache License v2.0 with LLVM
+# Exceptions.
+# See https://edgcpp.org/LICENSE.txt for license information.
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+'''Check that added recordings use configured recording prefixes.
+
+Compare BASE with HEAD (default HEAD), reading the configuration from HEAD
+so a patch can introduce a variant and its recordings together.
+'''
+
+import argparse
+import json
+import subprocess
+import sys
+
+from pathlib import Path, PurePosixPath
+
+import edgtest
+import edgutil
+
+
+def main() -> int:
+  parser = argparse.ArgumentParser(description = __doc__)
+  parser.add_argument('base', help = 'base revision to compare against')
+  parser.add_argument('head', nargs = '?', default = 'HEAD')
+  args = parser.parse_args()
+  try:
+    root = Path(subprocess.check_output(
+      ['git', 'rev-parse', '--show-toplevel'],
+      encoding = 'utf-8',
+      errors = 'surrogateescape'
+    ).strip())
+    config = json.loads(subprocess.check_output(
+      ['git', 'show', f"{args.head}:tests/.edgy/config.json"],
+      cwd = root
+    ))
+    test_fs = edgtest.TestFileSystem(root / 'tests', config = config)
+    prefixes = {
+      test_fs.get_output_filename(name, 1, 1).split('.')[0]
+      for name in test_fs.configs
+    }
+    # Disable rename detection so a renamed recording is checked as an
+    # addition at its new path. NUL separators preserve arbitrary paths.
+    added_paths = subprocess.check_output(
+      ['git', 'diff', '--no-renames', '--diff-filter=A', '--name-only', '-z',
+       args.base, args.head, '--', 'tests/tests/'],
+      cwd = root
+    )
+    failed = False
+    for raw_path in added_paths.split(b'\0'):
+      if raw_path == b'':
+        continue
+      path = PurePosixPath(
+        raw_path.decode('utf-8', errors = 'surrogateescape')
+      )
+      if not (path.parent.name.startswith('.') and
+              path.parent.name.endswith('.rto')):
+        continue
+      prefix = path.name.split('.')[0]
+      if prefix not in prefixes:
+        edgutil.eprint(
+          f"{path}: invalid recording configuration {prefix!r}; "
+          f"expected one of: {', '.join(sorted(prefixes))}"
+        )
+        failed = True
+    return 1 if failed else 0
+  except (OSError, ValueError, subprocess.CalledProcessError) as ex:
+    edgutil.eprint(f"error: {ex}")
+    return 1
+
+
+if __name__ == '__main__':
+  sys.exit(main())

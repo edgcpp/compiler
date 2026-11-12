@@ -14,10 +14,14 @@ on:
       - .github/workflows/dev-tools-tests.yml
       - dev_tools/bin/edg-check-commit-messages
       - dev_tools/bin/edg-check-file-changes
+      - dev_tools/bin/edg-check-recording-configs
       - dev_tools/bin/edg-collect-changes
+      - dev_tools/bin/edg-rematerialize-test-run
+      - dev_tools/pylibs/edgacknowledg/**
       - dev_tools/pylibs/edgchanges/**
       - dev_tools/pylibs/edgshell/**
       - dev_tools/pylibs/edgspelling/**
+      - dev_tools/pylibs/edgtest/**
       - dev_tools/pylibs/edgutil/**
       - dev_tools/spelling_allowlist.json
       - dev_tools/tests/**
@@ -41,10 +45,11 @@ jobs:
 
       # The same dictionary as the dev-env image
       # (dev_tools/docker/dev-env/setup-scripts/install-software.sh).
-      - name: Install aspell
+      - name: Install test dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y aspell aspell-en
+          sudo apt-get install -y aspell aspell-en patch
+          python3 -m pip install pytest pytest-asyncio websockets
 
       - name: Run unit tests
-        run: python3 -m unittest discover -s dev_tools/tests -v
+        run: python3 -m pytest dev_tools/tests -v
