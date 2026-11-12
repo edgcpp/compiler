@@ -115,7 +115,10 @@ class Origin:
     files = {
       'README': 'compiler\n',
       'src/cfe.c': 'int main(void) { return 0; }\n',
-      'tests/.edgy/config.json': '{}\n',
+      'tests/.edgy/config.json': (
+        '{"default_config": "edg_x86_64", "config": {"c": {"variants": '
+        '[{"name": "edg_x86_64"}, {"name": "edg_x86_64_cp"}]}}}\n'
+      ),
       'tests/expectations/edg_x86_64/suite.log': 'a.sft.cpp: PASS\n',
       'tests/tests/suite/a.sft.cpp': 'int a;\n',
       'tests/tests/suite/.a.rto/default.1.1.txt': 'old output\n',

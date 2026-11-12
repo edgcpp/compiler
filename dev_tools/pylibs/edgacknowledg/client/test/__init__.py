@@ -10,6 +10,7 @@ import contextlib
 import filecmp
 import functools
 import io
+import json
 import os
 import re
 import shutil
@@ -149,8 +150,9 @@ def _matching_change_files(changes_files: Dict[str, ConfinedPath],
   return regress_files
 
 
-def _test_if_any_output_exists(recordings_dir: ConfinedPath,
-                               suite_env: Dict[str, str],
+def _test_if_any_output_exists(test_fs: edgtest.TestFileSystem,
+                               recordings_dir: ConfinedPath,
+                               config: str,
                                case_number: int,
                                command_number: int) -> Optional[ConfinedPath]:
   '''Return a recording path if one exists for the case/command, else None.
@@ -158,8 +160,8 @@ def _test_if_any_output_exists(recordings_dir: ConfinedPath,
   Recordings are read and shown to reviewers, so they're confined like any
   other requested file.
   '''
-  names_to_test = edgtest.runtest.get_recording_possible_names(
-    suite_env,
+  names_to_test = test_fs.get_recording_possible_names(
+    config,
     case_number,
     command_number
   )
@@ -184,14 +186,12 @@ def _copy_recording(recording: Optional[ConfinedPath],
   return destination
 
 
-def _test_if_any_matches_exists(recordings_dir: ConfinedPath,
-                                suite_env: Dict[str, str],
+def _test_if_any_matches_exists(test_fs: edgtest.TestFileSystem,
+                                recordings_dir: ConfinedPath,
+                                config: str,
                                 case_number: int) -> Optional[ConfinedPath]:
   '''Return a matches recording path if one exists for the case, else None.'''
-  names_to_test = edgtest.runtest.get_matches_possible_names(
-    suite_env,
-    case_number
-  )
+  names_to_test = test_fs.get_matches_possible_names(config, case_number)
   for possible_file_name in names_to_test:
     test_file_path = recordings_dir / possible_file_name
     if test_file_path.exists():
@@ -343,6 +343,12 @@ async def run_test_source_handler(channel: Channel,
           # ensuring that the diff can be run against not only the default
           # recordings but the prior recordings of that same active config.
           suite_env = edgtest.load_test_suite_env(suite_path.path)
+          # Read configuration through the same confinement as recordings.
+          with (test_home / '.edgy' / 'config.json').open('r') as handle:
+            test_fs = edgtest.TestFileSystem(
+              test_home.path,
+              config = json.load(handle)
+            )
           suite_env['EDG_CONFIG'] = config_name
           # Use the test path to gather the recording directory to find the
           # status-quo recording files to be examined.
@@ -380,8 +386,9 @@ async def run_test_source_handler(channel: Channel,
 
                   expected_path = _copy_recording(
                     _test_if_any_output_exists(
+                      test_fs,
                       recordings_dir,
-                      suite_env,
+                      config_name,
                       case_number,
                       command_number
                     ),
@@ -418,8 +425,9 @@ async def run_test_source_handler(channel: Channel,
 
                 expected_matches = _copy_recording(
                   _test_if_any_matches_exists(
+                    test_fs,
                     recordings_dir,
-                    suite_env,
+                    config_name,
                     case_number
                   ),
                   matches_dir / 'expected'

@@ -17,6 +17,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Dict, Iterator, List, Set, Optional, Tuple
 
 from edgtest import runtest
+from edgtest.filesystem import TestFileSystem
 
 def _copytree_exist_ok(src: Path, dst: Path, **kwargs: Any) -> None:
   '''``shutil.copytree`` with ``dirs_exist_ok=True`` semantics (3.8+).'''
@@ -191,9 +192,6 @@ def load_test_suite_env(test_suite_dir: Path) -> Dict[str, str]:
   the environment is now always inherited.
   '''
   suite_env = os.environ.copy()
-
-  if 'RUN_TEST_DEFAULT_CONFIG' not in suite_env:
-    suite_env['RUN_TEST_DEFAULT_CONFIG'] = runtest.get_default_config_name()
 
   # Emulate "quirks" of the run_my_tests script.
   _add_run_my_tests_env_vars(suite_env)

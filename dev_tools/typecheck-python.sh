@@ -127,6 +127,9 @@ pushd pylibs/ > /dev/null
   popd > /dev/null
   pushd edgtest/ > /dev/null
     check_types_strict __init__.py
+    pushd filesystem/ > /dev/null
+      check_types_strict __init__.py
+    popd > /dev/null
     pushd inputs/ > /dev/null
       check_types_strict __init__.py
     popd > /dev/null

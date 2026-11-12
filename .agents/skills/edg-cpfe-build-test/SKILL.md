@@ -67,16 +67,25 @@ First-test walkthrough: [dev_annex/tutorials/FIRST_TEST.md](../../../dev_annex/t
    edg-docker-test --non-interactive -W path/within/suite
    ```
 
-3. Recordings live beside the test in a `.<name>.rto/` directory. Prefer
-   committing **`default.*`** expectation files, not config-specific names
-   that are gitignored. See edgy helpers in `dev_tools/pylibs/edgtest`.
+3. Recordings live beside the test in a `.<name>.rto/` directory. The default
+   uses `default.*`; other configurations use their own names. Keep overrides
+   that differ from the nearest inherited recording.
 4. Re-run without `-W` to confirm a clean match before asking to commit.
 
-Expectations inherit like recordings: a non-default config's
-`tests/expectations/<config>/<suite>.log` holds only differences from the
-default config's (an explicit `...:PASS:` line overrides an inherited
-failure). Record the default config first (`edgy -W` does this when both run).
-See "Expectation Inheritance" in `doc/source/testing.rst`.
+Expectations and recordings follow the same parent chain, configured by the
+optional `inheritance` map in `tests/.edgy/config.json`. Its required
+`default_config` field selects the root (`edg_x86_64` in this test home).
+Unspecified parents fall back to that root. Expectation files contain deltas
+from the parent's **effective** expectations; an explicit
+`...:PASS:` overrides an inherited failure. `edgy -W` records expectation
+ancestors before descendants and deduplicates recordings after all workers
+finish, across all known configurations in each touched directory.
+
+To adopt a new parent, update the inheritance map and let missing recordings
+and expectation lines inherit through the new chain. Keep explicit child
+overrides; normal recording and deduplication remove redundant ones. Do not
+materialize the old default fallback as new child overrides. See "Expectation
+Inheritance" in `doc/source/testing.rst`.
 
 ## Finding a regressing or fixing commit
 

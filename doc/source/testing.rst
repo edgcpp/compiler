@@ -545,7 +545,7 @@ As an example, commentary from this option typically looks something like:
 
 .. code:: text
 
-  RUN_TEST_DEFAULT_CONFIG="edg_x86_64" LC_ALL="C" CDISP="<BUILD_BIN>" \
+  LC_ALL="C" CDISP="<BUILD_BIN>" \
     edg-run-test -o \
     <TEST_ROOT>/runs/2026.06.25-17.14.55/edg_x86_64/regressions
     --driver-debug --faster -t \
@@ -574,7 +574,7 @@ Using the above sample output, that would look something like:
 .. code:: text
 
   cd $(clone-test-to-tmp <TEST_ROOT>/tests/regressions/foo.sft.cpp)
-  RUN_TEST_DEFAULT_CONFIG="edg_x86_64" LC_ALL="C" CDISP="<BUILD_BIN>" \
+  LC_ALL="C" CDISP="<BUILD_BIN>" \
     gdb --args <BUILD_BIN>/cpfe -DTEST_NUMBER=1 --c++20 Test_name.c
 
 This will quickly give you a debugger invocation (modulo any bugs/missing
@@ -914,26 +914,70 @@ typically configured).
 Expectation Inheritance
 ~~~~~~~~~~~~~~~~~~~~~~~
 
-Test output recordings and test expectations are both inherited from the
-default configuration (``edg_x86_64`` unless ``RUN_TEST_DEFAULT_CONFIG`` says
-otherwise).  For expectations, each configuration other than the default
-configuration starts from the default configuration's expectations
-(``tests/expectations/<default>/<suite>.log``), and its own expectations file
-(``tests/expectations/<config>/<suite>.log``) only needs to hold the
-differences.  For each test (and test case):
+Test output recordings and test expectations use the same configuration
+inheritance chain.  Define a configuration's immediate parent in the optional
+``inheritance`` object in ``tests/.edgy/config.json``, and select the root
+with the required ``default_config`` field::
 
-* a line in the configuration's own file is the expectation, otherwise
-* a line in the default configuration's file is the expectation, otherwise
-* the test is expected to pass.
+  "default_config": "edg_x86_64",
+  "inheritance": {
+    "edg_x86_32_cp": "edg_x86_64_cp"
+  }
 
-As the absence of a line means the default configuration's expectation applies,
-a configuration that passes a test that the default configuration fails
-records an explicit ``PASS`` line (e.g.,
-``regressions/foo.sft.cpp:fp:-DTEST_NUMBER=1:PASS:``) to say so.  Lines in a
-configuration's own file that are the same as the default configuration's
-are redundant, and are removed the next time the configuration is re-recorded.
-A configuration with an empty (or missing) expectations file expects exactly
-what the default configuration does.
+This gives ``edg_x86_32_cp -> edg_x86_64_cp -> edg_x86_64``.  Configurations
+without an explicit parent inherit ``default_config``.  The default always
+terminates the chain, even if it has an explicit parent.  The default and
+parent names must refer to configured variants; self-inheritance and cycles
+are errors.  Multiple parents and independent roots are not supported.
+``config_sets.default`` selects which configurations to run and does not
+select the inheritance root.  Flaky-test lists retain their existing behavior.
+
+Recordings are searched from the active configuration through its ancestors;
+the first existing recording wins independently for each command and match
+report.  The default configuration's files retain the ``default.*`` prefix.
+For example, command output for the chain above is searched as
+``edg_x86_32_cp.1.1.txt``, ``edg_x86_64_cp.1.1.txt``, then
+``default.1.1.txt``.  Recording mode writes only the active configuration's
+file.  Both ``edgy`` and ``edg-run-test`` use temporary storage until a test's
+selected configurations finish, then update its recordings and remove
+redundant overrides across all known configurations.  An override is redundant
+when it exactly matches the nearest inherited recording, including the command
+line.  Unchanged recordings are left untouched.
+
+Interrupted or incomplete tests keep their previous recordings and
+expectations.  In ``edgy``, recording cannot be combined with
+``--fully-random-order`` or ``--pick``.
+
+Expectation files (``tests/expectations/<config>/<suite>.log``) contain deltas
+from the immediate parent's fully resolved expectations.  Files are overlaid
+from the root toward the child.  For each test and case, the nearest explicit
+line wins; absent any line, the test is expected to pass.  Missing or empty
+files do not stop inheritance.  An explicit ``PASS`` line, for example
+``regressions/foo.sft.cpp:fp:-DTEST_NUMBER=1:PASS:``, overrides an inherited
+failure.  Re-recording removes redundant entries and updates ancestors before
+computing descendants' deltas, even when configurations were requested in a
+different order.
+
+To adopt a new parent, update the ``inheritance`` map.  Missing recordings and
+expectation lines then use that parent's chain.  Existing explicit child
+overrides remain in effect, and normal deduplication removes overrides that
+are redundant with the new parent.  Do not copy the old default fallback into
+new child recordings or add explicit ``PASS`` lines merely to preserve the
+previous ancestry.  Run tests against the new chain to identify actual
+configuration differences; recording mode updates the affected recordings and
+expectations and removes redundant overrides as described above.
+
+Commands share a ``TestFileSystem`` that owns the test home and validated
+inheritance configuration, and answers recording and expectation path queries.
+Standalone ``edg-run-test`` resolves the test home from ``EDG_TEST_HOME`` or an
+enclosing test home when available. Outside a test home it loads the repository
+test home's configuration. Review and rematerialization use the same lookup
+rules. Rematerialization uses the current configuration; changes to
+``.edgy/config.json`` are breaking changes and are not replayed.
+``edg-test-inputs-hash --rev`` reads ancestry from the configuration blob at
+that revision and includes ancestor recordings and expectations in the
+configuration's input hash.
+
 
 edg-run-test
 ------------

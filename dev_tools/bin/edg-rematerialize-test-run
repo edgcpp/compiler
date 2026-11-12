@@ -122,18 +122,20 @@ class TestChangeState:
     self.tests: Set[Path] = set()
     self.configs: Set[str] = set()
 
-def collect_affected_tests(test_home: Path,
+def collect_affected_tests(test_fs: edgtest.TestFileSystem,
                            diff_files: List[DiffFileDescr]) -> TestChangeState:
   result = TestChangeState()
 
-  tests_dir = test_home / 'tests'
-  expectations_dir = test_home / 'expectations'
+  tests_dir = test_fs.tests_dir
+  expectations_dir = test_fs.expectations_dir
   # The test files themselves and the default recordings are what the default
   # configuration uses.
-  default_config = edgtest.runtest.get_default_config_name()
+  default_config = test_fs.default_config
 
   for diff_file in diff_files:
-    file_path = test_home.parent.joinpath(PurePosixPath(diff_file.file_name))
+    file_path = test_fs.test_home.parent.joinpath(
+      PurePosixPath(diff_file.file_name)
+    )
 
     if edgutil.is_path_relative_to(file_path, tests_dir):
       # A file in a test suite.
@@ -148,7 +150,7 @@ def collect_affected_tests(test_home: Path,
         continue
 
       test_file_found = False
-      while not test_file_found and file_path != (test_home / 'tests'):
+      while not test_file_found and file_path != test_fs.tests_dir:
         if not file_path.exists():
           # This may be a new associed file or recording; continue to
           # the parent directory
@@ -312,41 +314,6 @@ def get_num_commands(recordings_dir: Path, case_number: int) -> int:
       continue
   return max_command
 
-def get_nth_recording(config: str,
-                      case_number: int,
-                      command_number: int,
-                      recordings_dir: Path) -> Optional[Path]:
-  config_recording_file = (
-    recordings_dir / f"{config}.{case_number}.{command_number}.txt"
-  )
-  if config_recording_file.exists():
-    return config_recording_file
-
-  default_recording_file = (
-    recordings_dir / f"default.{case_number}.{command_number}.txt"
-  )
-  if default_recording_file.exists():
-    return default_recording_file
-
-  return None
-
-def get_matches_recording(config: str,
-                          case_number: int,
-                          recordings_dir: Path) -> Optional[Path]:
-  config_recording_file = (
-    recordings_dir / f"{config}.{case_number}.matches.txt"
-  )
-  if config_recording_file.exists():
-    return config_recording_file
-
-  default_recording_file = (
-    recordings_dir / f"default.{case_number}.matches.txt"
-  )
-  if default_recording_file.exists():
-    return default_recording_file
-
-  return None
-
 def get_status_for_test_key(expectations: List[str], test_key: str) -> str:
   for expectation in expectations:
     if expectation.startswith(test_key):
@@ -354,14 +321,15 @@ def get_status_for_test_key(expectations: List[str], test_key: str) -> str:
       return parsed_status.normalized_status
   return 'PASS'
 
-async def simulate_test(test_home: Path, config_run_dir: Path,
-                        patched_tests_dir: Path, config: str,
+async def simulate_test(test_fs: edgtest.TestFileSystem, config_run_dir: Path,
+                        patched_tests_dir: Path,
+                        config: str,
                         old_expectations: List[str],
                         new_expectations: List[str],
                         test_path: Path) -> List[str]:
   test_status_lines = []
 
-  relative_test_path = test_path.relative_to(test_home / 'tests')
+  relative_test_path = test_path.relative_to(test_fs.tests_dir)
   patched_test_file = patched_tests_dir.joinpath(relative_test_path)
   test_descript = edgtest.runtest.load_single_description(
     patched_test_file
@@ -371,8 +339,8 @@ async def simulate_test(test_home: Path, config_run_dir: Path,
   )
   rt_file_path.parent.mkdir(exist_ok = True, parents = True)
 
-  test_recordings = edgtest.runtest.get_assoc_recordings_path(test_path)
-  patched_test_recordings = edgtest.runtest.get_assoc_recordings_path(
+  test_recordings = test_fs.get_recordings_dir(test_path)
+  patched_test_recordings = test_fs.get_recordings_dir(
     patched_test_file
   )
 
@@ -381,11 +349,13 @@ async def simulate_test(test_home: Path, config_run_dir: Path,
   test_options = [
     (mode, cmd_case_opts) for mode, cmd_opts, cmd_case_opts in case_traversal
   ]
-  num_cases = max([
-    get_num_cases(test_recordings),
-    get_num_cases(patched_test_recordings),
-    len(test_options)
-  ])
+  num_cases = max(
+    [
+      get_num_cases(test_recordings),
+      get_num_cases(patched_test_recordings),
+      len(test_options),
+    ]
+  )
 
   while len(test_options) < num_cases:
     # This should only happen in the case of reduction of test cases.
@@ -401,11 +371,13 @@ async def simulate_test(test_home: Path, config_run_dir: Path,
       case_dir = tmp_dir / str(idx)
       case_dir.mkdir()
 
-      num_commands = max([
-        get_num_commands(test_recordings, idx),
-        get_num_commands(patched_test_recordings, idx),
-        1
-      ])
+      num_commands = max(
+        [
+          get_num_commands(test_recordings, idx),
+          get_num_commands(patched_test_recordings, idx),
+          1,
+        ]
+      )
 
       command_metadata = []
       matches_metadata = None
@@ -415,17 +387,17 @@ async def simulate_test(test_home: Path, config_run_dir: Path,
         cmd_dir = case_dir / str(command_number)
         cmd_dir.mkdir()
 
-        old_rec = get_nth_recording(
+        old_rec = test_fs.find_recording(
+          test_path,
           config,
           idx,
-          command_number,
-          test_recordings
+          command_number
         )
-        new_rec = get_nth_recording(
+        new_rec = test_fs.find_recording(
+          patched_test_file,
           config,
           idx,
-          command_number,
-          patched_test_recordings
+          command_number
         )
 
         output_txt = cmd_dir / 'output.txt'
@@ -468,12 +440,8 @@ async def simulate_test(test_home: Path, config_run_dir: Path,
           'diff_hash': diff_hash
         })
 
-      old_matches = get_matches_recording(config, idx, test_recordings)
-      new_matches = get_matches_recording(
-        config,
-        idx,
-        patched_test_recordings
-      )
+      old_matches = test_fs.find_matches(test_path, config, idx)
+      new_matches = test_fs.find_matches(patched_test_file, config, idx)
       if old_matches is not None or new_matches is not None:
         matches_dir = case_dir / 'matches'
         matches_dir.mkdir()
@@ -582,22 +550,22 @@ def read_suite_expectation_lines(suite_file: Path) -> List[str]:
     eprint(f"{suite_file}: {ex}")
     sys.exit(1)
 
-def load_test_suite_expectations(all_expectations: Dict[str, List[str]],
-                                 suite_name: str, expectations_dir: Path,
-                                 parent_expectations_dir: Optional[Path]
-                                 ) -> None:
-  '''Load the aggregate expectations of a suite.
-
-  A configuration that inherits expectations has the parent configuration's
-  expectations with its own applied on top, so its file's lines are resolved
-  into concrete expectations here.
-  '''
-  suite_file_name = f"{suite_name}.log"
-  lines = read_suite_expectation_lines(expectations_dir / suite_file_name)
-  if parent_expectations_dir is not None:
+def load_test_suite_expectations(test_fs: edgtest.TestFileSystem,
+                                 all_expectations: Dict[str, List[str]],
+                                 suite_name: str,
+                                 config: str,
+                                 expectations_dir: Path) -> None:
+  '''Load the aggregate expectations of a suite along its parent chain.'''
+  paths = test_fs.get_expectation_paths(
+    config,
+    suite_name,
+    expectations_dir = expectations_dir
+  )
+  lines: List[str] = []
+  for path in reversed(paths):
     lines = edgtest.expectations.overlay_expectations(
-      read_suite_expectation_lines(parent_expectations_dir / suite_file_name),
-      lines
+      lines,
+      read_suite_expectation_lines(path)
     )
 
   for expectation_line in lines:
@@ -607,35 +575,26 @@ def load_test_suite_expectations(all_expectations: Dict[str, List[str]],
       all_expectations[test_name] = []
     all_expectations[test_name].append(line)
 
-async def simulate_config_testing(
-                           loop: asyncio.AbstractEventLoop,
-                           test_home: Path, new_run_dir: Path,
-                           patched_tests_dir: Path, config: str,
-                           diff_files: List[DiffFileDescr],
-                           tests: Iterable[Path]) -> None:
+async def simulate_config_testing(loop: asyncio.AbstractEventLoop,
+                                  test_fs: edgtest.TestFileSystem,
+                                  new_run_dir: Path,
+                                  patched_tests_dir: Path,
+                                  config: str,
+                                  diff_files: List[DiffFileDescr],
+                                  tests: Iterable[Path]) -> None:
   subtasks = []
 
   config_run_dir = new_run_dir / config
   config_run_dir.mkdir()
 
-  # Configurations other than the default configuration inherit the default
-  # configuration's expectations, so the default configuration's files (and the
-  # changes to them) are part of what the configuration's expectations are.
-  parent_config = edgtest.runtest.get_parent_config_name(config)
-  if (parent_config is not None and
-      not (test_home / 'expectations' / parent_config).is_dir()):
-    parent_config = None
+  config_chain = test_fs.get_config_chain(config)
 
   old_expectations: Dict[str, List[str]] = {}
   new_expectations: Dict[str, List[str]] = {}
   with tempfile.TemporaryDirectory() as tmp_dir:
-    configs_to_load = [config]
-    if parent_config is not None:
-      configs_to_load.append(parent_config)
-
     suite_names = set()
-    for config_to_load in configs_to_load:
-      src_expectations = test_home / 'expectations' / config_to_load
+    for config_to_load in config_chain:
+      src_expectations = test_fs.expectations_dir / config_to_load
       dst_expectations = Path(tmp_dir, 'expectations', config_to_load)
       dst_expectations.mkdir(parents = True)
 
@@ -657,44 +616,42 @@ async def simulate_config_testing(
 
     # Load the old expectations (from the repository) and the new expectations
     # (from the patched copies).
-    old_expectations_dir = test_home / 'expectations'
+    old_expectations_dir = test_fs.expectations_dir
     new_expectations_dir = Path(tmp_dir, 'expectations')
-    old_parent_dir = None
-    new_parent_dir = None
-    if parent_config is not None:
-      old_parent_dir = old_expectations_dir / parent_config
-      new_parent_dir = new_expectations_dir / parent_config
-
     for suite_name in suite_names:
       load_test_suite_expectations(
+        test_fs,
         old_expectations,
         suite_name,
-        old_expectations_dir / config,
-        old_parent_dir
+        config,
+        old_expectations_dir
       )
       load_test_suite_expectations(
+        test_fs,
         new_expectations,
         suite_name,
-        new_expectations_dir / config,
-        new_parent_dir
+        config,
+        new_expectations_dir
       )
 
   tests = sorted(tests)
   for test_path in tests:
     rel_test_path_str = str(
-      test_path.relative_to(test_home / 'tests')
+      test_path.relative_to(test_fs.tests_dir)
     )
-    subtasks.append(loop.create_task(
-      simulate_test(
-        test_home,
-        config_run_dir,
-        patched_tests_dir,
-        config,
-        old_expectations.get(rel_test_path_str, []),
-        new_expectations.get(rel_test_path_str, []),
-        test_path
+    subtasks.append(
+      loop.create_task(
+        simulate_test(
+          test_fs,
+          config_run_dir,
+          patched_tests_dir,
+          config,
+          old_expectations.get(rel_test_path_str, []),
+          new_expectations.get(rel_test_path_str, []),
+          test_path
+        )
       )
-    ))
+    )
 
   tests_status_lines = await asyncio.gather(*subtasks)
   with open(config_run_dir / 'changes.elog', 'w') as file_handle:
@@ -706,7 +663,7 @@ async def simulate_config_testing(
   # to the tests directory, which is where their .rt.tar files are in the
   # configuration's run directory) so edgy-review and others can find them.
   changed_tests = [
-    test_path.relative_to(test_home / 'tests').as_posix()
+    test_path.relative_to(test_fs.tests_dir).as_posix()
     for test_path, test_status_lines in zip(tests, tests_status_lines)
     if len(test_status_lines) > 0
   ]
@@ -716,24 +673,31 @@ async def simulate_config_testing(
         file_handle.write(f"{changed_test}\n")
 
 async def simulate_testing(loop: asyncio.AbstractEventLoop,
-                           test_home: Path, new_run_dir: Path,
+                           test_fs: edgtest.TestFileSystem,
+                           new_run_dir: Path,
                            patched_tests_dir: Path,
                            diff_files: List[DiffFileDescr],
                            test_change_state: TestChangeState) -> None:
-  subtasks = []
-
-  for config in test_change_state.configs:
-    subtasks.append(loop.create_task(simulate_config_testing(
-      loop,
-      test_home,
-      new_run_dir,
-      patched_tests_dir,
-      config,
-      diff_files,
-      test_change_state.tests
-    )))
-
-  await asyncio.gather(*subtasks)
+  # A changed ancestor can affect descendants with no files in the patch.
+  configs = set(test_change_state.configs)
+  for config in test_fs.configs:
+    ancestors = set(test_fs.get_config_chain(config))
+    if ancestors & test_change_state.configs:
+      configs.add(config)
+  await asyncio.gather(
+    *(
+      simulate_config_testing(
+        loop,
+        test_fs,
+        new_run_dir,
+        patched_tests_dir,
+        config,
+        diff_files,
+        test_change_state.tests
+      )
+      for config in configs
+    )
+  )
 
 def main() -> None:
   args = parse_args()
@@ -741,6 +705,7 @@ def main() -> None:
   TOOL_PATH_PATCH.exit_if_not_found()
 
   test_home = edgtest.load_test_home_or_exit()
+  test_fs = edgtest.TestFileSystem(test_home)
 
   test_runs_dir = args.test_runs_directory or test_home / 'runs'
   current_time = (
@@ -758,7 +723,7 @@ def main() -> None:
     tmp_diffs_dir.mkdir()
 
     diff_files = build_diff_files(args.diff_file, tmp_diffs_dir)
-    test_change_state = collect_affected_tests(test_home, diff_files)
+    test_change_state = collect_affected_tests(test_fs, diff_files)
 
     tmp_tests_dir = Path(tmp_dir, 'tests')
     tmp_tests_dir.mkdir()
@@ -781,7 +746,7 @@ def main() -> None:
     async def _simulate_testing(loop: asyncio.AbstractEventLoop) -> None:
       await simulate_testing(
         loop,
-        test_home,
+        test_fs,
         new_run_dir,
         patched_tests_dir,
         diff_files,

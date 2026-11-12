@@ -61,7 +61,10 @@ def test_rematerialize_writes_changes_elist(tmp_path: Path) -> None:
   repo.mkdir()
   git(repo, 'init', '--quiet', '--initial-branch=main')
   write_files(repo, {
-    'tests/.edgy/config.json': '{}\n',
+    'tests/.edgy/config.json': (
+      '{"default_config": "edg_x86_64", "config": {"c": {"variants": '
+      '[{"name": "edg_x86_64"}, {"name": "edg_x86_64_cp"}]}}}\n'
+    ),
     'tests/expectations/edg_x86_64/suite.log': (
       'b.sft.cpp:cp:-DTEST_NUMBER=1:FAIL:\n'
     ),
@@ -116,7 +119,6 @@ def test_rematerialize_writes_changes_elist(tmp_path: Path) -> None:
   env = dict(os.environ)
   env['EDG_TEST_HOME'] = str(repo / 'tests')
   env['PYTHONPATH'] = str(DEV_TOOLS / 'pylibs')
-  env.pop('RUN_TEST_DEFAULT_CONFIG', None)
   result = subprocess.run(
     [sys.executable, str(REMATERIALIZE),
      '--runs-dir', str(runs_dir),
