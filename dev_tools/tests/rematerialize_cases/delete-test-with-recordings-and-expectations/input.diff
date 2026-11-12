@@ -1,0 +1,46 @@
+diff --git a/tests/expectations/parent/suite.log b/tests/expectations/parent/suite.log
+deleted file mode 100644
+--- a/tests/expectations/parent/suite.log
++++ /dev/null
+@@ -1 +0,0 @@
+-a.sft.cpp:cp:-DTEST_NUMBER=1:PASS:
+diff --git a/tests/expectations/root/suite.log b/tests/expectations/root/suite.log
+--- a/tests/expectations/root/suite.log
++++ b/tests/expectations/root/suite.log
+@@ -1,2 +1 @@
+-a.sft.cpp:cp:-DTEST_NUMBER=1:FAIL:
+ b.sft.cpp:cp:-DTEST_NUMBER=1:FAIL:
+diff --git a/tests/tests/suite/.a.rto/default.1.1.txt b/tests/tests/suite/.a.rto/default.1.1.txt
+deleted file mode 100644
+--- a/tests/tests/suite/.a.rto/default.1.1.txt
++++ /dev/null
+@@ -1,2 +0,0 @@
+-cpfe -DTEST_NUMBER=1 Test_name.c
+-A
+diff --git a/tests/tests/suite/.a.rto/default.1.matches.txt b/tests/tests/suite/.a.rto/default.1.matches.txt
+deleted file mode 100644
+--- a/tests/tests/suite/.a.rto/default.1.matches.txt
++++ /dev/null
+@@ -1 +0,0 @@
+-root matches
+diff --git a/tests/tests/suite/.a.rto/parent.1.1.txt b/tests/tests/suite/.a.rto/parent.1.1.txt
+deleted file mode 100644
+--- a/tests/tests/suite/.a.rto/parent.1.1.txt
++++ /dev/null
+@@ -1,2 +0,0 @@
+-cpfe -DTEST_NUMBER=1 Test_name.c
+-parent A
+diff --git a/tests/tests/suite/.b.rto/default.1.1.txt b/tests/tests/suite/.b.rto/default.1.1.txt
+--- a/tests/tests/suite/.b.rto/default.1.1.txt
++++ b/tests/tests/suite/.b.rto/default.1.1.txt
+@@ -1,2 +1,2 @@
+ cpfe -DTEST_NUMBER=1 Test_name.c
+-old B
++new B
+diff --git a/tests/tests/suite/a.sft.cpp b/tests/tests/suite/a.sft.cpp
+deleted file mode 100644
+--- a/tests/tests/suite/a.sft.cpp
++++ /dev/null
+@@ -1,2 +0,0 @@
+-//type:cp
+-int a;

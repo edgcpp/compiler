@@ -1,0 +1,123 @@
+=== child/ ===
+
+=== child/changes.elist ===
+suite/new.sft.cpp
+
+=== child/changes.elog ===
++ suite/new.sft.cpp cp:-DTEST_NUMBER=1:PASS--NO PREVIOUS OUTPUT:
+
+=== child/suite/ ===
+
+=== child/suite/new.sft.rt.tar/ ===
+
+=== child/suite/new.sft.rt.tar/cases/1/1/output.txt ===
+
+=== child/suite/new.sft.rt.tar/metadata.json ===
+{
+  "cases": [
+    {
+      "commands": [
+        {
+          "command": "cpfe -DTEST_NUMBER=1 Test_name.c",
+          "diff_hash": null
+        }
+      ],
+      "status": {
+        "result": "PASS--NO PREVIOUS OUTPUT",
+        "type": "cp",
+        "variant": "-DTEST_NUMBER=1"
+      }
+    }
+  ],
+  "combined_diff_hash": null,
+  "path": "suite/new.sft.cpp",
+  "remark": "",
+  "version": 4
+}
+
+=== parent/ ===
+
+=== parent/changes.elist ===
+suite/new.sft.cpp
+
+=== parent/changes.elog ===
++ suite/new.sft.cpp cp:-DTEST_NUMBER=1:PASS--NO PREVIOUS OUTPUT:
+
+=== parent/suite/ ===
+
+=== parent/suite/new.sft.rt.tar/ ===
+
+=== parent/suite/new.sft.rt.tar/cases/1/1/output.txt ===
+
+=== parent/suite/new.sft.rt.tar/metadata.json ===
+{
+  "cases": [
+    {
+      "commands": [
+        {
+          "command": "cpfe -DTEST_NUMBER=1 Test_name.c",
+          "diff_hash": null
+        }
+      ],
+      "status": {
+        "result": "PASS--NO PREVIOUS OUTPUT",
+        "type": "cp",
+        "variant": "-DTEST_NUMBER=1"
+      }
+    }
+  ],
+  "combined_diff_hash": null,
+  "path": "suite/new.sft.cpp",
+  "remark": "",
+  "version": 4
+}
+
+=== patched-tests/ ===
+
+=== patched-tests/suite/ ===
+
+=== patched-tests/suite/.new.rto/ ===
+
+=== patched-tests/suite/.new.rto/default.1.1.txt ===
+cpfe -DTEST_NUMBER=1 Test_name.c
+
+=== patched-tests/suite/new.sft.cpp ===
+//type:cp
+int x;
+
+=== root/ ===
+
+=== root/changes.elist ===
+suite/new.sft.cpp
+
+=== root/changes.elog ===
++ suite/new.sft.cpp cp:-DTEST_NUMBER=1:PASS--NO PREVIOUS OUTPUT:
+
+=== root/suite/ ===
+
+=== root/suite/new.sft.rt.tar/ ===
+
+=== root/suite/new.sft.rt.tar/cases/1/1/output.txt ===
+
+=== root/suite/new.sft.rt.tar/metadata.json ===
+{
+  "cases": [
+    {
+      "commands": [
+        {
+          "command": "cpfe -DTEST_NUMBER=1 Test_name.c",
+          "diff_hash": null
+        }
+      ],
+      "status": {
+        "result": "PASS--NO PREVIOUS OUTPUT",
+        "type": "cp",
+        "variant": "-DTEST_NUMBER=1"
+      }
+    }
+  ],
+  "combined_diff_hash": null,
+  "path": "suite/new.sft.cpp",
+  "remark": "",
+  "version": 4
+}

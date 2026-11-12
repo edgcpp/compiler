@@ -58,6 +58,7 @@ pushd bin/ > /dev/null
   check_types_strict edg-bench-run-save
   check_types edg-cmakedef
   check_types_strict edg-check-commit-messages
+  check_types_strict edg-check-recording-configs
   check_types_strict edg-collect-changes
   check_types_strict edg-docker-bench
   check_types_strict edg-docker-test
@@ -129,6 +130,9 @@ pushd pylibs/ > /dev/null
   pushd edgtest/ > /dev/null
     check_types_strict __init__.py
     check_types_strict il_filter.py
+    pushd filesystem/ > /dev/null
+      check_types_strict __init__.py
+    popd > /dev/null
     pushd inputs/ > /dev/null
       check_types_strict __init__.py
     popd > /dev/null

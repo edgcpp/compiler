@@ -15,7 +15,6 @@ import sys
 import edgtest
 
 from collections import defaultdict
-from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Pattern, Set, Tuple, TypeVar
 
@@ -338,16 +337,6 @@ def path_to_suite(suite_path: Path) -> Tuple[str, List[str]]:
 
   return (suite_id, subpath_parts)
 
-@lru_cache(maxsize = 32)
-def _cached_test_extensions_for_suite(test_home: Path,
-                                      suite: str) -> List[str]:
-  '''It's probably not a great idea to cache this generally (as future long
-  lived processes might want to call test_extensions_for_suite and get
-  different outputs within the same process), so instead edg-test-run-sonar
-  uses an internal cache.
-  '''
-  return list(edgtest.test_extensions_for_suite(test_home, suite))
-
 def find_test_file(test_home: Path, suite: str,
                    path_parts: List[str]) -> Optional[Path]:
   parts = list(path_parts)
@@ -355,7 +344,7 @@ def find_test_file(test_home: Path, suite: str,
   if parts and parts[-1].endswith(suffix):
     parts[-1] = parts[-1][:-len(suffix)]
   base_path = (test_home / 'tests' / suite).joinpath(*parts)
-  for extension in _cached_test_extensions_for_suite(test_home, suite):
+  for extension in edgtest.TEST_EXTENSIONS:
     test_path = base_path.with_name(f"{base_path.name}.{extension}")
     if test_path.exists():
       return test_path

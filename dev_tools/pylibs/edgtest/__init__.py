@@ -17,6 +17,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Dict, Iterator, List, Set, Optional, Tuple
 
 from edgtest import runtest
+from edgtest.filesystem import TestFileSystem
 
 def _copytree_exist_ok(src: Path, dst: Path, **kwargs: Any) -> None:
   '''``shutil.copytree`` with ``dirs_exist_ok=True`` semantics (3.8+).'''
@@ -192,15 +193,12 @@ def load_test_suite_env(test_suite_dir: Path) -> Dict[str, str]:
   '''
   suite_env = os.environ.copy()
 
-  if 'RUN_TEST_DEFAULT_CONFIG' not in suite_env:
-    suite_env['RUN_TEST_DEFAULT_CONFIG'] = runtest.get_default_config_name()
-
   # Emulate "quirks" of the run_my_tests script.
   _add_run_my_tests_env_vars(suite_env)
 
   return suite_env
 
-DEFAULT_TEST_EXTENSIONS = (
+TEST_EXTENSIONS = (
   {'sft.cpp', 'sft.c', 'mft.cpp', 'mft.c'}
 )
 
@@ -213,19 +211,9 @@ def is_valid_suite_name(name: str) -> bool:
   '''Return whether ``name`` may name a test suite.'''
   return _SUITE_NAME_REGEX.fullmatch(name) is not None
 
-def test_extensions_for_suite(test_home: Path,
-                              suite_name: str) -> Set[str]:
-  '''Return a list of file extensions that should be considered when searching
-  for test files in the given suite.'''
-  suite_path = test_home / 'tests' / suite_name
-  suite_env = load_test_suite_env(suite_path)
-  if 'RUN_TEST_SUFFIXES' in suite_env:
-    return set(suite_env['RUN_TEST_SUFFIXES'].split(' '))
-  return DEFAULT_TEST_EXTENSIONS
-
 def walk_test_directory(
             directory: Path,
-            extensions: Set[str] = DEFAULT_TEST_EXTENSIONS) -> Iterator[Path]:
+            extensions: Set[str] = TEST_EXTENSIONS) -> Iterator[Path]:
   '''Traverse the file system tree of the given directory yielding any tests
   with matching file extensions.
   '''

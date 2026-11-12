@@ -50,7 +50,7 @@ def main() -> None:
   directory = args.directory
   extensions = (
     args.extensions if len(args.extensions) > 0
-    else edgtest.DEFAULT_TEST_EXTENSIONS
+    else edgtest.TEST_EXTENSIONS
   )
 
   for test_path in edgtest.walk_test_directory(directory, extensions):

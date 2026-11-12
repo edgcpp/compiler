@@ -101,10 +101,56 @@ _PROGRAM = textwrap.dedent('''
   print('left running:', len(asyncio.all_tasks(loop)), flush = True)
 ''')
 
-def _run(scenario: str) -> list[str]:
+_SIGNAL_PROGRAM = textwrap.dedent('''
+  import asyncio, os, signal, sys
+  import edgutil
+
+  scenario = sys.argv[1]
+  signals = (signal.SIGINT, signal.SIGTERM)
+  received = []
+
+  def prior_handler(signum, frame):
+    received.append(signum)
+
+  for signum in signals:
+    signal.signal(signum, prior_handler)
+
+  async def consumer(loop):
+    if scenario == 'error':
+      raise RuntimeError('failed task')
+    if scenario in ('cancel', 'ignore', 'preserve'):
+      for signum in signals:
+        os.kill(os.getpid(), signum)
+        await asyncio.sleep(0.01)
+
+  kwargs = {}
+  if scenario == 'ignore':
+    kwargs['interruptible'] = False
+  elif scenario == 'preserve':
+    kwargs['install_signal_handlers'] = False
+
+  try:
+    edgutil.run_asyncio_loop(consumer, **kwargs)
+  except RuntimeError:
+    assert scenario == 'error'
+  except asyncio.CancelledError:
+    assert scenario == 'cancel'
+  else:
+    assert scenario not in ('error', 'cancel')
+
+  assert received == (list(signals) if scenario == 'preserve' else [])
+  received.clear()
+  for signum in signals:
+    assert signal.getsignal(signum) is prior_handler
+    os.kill(os.getpid(), signum)
+  assert received == list(signals)
+  print('restored')
+''')
+
+def _run(scenario: str, program: str = _PROGRAM) -> list[str]:
   pylibs = os.path.join(os.path.dirname(__file__), '..', 'pylibs')
   completed = subprocess.run(
-    [sys.executable, '-c', _PROGRAM, scenario],
+    [sys.executable, '-c', program, scenario],
     env = {**os.environ, 'PYTHONPATH': os.path.abspath(pylibs)},
     capture_output = True,
     text = True,
@@ -115,6 +161,11 @@ def _run(scenario: str) -> list[str]:
 
 class RunAsyncioLoopTests(unittest.TestCase):
   '''Stopping: the tasks it cancels finish their cleanup.'''
+
+  def test_signal_handlers_are_scoped_to_each_run(self) -> None:
+    for scenario in ['normal', 'error', 'cancel', 'ignore', 'preserve']:
+      with self.subTest(scenario = scenario):
+        self.assertEqual(_run(scenario, _SIGNAL_PROGRAM), ['restored'])
 
   def test_fatal_errors_wait_for_cancelled_tasks(self) -> None:
     self.assertEqual(_run('fatal'), [
