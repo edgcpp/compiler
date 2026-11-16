@@ -23451,22 +23451,15 @@ skip the base class portion of the check.
        parent class has no virtual bases, (b) every field has either a constant
        field initializer or the type has a constexpr default constructor, and
        (c) every direct base class has an unambiguous constexpr default
-       constructor.  In Microsoft mode, the generated default constructor of a
-       dllimport class with virtual functions is not "constexpr" either.  Don't
-       attempt to check this for nonreal classes because it is not always
-       meaningful and the downstream code cannot always handle such classes. */
+       constructor.  Don't attempt to check this for nonreal classes because
+       it is not always meaningful and the downstream code cannot always
+       handle such classes. */
     push_class_reactivation_scope(class_type, /*extend_namespace=*/FALSE);
     if (!class_type->variant.class_struct_union.is_nonreal_class &&
         fields_initialized_for_constexpr_constructor(class_type,
                                                      limited_check) &&
         (!check_bases ||
-         bases_initialized_for_constexpr_constructor(class_type))
-#if MICROSOFT_EXTENSIONS_ALLOWED
-        && !((class_type_supp(class_type)->decl_modifiers & DM_DLLIMPORT) &&
-             class_type->variant.class_struct_union
-                           .any_virtual_functions_including_in_base_classes)
-#endif /* MICROSOFT_EXTENSIONS_ALLOWED */
-                                                                            ) {
+         bases_initialized_for_constexpr_constructor(class_type))) {
       result = TRUE;
     }  /* if */
     pop_class_reactivation_scope();
@@ -33223,6 +33216,11 @@ wrap_up_class_definition.
        appropriate. */
     set_shares_virtual_function_info_flag(class_type,
                                           (a_base_class_ptr)NULL);
+#if MICROSOFT_EXTENSIONS_ALLOWED
+    if ((class_type_supp(class_type)->decl_modifiers & DM_DLLIMPORT) != 0) {
+      record_class_with_imported_vtable(class_type);
+    }  /* if */
+#endif /* MICROSOFT_EXTENSIONS_ALLOWED */
   }  /* if */
   if (!class_state->has_proper_data &&
       !class_type->variant.class_struct_union.any_virtual_base_classes &&
