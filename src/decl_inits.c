@@ -2198,9 +2198,18 @@ could be a template-dependent value or an error).
       *p_dependent = TRUE;
       first_idx = last_idx = 0;
     }  /* if */
-    if (no_bound ||
-        (first_idx < atype->variant.array.variant.number_of_elements &&
-         last_idx < atype->variant.array.variant.number_of_elements)) {
+    if (is_vla_type(atype) &&
+        (first != NULL || first_idx != orig_idx || last_idx != first_idx)) {
+      /* Only GNU C++ allows a VLA initializer.  The lowering can handle a
+         designator that does not change the current position, but not one
+         that moves it, specifies a range, or is template-dependent. */
+      okay = FALSE;
+      if (!is->no_diagnostics) {
+        pos_error(ec_array_designator_for_vla, init_component_pos(icp));
+      }  /* if */
+    } else if (no_bound ||
+               (first_idx < atype->variant.array.variant.number_of_elements &&
+                last_idx < atype->variant.array.variant.number_of_elements)) {
       okay = TRUE;
       *idx = first_idx;
     } else {
