@@ -1,8 +1,7 @@
 cpfe -DTEST_NUMBER=1 --set_flag coroutines --no_ms_perm --microsoft_v 1923 Test_name.c
 eccp: diagnostics generated from compilation of Test_name.int.c:
 Test_name.c: In function '_Z1fv':
-Test_name.c:51:14: error: 'co_await__T9' undeclared (first use in this function)
-Test_name.c:51:14: note: each undeclared identifier is reported only once for each function it appears in
-Test_name.c:51:172: error: '__T18' undeclared (first use in this function); did you mean '__T17'?
+Test_name.c:51:188: error: '__T18' undeclared (first use in this function); did you mean '__T17'?
+Test_name.c:51:188: note: each undeclared identifier is reported only once for each function it appears in
 eccp: end of diagnostics from compilation of Test_name.int.c
 eccp: gcc compilation of Test_name.int.c returned an exit status of 1
