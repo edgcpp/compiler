@@ -1,0 +1,18 @@
+[GH #605]
+Rows of multidimensional arrays of an empty class in generated C
+
+In configurations in which the C-generating back end represents an empty
+class by an empty struct (USE_EMPTY_STRUCT_IN_GENERATED_C, which is TRUE by
+default for 64-bit GCC targets and for Clang targets), pointer arithmetic on
+pointers to arrays of such a class (e.g., to the rows of a multidimensional
+array) did not take into account that the struct has size zero in the
+generated code.  The rows all had the same address, and the difference of two
+pointers to rows did not compile.  That is now fixed, including for rows that
+are GNU variable-length arrays.  For example:
+
+  struct Z {};
+  void f() {
+    Z a[3][2];
+    Z (*p)[2] = a + 1;  // Previously the address of a[0].
+    long n = p - a;     // Previously an error in the generated C.
+  }
