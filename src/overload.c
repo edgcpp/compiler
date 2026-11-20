@@ -28164,6 +28164,7 @@ will be an lvalue instead of the usual prvalue.
                                     (CCO_CAST | CCO_FUNC_NOTATION_CAST |
                                      CCO_SUPPRESS_USER_CONVERSIONS_IN_OVL_RES);
       a_boolean          rmake_lvalue_temp = FALSE;
+      a_boolean          rmake_xvalue_temp = FALSE;
       a_type_ptr         underlying_type = type_pointed_to(dest_type);
       if (!is_class_struct_union_type(underlying_type) &&
           is_lvalue_reference_type(dest_type) &&
@@ -28174,6 +28175,19 @@ will be an lvalue instead of the usual prvalue.
            sense and is probably unobservable, and it avoids a problem
            in reproducing the source when the cp_gen_be is used. */
         rmake_lvalue_temp = TRUE;
+      } else if (is_rvalue_reference_type(dest_type) &&
+                 list != NULL && next_elem(list) != NULL &&
+                 (is_vector_type(underlying_type)
+#if C99_IL_EXTENSIONS_SUPPORTED
+                  || is_complex_type(underlying_type)
+#endif /* C99_IL_EXTENSIONS_SUPPORTED */
+                  )) {
+        /* Likewise for an rvalue reference to a GNU vector or complex type
+           initialized from a list of elements, as in "R{1, 2, 3, 4}" with R
+           being "V&&", except that the temporary is then made an xvalue so
+           the reference can bind to it directly. */
+        rmake_lvalue_temp = TRUE;
+        rmake_xvalue_temp = TRUE;
       }  /* if */
       if (is_direct_init &&
           (clang_version_is(any_version) || gnu_version_is(<90000) ||
@@ -28249,6 +28263,9 @@ will be an lvalue instead of the usual prvalue.
                           !is_incomplete_array_type(underlying_type));
           dest_type = make_reference_type_of_same_kind(underlying_type,
                                                        dest_type);
+        }  /* if */
+        if (rmake_xvalue_temp) {
+          conv_rvalue_reference_result_to_xvalue(&operand);
         }  /* if */
         prep_reference_initializer_operand(&operand, dest_type,
                                            (a_conv_descr *)NULL,
