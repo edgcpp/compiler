@@ -1,0 +1,20 @@
+[GH #619]
+C++-generating back end, GNU and Clang: compound literals and constructors
+
+The fix for EDGcpfe/19463 in version 5.0 covered compound literals that
+invoke a constructor in variable initializers.  In GNU and Clang emulation
+modes, a compound literal used as a temporary, for example on the right side
+of an assignment, could still cause the C++-generating back end to fail an
+assertion in gen_compound_literal.  An empty compound literal for a class
+with a trivial default constructor could also trigger the assertion.
+For example, with --c++17 --g++:
+
+  struct S {
+    S() = default;
+    S(int, int);
+  };
+
+  void f(S &s) {
+    s = (S){1, 2};  // Previously triggered an internal error, now okay.
+    s = (S){};      // Previously triggered an internal error, now okay.
+  }
