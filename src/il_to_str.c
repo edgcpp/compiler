@@ -117,6 +117,9 @@ Clear an output control block to default values.
   octl->output_name_reference     = NULL;
   octl->output_attributes         = NULL;
   octl->is_typedef_invisible      = NULL;
+#if BACK_END_IS_CP_GEN_BE
+  octl->can_use_collapsed_reference_spelling = NULL;
+#endif /* BACK_END_IS_CP_GEN_BE */
   octl->has_unprotected_gt_or_comma_operation = NULL;
   octl->expr_is_unusable          = NULL;
   octl->skip_implicit_steps       = NULL;
@@ -2512,8 +2515,12 @@ by octl.
       form_tag_reference(type, octl);
       break;
     case tk_typeref:
-      /* A typeref here should be a typedef or a typeref-based type
-         operator. */
+#if BACK_END_IS_CP_GEN_BE
+      if (is_for_cp_gen_be(octl) &&
+          type_has_collapsed_reference_spelling(type)) {
+        octl->output_name((char*)type, iek_type);
+      } else
+#endif /* BACK_END_IS_CP_GEN_BE */
       if (is_type_operator_to_be_rendered(type, octl) &&
           octl->gen_compilable_code && octl->output_name != NULL &&
           typeref_is_type_operator(type, /*include_traits=*/TRUE)) {
@@ -2864,7 +2871,7 @@ by octl.
 }  /* form_type_specifier */
 
 
-static inline a_boolean typedef_is_invisible(
+a_boolean typedef_is_invisible(
                           a_type_ptr                            type,
                           a_type_ptr                            *resolved_type,
                           a_boolean                             suppress_const,
@@ -3118,6 +3125,23 @@ portable).
   return render;
 }  /* is_type_operator_to_be_rendered */
 
+#if BACK_END_IS_CP_GEN_BE
+
+static a_boolean render_collapsed_reference(
+                                   a_type_ptr                            type,
+                                   an_il_to_str_output_control_block_ptr octl)
+/*
+Return TRUE if the back end can emit the written form of a collapsed
+reference.  Otherwise both parts of its declarator use the underlying type.
+*/
+{
+  return is_for_cp_gen_be(octl) &&
+         type_has_collapsed_reference_spelling(type) &&
+         octl->can_use_collapsed_reference_spelling != NULL &&
+         octl->can_use_collapsed_reference_spelling(type);
+}  /* render_collapsed_reference */
+
+#endif /* BACK_END_IS_CP_GEN_BE */
 #if GNU_EXTENSIONS_ALLOWED && C99_IL_EXTENSIONS_SUPPORTED
 
 a_type_ptr complex_type_needs_modification(a_type_ptr   orig_type,
@@ -3257,7 +3281,11 @@ if FTO_SUPPRESS_SPECIFIERS is TRUE, suppress generation of the type specifiers
         break;
       }  /* if */
     } else if (resolved_type == NULL &&
-               is_type_operator_to_be_rendered(type, octl)) {
+               (is_type_operator_to_be_rendered(type, octl)
+#if BACK_END_IS_CP_GEN_BE
+                || render_collapsed_reference(type, octl)
+#endif /* BACK_END_IS_CP_GEN_BE */
+               )) {
       /* A type operator that should be rendered in its original form
          (instead of rendering the underlying type). */
       break;
@@ -3553,6 +3581,13 @@ handle_specifiers_type:
       }  /* if */
       /* Put out a trailing space if required. */
       if (need_trailing_space) octl->output_str(" ", octl);
+#if BACK_END_IS_CP_GEN_BE
+    } else if (is_for_cp_gen_be(octl) &&
+               type_has_collapsed_reference_spelling(type)) {
+      /* The preceding declarator supplied the common base type. */
+      octl->output_str(is_typeref_kind(type, trk_collapsed_rvalue_reference) ?
+                       "&&" : "&", octl);
+#endif /* BACK_END_IS_CP_GEN_BE */
     }  /* if */
   }  /* if */
 #if NEAR_AND_FAR_ALLOWED
@@ -3928,7 +3963,11 @@ If options contains FTO_SUPPRESS_CONST, suppress generation of top-level
         break;
       }  /* if */
     } else if (resolved_type == NULL &&
-               is_type_operator_to_be_rendered(type, octl)) {
+               (is_type_operator_to_be_rendered(type, octl)
+#if BACK_END_IS_CP_GEN_BE
+                || render_collapsed_reference(type, octl)
+#endif /* BACK_END_IS_CP_GEN_BE */
+               )) {
       /* A type operator that should be rendered in its original form
          (instead of rendering the underlying type). */
       break;
