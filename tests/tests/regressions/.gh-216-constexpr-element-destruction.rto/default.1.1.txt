@@ -1,0 +1,9 @@
+fe_only -DTEST_NUMBER=1 --c++26 Test_name.c
+"Test_name.c", line 16: error: expression must have a constant value
+      template for (constexpr D x : s) { (void)x; }
+                                ^
+"Test_name.c", line 9: note: access to uninitialized object
+      constexpr ~D() { if (m != 1) throw 0; }
+                           ^
+
+1 error detected in the compilation of "Test_name.c".

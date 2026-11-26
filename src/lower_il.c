@@ -18977,7 +18977,11 @@ block.
        flag variables). */
     an_insert_location insert_location;
     set_block_start_insert_location(block_statement, &insert_location);
-    begin_block_object_lifetime(lifetime, &insert_location);
+    if (lifetime != NULL && lifetime_is(lifetime, olk_expr_temporary)) {
+      begin_object_lifetime(lifetime, &insert_location);
+    } else {
+      begin_block_object_lifetime(lifetime, &insert_location);
+    }  /* if */
   }  /* if */
 }  /* push_block_statement_context */
 
