@@ -11436,7 +11436,7 @@ successful, return TRUE.
     a_constant_ptr         size_con = node_constant(size_arg);
     a_host_large_unsigned  size;
     a_boolean              size_8_foldable = FALSE;
-    if (bfk == (a_builtin_function_kind)bfk_atomic_always_lock_free ||
+    if (bfk == bfk_atomic_always_lock_free ||
         (ptr_arg != NULL && is_constant_node(ptr_arg))) {
       /* For __atomic_is_lock_free, GCC appears to always fold the cases where
          the size argument is 1, 2, or 4.  The case where it is 8, is only
@@ -11450,10 +11450,15 @@ successful, return TRUE.
       set_unsigned_integer_constant(result, (a_host_large_unsigned)1,
                                     result_type->variant.integer.int_kind);
       folded = TRUE;
-    } else if (bfk == (a_builtin_function_kind)bfk_atomic_always_lock_free) {
+    } else if (bfk == bfk_atomic_always_lock_free) {
       set_unsigned_integer_constant(result, (a_host_large_unsigned)0,
                                     result_type->variant.integer.int_kind);
       folded = TRUE;
+    }  /* if */
+    if (folded) {
+      /* set_unsigned_integer_constant assigns an integer type, which may
+         differ from the type of the built-in function. */
+      result->type = result_type;
     }  /* if */
   }  /* if */
   return folded;
