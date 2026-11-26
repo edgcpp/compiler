@@ -1,0 +1,20 @@
+fe_only -DTEST_NUMBER=1 --c++26 Test_name.c
+"Test_name.c", line 25: error: initial value of reference to non-const must be an lvalue
+      template for (auto& x : s) { (void)x; }
+                              ^
+
+"Test_name.c", line 31: error: expression must have a constant value
+      template for (constexpr int x : {1, n, 3}) { return x; }
+                                  ^
+"Test_name.c", line 31: note: the value of parameter "n" (declared at line 30) cannot be used as a constant
+      template for (constexpr int x : {1, n, 3}) { return x; }
+                                          ^
+
+"Test_name.c", line 44: error: expression must have a constant value
+      template for (constexpr X x : a) { return x.value; }
+                                ^
+"Test_name.c", line 39: note: an exception of type "int" is thrown and not caught during constant evaluation
+      constexpr X(int n) : value(n) { if (n == 2) throw 0; }
+                                                  ^
+
+3 errors detected in the compilation of "Test_name.c".

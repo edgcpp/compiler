@@ -1,0 +1,16 @@
+fe_only -DTEST_NUMBER=1 --c++26 --no_warnings Test_name.c
+"Test_name.c", line 60: error: expression must have a constant value
+      template for (constexpr int x : t) {}
+                                      ^
+"Test_name.c", line 60: note: cannot call non-constexpr function "non_constexpr_get::get<I>(const non_constexpr_get::T &) [with I=0U]" (declared at line 10)
+      template for (constexpr int x : t) {}
+                                      ^
+
+"Test_name.c", line 69: error: expression must have a constant value
+      template for (constexpr const X& x : t) {}
+                                           ^
+"Test_name.c", line 20: note: cannot call non-constexpr function "non_constant_destruction::fail" (declared at line 15)
+      constexpr ~X() { if (value != 0) fail(); }
+                                       ^
+
+2 errors detected in the compilation of "Test_name.c".

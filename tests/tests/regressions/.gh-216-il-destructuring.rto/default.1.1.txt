@@ -1,0 +1,341 @@
+edg-first-stage-il -DTEST_NUMBER=1 --il_display --no_il_lowering --c++26 Test_name.c
+func-scope expr-node#1
+type:                    file-scope type#1: int
+next:                    NULL
+kind:                    enk_constant
+constant:                func-scope constant#1: 2
+expr_range
+  start.seq:             14
+  start.column:          33
+  end.seq:               14
+  end.column:            33
+position.seq:            14
+
+func-scope expr-node#2
+type:                    file-scope type#2: long
+next:                    NULL
+compiler_generated:      TRUE
+kind:                    enk_operation
+operation.kind:          eok_cast
+operands:                func-scope expr-node#1
+position.seq:            14
+
+func-scope dynamic-init#1
+kind:                    dik_constant
+constant:                func-scope constant#2: destructuring::S{1, 2L}
+
+func-scope expr-node#3
+type:                    file-scope type#3: destructuring::S
+next:                    NULL
+is_xvalue:               TRUE
+is_functional_notation_cast:
+                         TRUE
+is_brace_notation_cast:  TRUE
+kind:                    enk_temp_init
+dynamic_init:            func-scope dynamic-init#1
+source.type:             file-scope type#3: destructuring::S
+expr_range
+  start.seq:             14
+  start.column:          28
+  end.seq:               14
+  end.column:            34
+position.seq:            14
+
+func-scope expr-node#4
+type:                    file-scope type#4: destructuring::S &
+next:                    NULL
+compiler_generated:      TRUE
+kind:                    enk_operation
+operation.kind:          eok_reference_to
+operands:                func-scope expr-node#3
+position.seq:            14
+
+func-scope dynamic-init#2
+variable:                func-scope variable#1
+kind:                    dik_expression
+expression:              func-scope expr-node#4
+
+func-scope variable#1
+  decl_position.seq:     14
+type:                    file-scope type#5: destructuring::S &&
+is_synthesized_expn_var: TRUE
+compiler_generated:      TRUE
+init_kind:               initk_dynamic
+dynamic:                 func-scope dynamic-init#2
+
+func-scope expr-node#5
+type:                    file-scope type#5: destructuring::S &&
+next:                    NULL
+kind:                    enk_variable
+expr_range
+  start.seq:             14
+  start.column:          28
+  end.seq:               14
+  end.column:            28
+position.seq:            16
+
+func-scope expr-node#6
+type:                    file-scope type#3: destructuring::S
+next:                    func-scope expr-node#7
+is_lvalue:               TRUE
+compiler_generated:      TRUE
+kind:                    enk_operation
+operation.kind:          eok_ref_indirect
+operands:                func-scope expr-node#5
+position.seq:            16
+
+func-scope expr-node#7
+type:                    file-scope type#1: int
+next:                    NULL
+kind:                    enk_field
+field:                   file-scope field#1: a
+expr_range
+  start.seq:             14
+  start.column:          28
+  end.seq:               14
+  end.column:            28
+position.seq:            14
+
+func-scope expr-node#8
+type:                    file-scope type#1: int
+next:                    NULL
+is_lvalue:               TRUE
+compiler_generated:      TRUE
+kind:                    enk_operation
+operation.kind:          eok_dot_field
+operands:                func-scope expr-node#6
+position.seq:            14
+
+func-scope variable#2
+  decl_position.seq:     14
+type:                    file-scope type#1: int
+is_synthesized_expn_var: TRUE
+compiler_generated:      TRUE
+init_kind:               initk_binding
+
+func-scope expr-node#9
+type:                    file-scope type#5: destructuring::S &&
+next:                    NULL
+kind:                    enk_variable
+expr_range
+  start.seq:             14
+  start.column:          28
+  end.seq:               14
+  end.column:            28
+position.seq:            16
+
+func-scope expr-node#10
+type:                    file-scope type#3: destructuring::S
+next:                    func-scope expr-node#11
+is_lvalue:               TRUE
+compiler_generated:      TRUE
+kind:                    enk_operation
+operation.kind:          eok_ref_indirect
+operands:                func-scope expr-node#9
+position.seq:            16
+
+func-scope expr-node#11
+type:                    file-scope type#2: long
+next:                    NULL
+kind:                    enk_field
+field:                   file-scope field#2: b
+expr_range
+  start.seq:             14
+  start.column:          28
+  end.seq:               14
+  end.column:            28
+position.seq:            14
+
+func-scope expr-node#12
+type:                    file-scope type#2: long
+next:                    NULL
+is_lvalue:               TRUE
+compiler_generated:      TRUE
+kind:                    enk_operation
+operation.kind:          eok_dot_field
+operands:                func-scope expr-node#10
+position.seq:            14
+
+func-scope variable#3
+  decl_position.seq:     14
+type:                    file-scope type#2: long
+is_synthesized_expn_var: TRUE
+compiler_generated:      TRUE
+init_kind:               initk_binding
+
+func-scope variable#4
+  name:                  func-scope id-name#1: "x"
+  decl_position.seq:     14
+type:                    file-scope type#6: auto
+is_enhanced_for_iterator:
+                         TRUE
+is_expansion_iterator:   TRUE
+init_kind:               initk_none
+is_prototype_instantiation:
+                         TRUE
+
+func-scope expr-node#13
+type:                    file-scope type#1: int
+next:                    NULL
+kind:                    enk_variable
+expr_range
+  start.seq:             14
+  start.column:          28
+  end.seq:               14
+  end.column:            28
+position.seq:            14
+
+func-scope dynamic-init#3
+variable:                func-scope variable#5: x
+kind:                    dik_expression
+expression:              func-scope expr-node#13
+
+func-scope variable#5
+  name:                  func-scope id-name#1: "x"
+  decl_position.seq:     14
+type:                    file-scope type#1: int
+init_kind:               initk_dynamic
+dynamic:                 func-scope dynamic-init#3
+
+func-scope expr-node#14
+type:                    file-scope type#2: long
+next:                    NULL
+kind:                    enk_variable
+expr_range
+  start.seq:             14
+  start.column:          28
+  end.seq:               14
+  end.column:            28
+position.seq:            14
+
+func-scope dynamic-init#4
+variable:                func-scope variable#6: x
+kind:                    dik_expression
+expression:              func-scope expr-node#14
+
+func-scope variable#6
+  name:                  func-scope id-name#1: "x"
+  decl_position.seq:     14
+type:                    file-scope type#2: long
+init_kind:               initk_dynamic
+dynamic:                 func-scope dynamic-init#4
+
+func-scope dynamic-init#5
+kind:                    dik_constant
+constant:                func-scope constant#3: destructuring::S{1, 2L}
+
+func-scope expr-node#15
+type:                    file-scope type#3: destructuring::S
+next:                    NULL
+is_functional_notation_cast:
+                         TRUE
+is_brace_notation_cast:  TRUE
+kind:                    enk_temp_init
+dynamic_init:            func-scope dynamic-init#5
+source.type:             file-scope type#3: destructuring::S
+expr_range
+  start.seq:             14
+  start.column:          28
+  end.seq:               14
+  end.column:            34
+position.seq:            14
+
+func-scope statement#1
+position.seq:            14
+next:                    func-scope statement#2
+kind:                    stmk_init
+dynamic_init:            func-scope dynamic-init#2
+
+func-scope statement#3
+position.seq:            14
+end_position.seq:        14
+next:                    func-scope statement#4
+kind:                    stmk_decl
+entities:                func-scope variable#5
+
+func-scope statement#4
+position.seq:            14
+next:                    func-scope statement#5
+kind:                    stmk_init
+dynamic_init:            func-scope dynamic-init#3
+
+func-scope statement#5
+position.seq:            15
+end_position.seq:        15
+next:                    NULL
+kind:                    stmk_block
+statements:              NULL
+end_of_block_reachable:  TRUE
+
+func-scope statement#2
+next:                    func-scope statement#6
+compiler_generated:      TRUE
+kind:                    stmk_block
+statements:              func-scope statement#3
+end_of_block_reachable:  TRUE
+
+func-scope statement#7
+position.seq:            14
+end_position.seq:        14
+next:                    func-scope statement#8
+kind:                    stmk_decl
+entities:                func-scope variable#6
+
+func-scope statement#8
+position.seq:            14
+next:                    func-scope statement#9
+kind:                    stmk_init
+dynamic_init:            func-scope dynamic-init#4
+
+func-scope statement#9
+position.seq:            15
+end_position.seq:        15
+next:                    NULL
+kind:                    stmk_block
+statements:              NULL
+end_of_block_reachable:  TRUE
+
+func-scope statement#6
+next:                    NULL
+compiler_generated:      TRUE
+kind:                    stmk_block
+statements:              func-scope statement#7
+end_of_block_reachable:  TRUE
+
+func-scope statement#10
+next:                    NULL
+compiler_generated:      TRUE
+kind:                    stmk_block
+statements:              func-scope statement#1
+end_of_block_reachable:  TRUE
+
+func-scope statement#11
+position.seq:            15
+end_position.seq:        15
+next:                    NULL
+kind:                    stmk_block
+statements:              NULL
+end_of_block_reachable:  TRUE
+
+func-scope statement#12
+position.seq:            14
+position.column:         5
+end_position.seq:        15
+end_position.column:     7
+next:                    func-scope statement#13
+kind:                    stmk_expansion_statement
+statement:               func-scope statement#11
+iterator:                func-scope variable#4: x
+expansion_scope:         func-scope scope#1
+iterator_scope:          func-scope scope#2
+initializer:             func-scope expr-node#15
+expanded_statement:      func-scope statement#10
+
+func-scope statement#14
+position.seq:            13
+end_position.seq:        16
+next:                    NULL
+kind:                    stmk_block
+statements:              func-scope statement#12
+end_of_block_reachable:  FALSE
+

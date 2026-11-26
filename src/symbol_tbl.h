@@ -7323,6 +7323,13 @@ results in better error recovery.
     (sym)->kind == (a_symbol_kind)sk_overloaded_function ||           \
     (sym)->kind == (a_symbol_kind)sk_function_template))
 
+/* Return TRUE if a symbol is a nonmember function symbol. */
+#define is_nonmember_function_symbol(sym)                             \
+  (!(sym)->is_class_member &&                                         \
+   (symbol_is((sym), sk_routine) ||                                   \
+    symbol_is((sym), sk_overloaded_function) ||                       \
+    symbol_is((sym), sk_function_template)))
+
 extern
 a_special_function_kind special_function_kind_for_symbol(a_symbol_ptr	sym);
 
