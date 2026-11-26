@@ -54,6 +54,28 @@ void move_sses_out_of_class_if_otherwise_invalid(a_type_ptr      class_type,
                                                  a_template_ptr  templ_entry);
 #endif /* CLASS_TEMPLATE_INSTANTIATIONS_IN_SOURCE_SEQUENCE_LISTS */
 
+/*
+Saved source sequence settings, used to disable entries for generated
+constructs during scanning.
+*/
+typedef struct {
+  a_boolean      global_flag;
+			/* Saved value of
+			   source_sequence_entries_disallowed. */
+  a_boolean      scope_flag;
+			/* Saved value of the top scope's
+			   source_sequence_entries_disallowed. */
+  a_scope_depth  depth;
+			/* Saved depth_scope_stack; scanning can reallocate the
+			   scope stack. */
+} a_saved_source_sequence_state;
+
+extern void disallow_source_sequence_entries(
+                                         a_saved_source_sequence_state *state);
+
+extern void restore_source_sequence_entries(
+                                   const a_saved_source_sequence_state *state);
+
 extern void add_source_sequence_entry_to_list(
                                        a_source_sequence_entry_ptr new_ssep);
 

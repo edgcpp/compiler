@@ -26,6 +26,31 @@ BEGIN_EDG_NAMESPACE
 #if GENERATE_SOURCE_SEQUENCE_LISTS
 #if !STANDALONE_UTILITY_PROGRAM
 
+void disallow_source_sequence_entries(a_saved_source_sequence_state *state)
+/*
+Save the source sequence settings in state and disable entries for generated
+constructs while scanning.
+*/
+{
+  state->global_flag = source_sequence_entries_disallowed;
+  state->scope_flag = scope_stack_top().source_sequence_entries_disallowed;
+  state->depth = depth_scope_stack;
+  source_sequence_entries_disallowed = TRUE;
+  scope_stack_top().source_sequence_entries_disallowed = TRUE;
+}  /* disallow_source_sequence_entries */
+
+
+void restore_source_sequence_entries(
+                                    const a_saved_source_sequence_state *state)
+/*
+Restore the source sequence settings saved in state.
+*/
+{
+  source_sequence_entries_disallowed = state->global_flag;
+  scope_stack[state->depth].source_sequence_entries_disallowed =
+                                                             state->scope_flag;
+}  /* restore_source_sequence_entries */
+
 #if DEBUG
 
 void db_source_sequence_entry(a_source_sequence_entry_ptr  ssep)

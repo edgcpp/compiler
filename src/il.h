@@ -4210,7 +4210,9 @@ extern void eliminate_variable_default_arg_object_lifetimes(
 extern void eliminate_unneeded_il_entries(a_scope_ptr scope);
 #endif /* MAINTAIN_NEEDED_FLAGS */
 
-extern void detach_dynamic_init_lifetimes(a_dynamic_init_ptr dip);
+extern void detach_dynamic_init_lifetimes(
+                                 a_dynamic_init_ptr  dip,
+                                 a_boolean           keep_destruction = FALSE);
 
 extern void attach_dynamic_init_lifetimes(
                                         an_object_lifetime_ptr parent,

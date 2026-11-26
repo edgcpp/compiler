@@ -17389,7 +17389,11 @@ constant according to P2686R4 (which is slated for inclusion in C++26).
     if (address_base_is(con, abk_variable)) {
       a_variable  *vp = con->variant.address.variant.variable;
       if (vp->storage_class == sc_auto && !vp->is_this_parameter &&
-          vp->init_kind != initk_binding) {
+          vp->init_kind != initk_binding &&
+          !(vp->is_synthesized_expn_var &&
+            is_any_reference_type(vp->type))) {
+        /* A synthesized expansion reference variable is not an address
+           constant for its referent. */
         result = TRUE;
       }  /* if */
     }  /* if */
@@ -29656,7 +29660,9 @@ with it.  Entries associated with scopes must also have no child entries.
         }  /* if */
         break;
       case olk_expr_temporary:
-        is_useless = TRUE;
+        /* Expression-lifetime blocks also delimit the lifetime of trivial
+           temporaries during constant evaluation. */
+        is_useless = olp->entity.kind != iek_block;
         break;
       case olk_try_block:
         /* The lifetime associated with a try block is retained in the IL
@@ -29848,6 +29854,10 @@ be done when there were errors.
     }  /* for */
     olp->child_lifetime = NULL;
   }
+  if (lifetime_is(olp, olk_expr_temporary) && olp->entity.kind == iek_block) {
+    /* An empty expression lifetime is normally retained for its block. */
+    unbind_object_lifetime(olp);
+  }  /* if */
   /* Check that the object lifetime is indeed useless.  (However, the block
      lifetime associated with a GNU statement expression is not always treated
      as useless because we want to avoid promoting a non-block lifetime to
@@ -31889,10 +31899,12 @@ trees.
 }  /* detach_expression_dyn_init_lifetimes */
 
 
-void detach_dynamic_init_lifetimes(a_dynamic_init_ptr dip)
+void detach_dynamic_init_lifetimes(
+                          a_dynamic_init_ptr               dip,
+                          /* Defaulted: */ a_boolean       keep_destruction)
 /*
-Detach any lifetimes associated with the given dynamic initialization from
-their lifetime trees.
+Detach the lifetimes of temporaries in dip from their lifetime trees.  Unless
+keep_destruction is TRUE, also remove dip from its destruction list.
 */
 {
   an_object_lifetime_ptr olp;
@@ -31917,7 +31929,7 @@ their lifetime trees.
       detach_expression_dyn_init_lifetimes(dip->variant.expression);
     }  /* if */
   }  /* if */
-  remove_from_destruction_list(dip);
+  if (!keep_destruction) remove_from_destruction_list(dip);
 }  /* detach_dynamic_init_lifetimes */
 
 

@@ -3,12 +3,11 @@ eccp -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_diag
     const auto &[x, y, z, w] = foo (B {}, B {});	// { dg-warning "structured bindings only available with" "" { target c++14_down } }
                 ^
 
-"Test_name.c", line 69: internal error: assertion failed: pop_object_lifetime_full: useful lifetime is unbound (il.c, line <suppressed> in pop_object_lifetime_full)
-
+"Test_name.c", line 79: warning: structured bindings are a C++17 feature
     const auto &[x, y, z, w] = foo (B {}, B {});	// { dg-warning "structured bindings only available with" "" { target c++14_down } }
                 ^
 
-1 catastrophic error detected in the compilation of "Test_name.c".
-Compilation aborted.
-Aborted
-eccp: front end returned an exit status of 134
+"Test_name.c", line 89: warning: structured bindings are a C++17 feature
+    const auto &[x, y, z, w] = foo (T {}, T {});	// { dg-warning "structured bindings only available with" "" { target c++14_down } }
+                ^
+
