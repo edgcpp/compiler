@@ -1,0 +1,13 @@
+[GH #598]
+Dependent template-ids naming non-template members
+
+Previously, when a dependent template-id named a non-template class member
+after substitution, the front end issued an error instead of treating the
+construct as a substitution failure.  For example, with --c++11:
+
+  struct S { int f(); };
+  template<typename T> int g(decltype(&T::template f<>));
+  template<typename T> char g(...);
+  int x = sizeof(g<S>(0));  // Previously a spurious error, now okay.
+
+This is now fixed for both non-template member functions and data members.
