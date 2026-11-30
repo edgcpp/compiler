@@ -2162,6 +2162,20 @@ be NULL, in which case nothing is done.
 }  /* free_list_of_symbol_list_entries */
 
 
+void a_symbol_list_segment::append(a_symbol_list_entry_ptr  slep)
+/*
+Append the given symbol list entry to *this.
+*/
+{
+  if (this->head == NULL) {
+    this->head = slep;
+  } else {
+    this->tail->next = slep;
+  }  /* if */
+  this->tail = slep;
+}  /* a_symbol_list_segment::append */
+
+
 static void set_identifier_for_symbol_header(
 					a_symbol_header_ptr	hdr_ptr,
 					a_const_char		*string,
