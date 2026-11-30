@@ -1,0 +1,83 @@
+# Part of the EDG Compiler Project, under the Apache License v2.0 with LLVM
+# Exceptions.
+# See https://edgcpp.org/LICENSE.txt for license information.
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+name: AcknowlEDG E2E
+
+on:
+  pull_request:
+    paths: &paths
+      - dev_tools/services/acknowledg/**
+      - dev_tools/pylibs/edgacknowledg/**
+      - dev_tools/pylibs/edgtest/**
+      - dev_tools/pylibs/edgutil/**
+      - dev_tools/bin/edgy-review
+      - .github/workflows/acknowledg-e2e.yml
+  push:
+    branches: [main]
+    paths: *paths
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    name: Chromium smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ACKNOWLEDG_DIR: dev_tools/services/acknowledg
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: dev_tools/services/acknowledg/client/package-lock.json
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.3.0
+        with:
+          python-version: '3.14'
+
+      - name: Install server and browser test dependencies
+        run: uv sync --locked --project "$ACKNOWLEDG_DIR/server" --group e2e
+
+      - name: Install Chromium
+        run: >
+          uv run --locked --project "$ACKNOWLEDG_DIR/server" --group e2e
+          playwright install --with-deps chromium
+
+      - name: Build production UI
+        working-directory: dev_tools/services/acknowledg/client
+        env:
+          VITE_EDG_ACKNOWLEDG_API_HOST: ws://127.0.0.1:2727
+        run: |
+          npm ci
+          npm run build
+
+      - name: Publish and review synthetic test results
+        run: >
+          uv run --locked --project "$ACKNOWLEDG_DIR/server" --group e2e
+          python "$ACKNOWLEDG_DIR/tests/e2e.py"
+          --output "$RUNNER_TEMP/acknowledg-e2e"
+
+      - name: Upload browser trace and service logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: acknowledg-e2e-failure
+          path: ${{ runner.temp }}/acknowledg-e2e
+          retention-days: 7

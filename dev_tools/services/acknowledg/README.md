@@ -30,6 +30,41 @@ deployed servers, a systemd credential (see [Server](#server)).
 specification; `edgy-review` and `edg-bench-review` remain available as
 task-focused CLIs that use the direct `/source` and `/edit` endpoints.
 
+## Browser smoke test
+
+[AcknowlEDG E2E](../../../../.github/workflows/acknowledg-e2e.yml) runs on
+relevant pull requests and pushes to main, in the merge queue, and manually.
+It synthesizes two test results in an isolated test home, starts Hypercorn
+and the production UI, and publishes the results with the real `edgy-review`
+CLI. Headless Chromium checks review discovery, static and current diffs,
+raw output, source text, test navigation, status filtering, and reconnection
+after a page reload. It also checks for browser errors and verifies the
+services and publisher remain alive and answer new review requests.
+No compiler build or deployment credentials are needed.
+
+To run locally on Linux with Node 24 and uv, from the repository root
+(API port 2727 must be available):
+
+```bash
+uv sync --locked --project dev_tools/services/acknowledg/server --group e2e
+uv run --locked --project dev_tools/services/acknowledg/server --group e2e \
+  playwright install --with-deps chromium
+(
+  cd dev_tools/services/acknowledg/client
+  npm ci
+  VITE_EDG_ACKNOWLEDG_API_HOST=ws://127.0.0.1:2727 npm run build
+)
+uv run --locked --project dev_tools/services/acknowledg/server --group e2e \
+  python dev_tools/services/acknowledg/tests/e2e.py --output "$(mktemp -d)"
+```
+
+The output directory must be fresh. It retains synthetic results, service
+logs, browser errors, a Playwright trace, and a screenshot on failure; the
+runner stops its child processes on exit. Failed Actions runs upload this
+directory as `acknowledg-e2e-failure`. Open `trace.zip` with
+`uv run --project dev_tools/services/acknowledg/server --group e2e playwright
+show-trace /path/to/trace.zip` to inspect the browser session.
+
 ## Internal Deployment
 
 The standard deployment of the software is as an internal service within an
