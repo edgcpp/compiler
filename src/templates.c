@@ -404,16 +404,12 @@ STATIC_THREAD a_symbol_list_entry_ptr
 		exported_templates_tail;
 			/* The end of the exported templates list. */
 
-STATIC_THREAD a_symbol_list_entry_ptr
+STATIC_THREAD a_symbol_list_segment
 		deferred_instantiations;
 			/* A list of symbol entries for instantiations that
 			   were deferred while a class definition was
 			   pending.  These entities are instantiated when
 			   a class definition is no longer pending. */
-
-STATIC_THREAD a_symbol_list_entry_ptr
-		deferred_instantiations_tail;
-			/* The end of the deferred_instantiations list. */
 
 STATIC_THREAD a_partial_order_candidate_ptr
 		avail_partial_order_candidates;
@@ -7629,12 +7625,50 @@ done:;
 }  /* instantiate_template_function_full */
 
 
+static void save_deferred_instantiations(a_symbol_list_segment *p_saved)
+/*
+Empty the deferred_instantiations list, returning its entries in *p_saved, so
+that further requests can be processed separately.
+*/
+{
+  *p_saved = deferred_instantiations;
+  deferred_instantiations.clear();
+}  /* save_deferred_instantiations */
+
+
+static void restore_deferred_instantiations(a_symbol_list_segment saved)
+/*
+Put the requests saved by save_deferred_instantiations back at the front of
+the deferred_instantiations list.
+*/
+{
+  if (saved.head != NULL) {
+    saved.tail->next = deferred_instantiations.head;
+    deferred_instantiations.head = saved.head;
+    if (deferred_instantiations.tail == NULL) {
+      deferred_instantiations.tail = saved.tail;
+    }  /* if */
+  }  /* if */
+}  /* restore_deferred_instantiations */
+
+
 static void instantiate_template_function(a_template_instance_ptr  tip)
 /*
 Instantiate the body of the template function associated with tip.
 */
 {
-  a_routine_ptr routine = tip->instance_sym->variant.routine.ptr;
+  a_routine_ptr           routine = tip->instance_sym->variant.routine.ptr;
+  a_boolean               is_constexpr = routine->is_constexpr;
+  a_symbol_list_segment   saved_deferred_instantiations = { NULL, NULL };
+
+  if (is_constexpr) {
+    /* Deferred instantiation requests may constant-evaluate this function,
+       so the ones already made must wait until its body is complete.  New
+       requests are handled as usual: immediate ones so that consteval
+       escalation (P2564R3) can see them, and deferred ones while this
+       function is still in the instantiation context of diagnostics. */
+    save_deferred_instantiations(&saved_deferred_instantiations);
+  }  /* if */
 
 #if GNU_FUNCTION_MULTIVERSIONING
   /* For a GNU multiversion target-versioned function, instantiate all of the
@@ -7657,6 +7691,12 @@ Instantiate the body of the template function associated with tip.
 #endif /* GNU_FUNCTION_MULTIVERSIONING */
   {
     instantiate_template_function_full(tip, routine);
+  }  /* if */
+  restore_deferred_instantiations(saved_deferred_instantiations);
+  if (saved_deferred_instantiations.head != NULL &&
+      defer_instantiations == 0) {
+    /* The body is complete, so the saved requests can now be processed. */
+    process_deferred_instantiation_requests();
   }  /* if */
 }  /* instantiate_template_function */
 
@@ -7729,7 +7769,12 @@ expression context) rather than a declaration.
   a_template_cache_ptr              body_cache, decl_cache;
   int                               idx = 0;
   a_host_large_integer              intrinsic_val;
+  a_symbol_list_segment             saved_deferred_instantiations;
 
+  /* Deferred instantiation requests may use the value of this variable in a
+     constant expression, so the ones already made must wait until its
+     initializer is complete. */
+  save_deferred_instantiations(&saved_deferred_instantiations);
   is_var_templ_instance = symbol_is(var_sym, sk_variable);
   tssp = template_supplement_for_symbol(template_sym);
   if (template_sym->header->has_intrinsic_name) {
@@ -8134,6 +8179,13 @@ expression context) rather than a declaration.
      is now present. */
   establish_variable_instantiation_corresp(var_ptr);
 done:
+  restore_deferred_instantiations(saved_deferred_instantiations);
+  if (saved_deferred_instantiations.head != NULL &&
+      defer_instantiations == 0) {
+    /* The initializer is complete, so the saved requests can now be
+       processed. */
+    process_deferred_instantiation_requests();
+  }  /* if */
   return;
 }  /* instantiate_template_variable */
 
@@ -21425,8 +21477,7 @@ mode in-class specialization.
   a_type_ptr	      		    parent_class;
   a_boolean			    trans_unit_pushed;
   a_boolean			    is_deduction_guide;
-  a_symbol_list_entry_ptr	    saved_deferred_instantiations;
-  a_symbol_list_entry_ptr	    saved_deferred_instantiations_tail;
+  a_symbol_list_segment		    saved_deferred_instantiations;
 
   db_enter(4, "make_template_function");
 #if CHECKING
@@ -21450,10 +21501,7 @@ mode in-class specialization.
      instance.  This is done to make sure a second reference to this routine
      is not attempted before the routine is completed. */
   defer_instantiations++;
-  saved_deferred_instantiations = deferred_instantiations;
-  saved_deferred_instantiations_tail = deferred_instantiations_tail;
-  deferred_instantiations = NULL;
-  deferred_instantiations_tail = NULL;
+  save_deferred_instantiations(&saved_deferred_instantiations);
   parent_class = templ_sym->is_class_member ? sym_parent_class(templ_sym)
                                             : (a_type_ptr)NULL;
   rp = alloc_routine();
@@ -21986,18 +22034,7 @@ mode in-class specialization.
   /* Do any instantiations that were deferred while this routine was being
      created. */
   process_deferred_class_fixups_and_instantiations(/*for_instantiation=*/TRUE);
-  if (saved_deferred_instantiations == NULL) {
-    /* The current values should be used as the list was previously empty. */
-  } else {
-    /* Add the new list to the end of the previous list. */
-    saved_deferred_instantiations_tail->next = deferred_instantiations;
-    deferred_instantiations = saved_deferred_instantiations;
-    if (deferred_instantiations_tail == NULL) {
-      /* If the new list is non-NULL, it now already points to the list to be
-         used. */
-      deferred_instantiations_tail = saved_deferred_instantiations_tail;
-    }  /* if */
-  }  /* if */
+  restore_deferred_instantiations(saved_deferred_instantiations);
   if (special_kind_is(rp, sfk_deduction_guide)) {
     /* Don't do exception specification processing for deduction guides. */
   } else if (ms_version_is(<1920) || !rp->source_corresp.is_class_member) {
@@ -40060,11 +40097,7 @@ unless the SIR_CLEAR_VALUE flag is set in "options".
     slep = alloc_symbol_list_entry();
     slep->symbol = sym;
     /* Add this entry to the end of the deferred instantiations list. */
-    if (deferred_instantiations == NULL) deferred_instantiations = slep;
-    if (deferred_instantiations_tail != NULL) {
-      deferred_instantiations_tail->next = slep;
-    }  /* if */
-    deferred_instantiations_tail = slep;
+    deferred_instantiations.append(slep);
     check_assertion(!defer_instantiation); /* Suppress set-but-never-used. */
     defer_instantiation = TRUE;
   } else {
@@ -40303,16 +40336,16 @@ update_instantiation_required_flag to do the appropriate processing.
       curr_class_fixup_header(/*for_instantiation=*/TRUE)->
                                               pending_class_definitions == 0) {
     deferred_instantiations_in_process = TRUE;
-    for (slep = deferred_instantiations; slep != NULL; slep = slep->next) {
+    for (slep = deferred_instantiations.head; slep != NULL;
+         slep = slep->next) {
       a_template_instance_ptr	tip;
       a_symbol_ptr		sym = slep->symbol;
       tip = template_instance_for_symbol(sym);
       update_instantiation_required_flag(tip, /*value=*/TRUE, SIR_NONE);
     }  /* for */
     /* Free any list entries that were used. */
-    free_list_of_symbol_list_entries(deferred_instantiations);
-    deferred_instantiations = NULL;
-    deferred_instantiations_tail = NULL;
+    free_list_of_symbol_list_entries(deferred_instantiations.head);
+    deferred_instantiations.clear();
     deferred_instantiations_in_process = FALSE;
   }  /* if */
 }  /* process_deferred_instantiation_requests */
@@ -46709,8 +46742,7 @@ Initializations for template.
 {
   curr_default_args = NULL;
   defer_instantiations = 0;
-  deferred_instantiations = NULL;
-  deferred_instantiations_tail = NULL;
+  deferred_instantiations.clear();
   avail_partial_order_candidates = NULL;
   avail_variadic_param_infos = NULL;
 #if MICROSOFT_EXTENSIONS_ALLOWED
