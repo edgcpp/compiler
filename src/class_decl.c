@@ -22776,6 +22776,13 @@ skip_assignment_operators:
       rout_sym = fundamental_symbol_of(rout_sym);
       if (symbol_is(rout_sym, sk_member_function)) {
         a_routine_ptr  rp = rout_sym->variant.routine.ptr;
+        if (!rp->compiler_generated && !rp->is_defaulted) {
+          /* A user-provided constructor is selected, which is not
+             necessarily a copy constructor (e.g., a constructor template, if
+             no copy constructor is eligible). */
+          class_symbol_supp(symbol_for(class_type))
+                                  ->makes_copy_construction_nontrivial = TRUE;
+        }  /* if */
         if (!rp->is_constexpr) {
           /* If this special member has to call a non-constexpr special
              member, it is itself not constexpr. */
@@ -24771,6 +24778,61 @@ before generating declarations for special members.
 }  /* set_move_assign_operator_flags */
 
 
+static a_boolean user_provided_copy_functions_are_masked(
+                                                  a_symbol_ptr  member_set,
+                                                  a_boolean     is_move)
+/*
+member_set is the constructor or assignment operator symbol of a class
+(possibly an overloaded function symbol).  Return TRUE if member_set includes
+user-provided copy (or, if is_move is TRUE, move) constructors or assignment
+operators, but none of them is eligible (N5046 [special]/6) because each one
+has unsatisfied constraints or is masked by a more constrained member of the
+same kind.  Such functions are never selected to copy (or move) a subobject
+of the class, and so they don't make the corresponding special member of an
+enclosing class nontrivial.  For example:
+    template<typename T> struct B {
+      B(B&&);
+      B(B&&) requires true = default;
+    };
+    struct D : B<int> {};  // D's move constructor is trivial.
+*/
+{
+  a_boolean     any_masked = FALSE, any_eligible = FALSE, is_list;
+  a_symbol_ptr  sym = member_set;
+
+  if (sym != NULL && symbol_is(sym, sk_overloaded_function)) {
+    is_list = TRUE;
+    sym = sym->variant.overloaded_function.symbols;
+  } else {
+    is_list = FALSE;
+  }  /* if */
+  for (; !any_eligible && sym != NULL; sym = is_list ? sym->next : NULL) {
+    a_routine_ptr         rp;
+    a_type_qualifier_set  tqs = TQ_NONE;
+    a_boolean             sym_is_move = FALSE;
+    if (!symbol_is(sym, sk_member_function)) continue;
+    rp = sym->variant.routine.ptr;
+    if (rp->compiler_generated || rp->is_defaulted || rp->is_deleted) continue;
+    if (special_kind_is(rp, sfk_constructor)) {
+      if (!is_copy_constructor(rp, (a_type_ptr)NULL, &tqs,
+                               /*include_move_ctors=*/TRUE,
+                               /*is_declarative_context=*/TRUE)) continue;
+      sym_is_move = copy_ctor_is_move_ctor(rp);
+    } else if (!routine_is_copy_or_move_assign_operator(rp, &tqs,
+                                                        &sym_is_move)) {
+      continue;
+    }  /* if */
+    if (sym_is_move != is_move) continue;
+    if (is_ineligible(sym) || is_masked_special_member(sym, member_set)) {
+      any_masked = TRUE;
+    } else {
+      any_eligible = TRUE;
+    }  /* if */
+  }  /* for */
+  return any_masked && !any_eligible;
+}  /* user_provided_copy_functions_are_masked */
+
+
 static void check_defaulted_members(
                                a_type_ptr                          class_type,
                                a_generated_special_function_descr  *gsfd)
@@ -25250,22 +25312,35 @@ The routine body is not generated until it is known to be needed.
      bitwise copying of the parent class without making the copy functions
      nontrivial.  A class is trivially copyable if it has a trivial destructor,
      and it is bitwise copyable/assignable, except perhaps for deleted copy
-     functions. */
+     functions.  User-provided copy functions that are masked by more
+     constrained ones don't make the copy functions of enclosing classes
+     nontrivial. */
   if (cssp->has_user_provided_copy_constructor) {
-    cssp->makes_copy_construction_nontrivial = TRUE;
+    if (!user_provided_copy_functions_are_masked(cssp->constructor,
+                                                 /*is_move=*/FALSE)) {
+      cssp->makes_copy_construction_nontrivial = TRUE;
+    }  /* if */
     cssp->construction_by_bitwise_copy_allowed = FALSE;
   }  /* if */
   if (cssp->has_user_provided_move_constructor) {
-    cssp->makes_move_construction_nontrivial = TRUE;
+    if (!user_provided_copy_functions_are_masked(cssp->constructor,
+                                                 /*is_move=*/TRUE)) {
+      cssp->makes_move_construction_nontrivial = TRUE;
+    }  /* if */
     cssp->construction_by_bitwise_copy_allowed = FALSE;
   }  /* if */
-  if (user_provided_copy_assignment_op) {
+  if (user_provided_copy_assignment_op &&
+      !user_provided_copy_functions_are_masked(cssp->assignment_operator,
+                                               /*is_move=*/FALSE)) {
     cssp->makes_copy_assignment_nontrivial = TRUE;
   }  /* if */
-  if (cssp->has_user_provided_move_assign_operator) {
+  if (cssp->has_user_provided_move_assign_operator &&
+      !user_provided_copy_functions_are_masked(cssp->assignment_operator,
+                                               /*is_move=*/TRUE)) {
     cssp->makes_move_assignment_nontrivial = TRUE;
   }  /* if */
   if (cssp->makes_copy_assignment_nontrivial ||
+      user_provided_copy_assignment_op ||
       cssp->has_user_provided_move_assign_operator) {
     cssp->assignment_by_bitwise_copy_allowed = FALSE;
   }  /* if */
