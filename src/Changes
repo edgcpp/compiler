@@ -1,5 +1,97 @@
 Version 7.1
 
+11/30/26 [GH #592]
+Argument-dependent lookup in range-based for and structured bindings
+
+As clarified by Core issue 1442, a range-based for statement uses only
+argument-dependent lookup for nonmember begin and end functions.  Previously,
+the front end always included namespace std in that lookup, even when std was
+not associated with the range type.  For example, with --c++11:
+
+  namespace N { struct S { }; }
+  namespace std {
+    int *begin(N::S &);
+    int *end(N::S &);
+  }
+  void f(N::S &s) {
+    for (int i : s) { }  // Previously accepted, now an error.
+  }
+
+The same correction applies to nonmember get in tuple-like structured
+bindings (C++17 and later).
+
+
+11/30/26 [GH #619]
+C++-generating back end, GNU and Clang: compound literals and constructors
+
+The fix for EDGcpfe/19463 in version 5.0 covered compound literals that
+invoke a constructor in variable initializers.  In GNU and Clang emulation
+modes, a compound literal used as a temporary, for example on the right side
+of an assignment, could still cause the C++-generating back end to fail an
+assertion in gen_compound_literal.  An empty compound literal for a class
+with a trivial default constructor could also trigger the assertion.
+For example, with --c++17 --g++:
+
+  struct S {
+    S() = default;
+    S(int, int);
+  };
+
+  void f(S &s) {
+    s = (S){1, 2};  // Previously triggered an internal error, now okay.
+    s = (S){};      // Previously triggered an internal error, now okay.
+  }
+
+
+11/30/26 [GH #618]
+Constexpr assignment from a value-initialized temporary and unions
+
+Zero-initialization makes the first named member of each union subobject
+active.  When the constexpr interpreter zero-initialized a class object, it
+recorded the active member of each union subobject and then cleared that
+record again, so a union inside a value-initialized temporary had no active
+member.  Assigning such a temporary to an object in constant evaluation
+therefore left the object's unions with no active member.  For example, with
+--c++20:
+
+  struct R { union { int a; long b; }; };
+  constexpr int f() {
+    R x;
+    x = R();
+    return x.a;
+  }
+  static_assert(f() == 0);   // Previously not a constant.
+
+This is now fixed.
+
+
+11/30/26 [GH #588]
+Microsoft mode: Qualified call via inline namespace finding a global function
+
+In Microsoft permissive mode (where dependent name processing is not done),
+a nonmember function called in a template is looked up again when the
+template is instantiated, so that declarations appearing after the template
+are found.  For a namespace-qualified name, that lookup is done in the
+qualifying namespace.  However, when the name was found through an inline
+namespace or a using-directive, an unqualified lookup was done instead, which
+could find a function of the same name in the global namespace.  For example,
+with --ms_c++17:
+
+  double f(float, double);
+  namespace N { inline namespace I { template<class T> T f(T, T); } }
+  template<class T, class = void> struct S { static const int n = 1; };
+  template<class T> struct S<T, decltype(void(N::f(T(), 1.0)))> {
+    static const int n = 2;
+  };
+  static_assert(S<float>::n == 1);  // Previously failed.
+
+The lookup is now done in the qualifying namespace in those cases too.
+Similarly, for a name qualified by "::" in a template declared in a
+namespace, an unqualified lookup was done, which could find a function of
+the same name in the enclosing namespace instead of the global one.  That
+lookup is now done in the global namespace.
+
+
 11/25/26 [GH #591]
 Cv-qualification of explicitly specified enumeration underlying types
 
