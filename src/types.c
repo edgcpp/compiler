@@ -2242,6 +2242,100 @@ trivially copyable.
 }  /* class_fields_are_trivially_copyable */
 
 
+static a_boolean special_members_are_of_same_kind(a_symbol_ptr  sym1,
+                                                  a_symbol_ptr  sym2)
+/*
+sym1 and sym2 are member functions that are both copy/move constructors or
+both copy/move assignment operators of the same class.  Return TRUE if they
+are of the same kind (N5046 [special]/5): they have the same first parameter
+type and, for assignment operators, the same cv-qualifiers and ref-qualifier.
+Unlike a comparison of the function types, this ignores return types and
+exception specifications.
+*/
+{
+  a_type_ptr        rtp1 = skip_typerefs(sym1->variant.routine.ptr->type),
+                    rtp2 = skip_typerefs(sym2->variant.routine.ptr->type);
+  a_param_type_ptr  ptp1 = first_nonobject_param(rtp1),
+                    ptp2 = first_nonobject_param(rtp2);
+  a_boolean         expl_this1 = has_explicit_this_parameter(rtp1),
+                    expl_this2 = has_explicit_this_parameter(rtp2);
+  a_boolean         result;
+
+  if (ptp1 == NULL || ptp2 == NULL ||
+      !identical_types(ptp1->type, ptp2->type)) {
+    result = FALSE;
+  } else if (expl_this1 || expl_this2) {
+    /* The types of explicit object parameters carry the cv-qualifiers and
+       ref-qualifier. */
+    result = expl_this1 && expl_this2 &&
+             identical_types(function_type_params(rtp1)->type,
+                             function_type_params(rtp2)->type);
+  } else {
+    result = rout_type_supp(rtp1)->qualifiers ==
+                                         rout_type_supp(rtp2)->qualifiers &&
+             rout_type_supp(rtp1)->ref_qualifiers ==
+                                         rout_type_supp(rtp2)->ref_qualifiers;
+  }  /* if */
+  return result;
+}  /* special_members_are_of_same_kind */
+
+
+a_boolean is_masked_special_member(a_symbol_ptr  sym,
+                                   a_symbol_ptr  member_set)
+/*
+sym is a copy/move constructor or a copy/move assignment operator of a class,
+and member_set is the constructor or assignment operator symbol of that class
+(possibly an overloaded function symbol).  Return TRUE if sym is not eligible
+(N5046 [special]/6) because member_set includes a special member function of
+the same kind whose constraints are satisfied and that is more constrained
+than sym.  For example, in
+    template<typename T> struct X {
+      X(X const&) noexcept;              // (1)
+      X(X const&) requires true = default;
+    };
+copy constructor (1) of X<int> is masked.
+*/
+{
+  a_boolean     result = FALSE, is_list;
+  a_symbol_ptr  fund_sym = fundamental_symbol_of(sym), other;
+
+  if (member_set != NULL && symbol_is(member_set, sk_overloaded_function)) {
+    is_list = TRUE;
+    member_set = member_set->variant.overloaded_function.symbols;
+  } else {
+    is_list = FALSE;
+  }  /* if */
+  for (; !result && member_set != NULL;
+       member_set = is_list ? member_set->next : NULL) {
+    a_routine_ptr         rp;
+    a_type_qualifier_set  tqs;
+    a_boolean             is_move;
+    other = fundamental_symbol_of(member_set);
+    if (other == fund_sym || !symbol_is(other, sk_member_function)) continue;
+    rp = other->variant.routine.ptr;
+    if (trailing_requires_clause(rp) == NULL) {
+      /* An unconstrained function is not more constrained than sym. */
+    } else if (rp->is_deleted &&
+               ((gpp_mode && !clang_mode) || microsoft_mode)) {
+      /* GCC and Microsoft don't let a deleted function mask another. */
+    } else if (special_kind_is(rp, sfk_constructor)
+                 ? !is_copy_constructor(rp, (a_type_ptr)NULL,
+                                        (a_type_qualifier_set*)NULL,
+                                        /*include_move_ctors=*/TRUE,
+                                        /*is_declarative_context=*/TRUE)
+                 : !routine_is_copy_or_move_assign_operator(rp, &tqs,
+                                                            &is_move)) {
+      /* Not a copy/move function. */
+    } else if (special_members_are_of_same_kind(other, fund_sym) &&
+               !(in_front_end && is_ineligible(other)) &&
+               compare_constraints(other, fund_sym) > 0) {
+      result = TRUE;
+    }  /* if */
+  }  /* for */
+  return result;
+}  /* is_masked_special_member */
+
+
 a_boolean is_trivially_copyable_type(a_type_ptr tp)
 /*
 Return TRUE if the given type is trivially copyable.
@@ -2281,9 +2375,11 @@ Return TRUE if the given type is trivially copyable.
           !(tp->variant.class_struct_union.any_volatile_member &&
             microsoft_mode && microsoft_version <= 1910)) {
         a_symbol_ptr  sym;
-        a_boolean     is_list, has_trivial_copy_function = FALSE;
+        a_boolean     is_list, has_trivial_copy_function = FALSE,
+                      has_nondeleted_trivial_copy_function = FALSE,
+                      any_masked = FALSE;
         Small_dyn_array<a_symbol_ptr, 5>
-                      trivials, nontrivials;
+                      nontrivials;
         result = TRUE;
         /* Check for eligible nontrivial copy/move constructors. */
         sym = cssp->constructor;
@@ -2301,40 +2397,43 @@ Return TRUE if the given type is trivially copyable.
              have no constructors where construction by bitwise copy is allowed
              as if they have a trivial copy constructor. */
           has_trivial_copy_function = TRUE;
+          has_nondeleted_trivial_copy_function = TRUE;
         }  /* if */
         /* Collect eligible trivial and nontrivial copy/move constructors. */
         for (; sym != NULL; sym = is_list ? sym->next : NULL) {
           a_routine_ptr	    rp;
-          a_param_type_ptr  ptp;
-          a_boolean         one_param;
           if (symbol_is(sym, sk_function_template)) continue;
           check_assertion(symbol_is(sym, sk_member_function));
-          if (in_front_end && is_ineligible(sym)) continue;
+          /* Only the constraints of copy/move constructors are checked:
+             Checking those of other constructors could cause unexpected
+             instantiations. */
           rp = sym->variant.routine.ptr;
           if (rp->is_trivial_copy_function) {
+            if (in_front_end && is_ineligible(sym)) continue;
             /* Having a trivial copy function is necessary (but not sufficient)
                to make the type trivially copyable. */
             has_trivial_copy_function = TRUE;
-            trivials.push_back(sym);
+            if (!rp->is_deleted && !has_nondeleted_trivial_copy_function &&
+                !is_masked_special_member(sym, cssp->constructor)) {
+              has_nondeleted_trivial_copy_function = TRUE;
+            }  /* if */
             continue;
           } else if (rp->is_deleted && !ms_version_is(<1927)) {
             /* Deleted copy functions don't affect trivial copyability. */
             continue;
           }  /* if */
-          ptp = function_type_params(rp->type);
-          one_param = ptp != NULL &&
-                      (ptp->next == NULL || ptp->has_default_arg);
-          /* Identify nontrivial copy/move constructors, which often make the
-             type not trivially copyable. */
-          if (one_param &&
-              is_copy_constructor(rp, tp, (a_type_qualifier_set*)NULL,
+          /* Identify nontrivial copy/move constructors (including ones with
+             defaulted parameters after the first), which often make the type
+             not trivially copyable. */
+          if (is_copy_constructor(rp, tp, (a_type_qualifier_set*)NULL,
                                   /*include_move_ctors=*/TRUE,
-                                  /*is_declarative_context=*/TRUE)) {
+                                  /*is_declarative_context=*/TRUE) &&
+              !(in_front_end && is_ineligible(sym))) {
             nontrivials.push_back(sym);
           }  /* if */
         }  /* for */
-        /* Check that any nontrivial candidate is less constrained than a
-           matching trivial candidate.  For example:
+        /* Check that any nontrivial candidate is masked by a more constrained
+           candidate of the same kind.  For example:
                template<typename T> concept C = true;
                template<typename T> concept D = C<T> && true;
                template<typename T> struct X {
@@ -2345,27 +2444,13 @@ Return TRUE if the given type is trivially copyable.
            Copy constructor (1) is nontrivial, but the defaulted constructor
            is trivial and its constraint subsumes that of (1), thereby making
            (1) neutral in the determination of trivial copyability.  */
-        if (trivials.is_empty() && !nontrivials.is_empty()) {
-          result = FALSE;
-          goto done;
-        } else {
-          for (a_symbol_ptr  nontrivial: nontrivials) {
-            a_boolean  masked_nontrivial = FALSE;
-            for (a_symbol_ptr trivial: trivials) {
-              if (compare_constraints(trivial, nontrivial) > 0 &&
-                  identical_types(nontrivial->variant.routine.ptr->type,
-                                  trivial->variant.routine.ptr->type)) {
-                /* This nontrivial candidate is "masked" by a more constrained
-                   trivial candidate. */
-                masked_nontrivial = TRUE;
-              }  /* if */
-            }  /* for */
-            if (!masked_nontrivial) {
-              result = FALSE;
-              goto done;
-            }  /* if */
-          }  /* for */
-        }  /* if */
+        for (a_symbol_ptr  nontrivial: nontrivials) {
+          if (!is_masked_special_member(nontrivial, cssp->constructor)) {
+            result = FALSE;
+            goto done;
+          }  /* if */
+          any_masked = TRUE;
+        }  /* for */
         if (result) {
           /* Now check for assignment operators.  Unlike the copy/move
              constructor, there is currently no quick way to eliminate the
@@ -2377,7 +2462,6 @@ Return TRUE if the given type is trivially copyable.
           } else {
             is_list = FALSE;
           }  /* if */
-          trivials.clear();
           nontrivials.clear();
           for (; sym != NULL; sym = is_list ? sym->next : NULL) {
             a_routine_ptr         rp;
@@ -2385,62 +2469,66 @@ Return TRUE if the given type is trivially copyable.
             a_type_qualifier_set  tqs;
             a_symbol_ptr          fund_sym = fundamental_symbol_of(sym);
             if (symbol_is(fund_sym, sk_function_template)) continue;
-            if (symbol_is(sym, sk_projection) &&
-                sym->variant.projection.fund_sym_is_nonreal_member) {
-              /* A using-declaration that names an assignment operator
-                 through a dependent qualified name, as in
+            if (symbol_is(sym, sk_projection)) {
+              /* A using-declaration that names a base class assignment
+                 operator, as in
                      template<class T> struct D : B<T> {
-                       using B<T>::type::operator=;
+                       using B<T>::operator=;
                      };
-                 contributes a projection whose fundamental symbol stands for
-                 a member of a nonreal class rather than a member function.
-                 Nothing is known about such an operator, so it can neither
-                 establish nor rule out trivial copyability. */
+                 contributes a projection.  The operator it names is not a
+                 copy/move assignment operator of this class, so it neither
+                 establishes nor rules out trivial copyability.  (For a name
+                 like "B<T>::type::operator=", the fundamental symbol of the
+                 projection may stand for a member of a nonreal class rather
+                 than a member function.) */
               continue;
             }  /* if */
             check_assertion(symbol_is(fund_sym, sk_member_function)); 
+            /* As for constructors, only the constraints of copy/move
+               assignment operators are checked. */
             rp = fund_sym->variant.routine.ptr;
             if (rp->is_trivial_copy_function) {
+              if (in_front_end && is_ineligible(fund_sym)) continue;
               /* Having a trivial copy function is necessary (but not
                  sufficient) to make the type trivially copyable. */
               has_trivial_copy_function = TRUE;
-              trivials.push_back(sym);
+              if (!rp->is_deleted && !has_nondeleted_trivial_copy_function &&
+                  !is_masked_special_member(sym, cssp->assignment_operator)) {
+                has_nondeleted_trivial_copy_function = TRUE;
+              }  /* if */
               continue;
             } else if (rp->is_deleted && !ms_version_is(<1927)) {
               /* Deleted copy functions don't affect trivial copyability. */
               continue;
             } else if (routine_is_copy_or_move_assign_operator(
-                                                        rp, &tqs, &is_move)) {
+                                                        rp, &tqs, &is_move) &&
+                       !(in_front_end && is_ineligible(fund_sym))) {
               nontrivials.push_back(sym);
-              break;
             }  /* if */
           }  /* for */
         }  /* if */
         if (!has_trivial_copy_function) {
           result = FALSE;
         }  /* if */
-        /* Check that any nontrivial candidate is less constrained than a
-           matching trivial candidate. */
-        if (trivials.is_empty() && !nontrivials.is_empty()) {
+        /* Check that any nontrivial candidate is masked by a more constrained
+           candidate of the same kind. */
+        for (a_symbol_ptr  nontrivial: nontrivials) {
+          if (!is_masked_special_member(nontrivial,
+                                        cssp->assignment_operator)) {
+            result = FALSE;
+            goto done;
+          }  /* if */
+          any_masked = TRUE;
+        }  /* for */
+        if (any_masked && !has_nondeleted_trivial_copy_function &&
+            !clang_mode) {
+          /* Like GCC and Clang, a class whose copy/move functions are all
+             deleted is treated as trivially copyable if they are trivial.
+             But neither masked nor deleted functions are eligible, so if the
+             only nontrivial ones are masked, the class must have a nondeleted
+             trivial copy/move function that is not masked either (except for
+             Clang, which treats the masked functions like deleted ones). */
           result = FALSE;
-          goto done;
-        } else {
-          for (a_symbol_ptr  nontrivial: nontrivials) {
-            a_boolean  masked_nontrivial = FALSE;
-            for (a_symbol_ptr trivial: trivials) {
-              if (compare_constraints(trivial, nontrivial) > 0 &&
-                  identical_types(nontrivial->variant.routine.ptr->type,
-                                  trivial->variant.routine.ptr->type)) {
-                /* This nontrivial candidate is "masked" by a more constrained
-                   trivial candidate. */
-                masked_nontrivial = TRUE;
-              }  /* if */
-            }  /* for */
-            if (!masked_nontrivial) {
-              result = FALSE;
-              goto done;
-            }  /* if */
-          }  /* for */
         }  /* if */
         if (result && clang_mode &&
             tp->variant.class_struct_union.any_const_member) {

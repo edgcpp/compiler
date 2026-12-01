@@ -3,46 +3,6 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
   static_assert(__is_trivial(DefaultConstructorChecker<0>));
   ^
 
-"Test_name.c", line 84: error: static assertion failed
-  static_assert(__is_trivially_copyable(MoveAssignmentChecker<0>));
-  ^
-
-"Test_name.c", line 86: error: static assertion failed
-  static_assert(__is_trivially_copyable(MoveAssignmentChecker<1>));
-  ^
-
-"Test_name.c", line 89: error: static assertion failed
-  static_assert(__is_trivial(MoveAssignmentChecker<0>));
-  ^
-
-"Test_name.c", line 91: error: static assertion failed
-  static_assert(__is_trivial(MoveAssignmentChecker<1>));
-  ^
-
-"Test_name.c", line 103: error: static assertion failed
-  static_assert(__is_trivially_copyable(CopyAssignmentChecker<0>));
-  ^
-
-"Test_name.c", line 105: error: static assertion failed
-  static_assert(__is_trivially_copyable(CopyAssignmentChecker<1>));
-  ^
-
-"Test_name.c", line 108: error: static assertion failed
-  static_assert(__is_trivial(CopyAssignmentChecker<0>));
-  ^
-
-"Test_name.c", line 110: error: static assertion failed
-  static_assert(__is_trivial(CopyAssignmentChecker<1>));
-  ^
-
-"Test_name.c", line 140: error: static assertion failed
-  static_assert(__is_trivial(KindComparisonChecker3<0>));
-  ^
-
-"Test_name.c", line 141: error: static assertion failed
-  static_assert(__is_trivially_copyable(KindComparisonChecker3<0>));
-  ^
-
 "Test_name.c", line 193: error: static assertion failed with ""
   static_assert(!__is_trivial(ComplexConstraints<AB>), "");
   ^
@@ -75,4 +35,4 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
   static Child c;
                ^
 
-16 errors detected in the compilation of "Test_name.c".
+6 errors detected in the compilation of "Test_name.c".
