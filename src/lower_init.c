@@ -10008,7 +10008,7 @@ statement/expression lowering process (mostly by lower_dynamic_init).
 
 #endif /* LOWERING_REMOVES_UNNEEDED_CONSTRUCTIONS_AND_DESTRUCTIONS */
 
-static void stretch_partial_initialization_if_necessary(
+static a_boolean stretch_partial_initialization_if_necessary(
                                    a_dynamic_init_ptr     dip,
                                    an_init_pos_descr_ptr  ipdp,
                                    a_boolean              have_complete_object,
@@ -10019,9 +10019,9 @@ has the is_partially_initialized flag set, indicating that the initializer
 did not specify a value for every element of the aggregate.  The entity
 points to a complete object if have_complete_object is TRUE.  If necessary,
 generate code to initialize the elements of the aggregate (by adding code
-at insert_location).  Note that this routine could be optimized to
-zero-initialize only the elements/fields of the aggregate that are
-un-initialized.
+at insert_location).  Return TRUE if such code was generated.  Note that this
+routine could be optimized to zero-initialize only the elements/fields of the
+aggregate that are un-initialized.
 */
 {
   a_boolean     needs_initializing = FALSE;
@@ -10074,7 +10074,37 @@ un-initialized.
                                (a_targ_size_t)0,
                                insert_location);
   }  /* if */
+  return needs_initializing;
 }  /* stretch_partial_initialization_if_necessary */
+
+#if IA64_ABI
+
+static void fill_out_nested_ptr_to_data_member_initialization(
+                                                      a_constant_ptr constant)
+/*
+Like fill_out_aggregate_ptr_to_data_member_initialization, but first do the
+same for the aggregate constants nested in the indicated aggregate constant.
+That's needed for a constant that has been through
+lower_dynamic_init_aggregate_constant, whose nested aggregates with dynamic
+parts were not filled out (unlike those processed by lower_constant).
+*/
+{
+  a_constant_ptr  cp;
+
+  for (cp = constant->variant.aggregate.first_constant; cp != NULL;
+       cp = cp->next) {
+    a_constant_ptr  sub_con = cp;
+    if (sub_con->kind == (a_constant_repr_kind)ck_init_repeat) {
+      sub_con = sub_con->variant.init_repeat.constant;
+    }  /* if */
+    if (sub_con->kind == (a_constant_repr_kind)ck_aggregate) {
+      fill_out_nested_ptr_to_data_member_initialization(sub_con);
+    }  /* if */
+  }  /* for */
+  fill_out_aggregate_ptr_to_data_member_initialization(constant);
+}  /* fill_out_nested_ptr_to_data_member_initialization */
+
+#endif /* IA64_ABI */
 
 
 void lower_dynamic_init(a_dynamic_init_ptr     dip,
@@ -10164,6 +10194,7 @@ C99 mode for the same reason.
   a_dynamic_init_ptr latest_initialization_on_entry = NULL;
   a_boolean          have_complete_object = TRUE;
   a_boolean          entity_is_wholly_initialized = FALSE;
+  a_boolean          remainder_zeroed = FALSE;
   a_routine_ptr      ctor_routine;
   a_constructor_init_ptr
                      ctor_init = NULL;
@@ -10545,7 +10576,8 @@ C99 mode for the same reason.
         /* For cases where the initialization only partially covers the
            entity being initialized, initialize the remaining portion
            of the entity if necessary. */
-        stretch_partial_initialization_if_necessary(dip, ipdp,
+        (void)stretch_partial_initialization_if_necessary(
+                                                    dip, ipdp,
                                                     have_complete_object,
                                                     eff_insert_location);
       }  /* if */
@@ -10783,7 +10815,8 @@ do_assignment:;
              entity being initialized, initialize the remaining portion
              of the entity if necessary.  No need to stretch VLA
              initialization; the back end will do that. */
-          stretch_partial_initialization_if_necessary(dip, ipdp,
+          remainder_zeroed = stretch_partial_initialization_if_necessary(
+                                                      dip, ipdp,
                                                       have_complete_object,
                                                       eff_insert_location);
         }  /* if */
@@ -10823,6 +10856,25 @@ do_assignment:;
                                               eff_insert_location,
                                               &keep_constant,
                                               options);
+        if (variable == NULL && dip->is_partially_initialized &&
+            !remainder_zeroed) {
+          /* The entity is part of a variable or (through a "?" or ","
+             operator) a variable initialized elsewhere, so zeroing the
+             variable does not cover the elements this initializer omits,
+             e.g., "k" in:
+               struct P { C c; int k; };  // C has a constructor.
+               P a[2] = { P{}, P{} };
+             Keep the constant, whose implicit zero elements initialize them
+             ahead of the code for the dynamic parts. */
+          keep_constant = TRUE;
+#if IA64_ABI
+          /* A null pointer to data member is not represented by zero bits,
+             so those elements (including any in nested aggregates) must be
+             explicit. */
+          fill_out_nested_ptr_to_data_member_initialization(
+                                                   dip->variant.constant.ptr);
+#endif /* IA64_ABI */
+        }  /* if */
 do_keep_constant:
         if (keep_constant) {
           /* There is a constant part of the initialization to be kept. */
@@ -10975,7 +11027,8 @@ do_keep_constant:
           /* For cases where the initialization only partially covers the
              entity being initialized, initialize the remaining portion
              of the entity if necessary. */
-          stretch_partial_initialization_if_necessary(dip, ipdp,
+          (void)stretch_partial_initialization_if_necessary(
+                                                      dip, ipdp,
                                                       have_complete_object,
                                                       eff_insert_location);
         }  /* if */

@@ -1,0 +1,24 @@
+[GH #625]
+Members omitted from nested or "?"/"," aggregate initializers not zeroed
+
+In configurations that do IL lowering, a member omitted from a braced
+aggregate initializer could be left uninitialized instead of being
+zero-initialized.  This happened when the other parts of the initializer
+needed code (such as a constructor call) and the initializer was an operand
+of a "?" or "," operator initializing a variable, or initialized a part of
+an enclosing initializer that had no constant part.  For example, with
+--c++11:
+
+  struct C { C(); };
+  struct P { C c; int k; };
+  int g();
+  int f(bool b) {
+    P x = (g(), P{});        // Previously, x.k was not zeroed.
+    P y = b ? P{} : P{};     // Previously, y.k was not zeroed.
+    P z[1] = { P{} };        // Previously, z[0].k was not zeroed.
+    return x.k + y.k + z[0].k;
+  }
+
+The omitted members are now zero-initialized in those cases (so an omitted
+pointer to data member becomes a null pointer, which is not all zero bits in
+the IA-64 ABI).
