@@ -57,6 +57,18 @@ template <class U> void t() {
 }
 template void t<A>();
 
+// A value-dependent subscript of an array prvalue in a template.  Previously
+// an internal error in the template definition.
+template <int N> struct X { char a[T2{1, 2}[N]]; };
+static_assert(sizeof(X<1>) == 2, "X<1>");
+template <int V> struct Y { static const int v = V; };
+template <int N> struct Z { typedef Y<T2{1, 2}[N]> y; };
+static_assert(Z<0>::y::v == 1, "Z<0>");
+template <int N> struct E { enum { e = T2{4, 5}[N] }; };
+static_assert(E<1>::e == 5, "E<1>");
+template <int N> struct C { static const int v = CAT((T2{1, 2}[N])); };
+static_assert(C<0>::v == SUB, "C<0>");
+
 // The subscript can still be used in a constant expression.
 static_assert(T2{1, 2}[1] == 2, "T2{1, 2}[1]");
 constexpr int v = S{{3, 4}}.a[1];

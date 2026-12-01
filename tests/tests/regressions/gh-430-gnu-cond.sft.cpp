@@ -3,7 +3,9 @@
 // The GNU two-operand conditional "x ? : y" reuses the value of its first
 // operand.  When that operand is an xvalue, such as "S().s" (Core issue 616)
 // or "id<S[2]>{...}[i].s" (Core issue 1213), the front end used to fail an
-// assertion while saving it for reuse.  Each failing check prints its line
+// assertion while saving it for reuse.  The temporary of the first operand
+// is not extended (see imported gnu/cpp/ext/temp-extend1), so the result is
+// read within the full-expression.  Each failing check prints its line
 // number.
 extern "C" int printf(const char *, ...);
 int fails;
@@ -23,14 +25,14 @@ struct S {
 };
 S g(true);
 
+bool val(const bool &b) { return b; }
+
 bool member(bool x) {
-  const bool &r = S(x).s ? : S(true).s;
-  return r;
+  return val(S(x).s ? : S(true).s);
 }
 
 bool subscript(int i) {
-  const bool &r = id<S[2]>{false, true}[i].s ? : id<S[2]>{false, false}[i].s;
-  return r;
+  return val(id<S[2]>{false, true}[i].s ? : id<S[2]>{false, false}[i].s);
 }
 
 bool cast(bool x) {
