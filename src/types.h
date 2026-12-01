@@ -357,6 +357,8 @@ extern a_boolean is_class_or_handle_to_class_type(a_type_ptr  tp);
 extern a_boolean is_scalar_type(a_type_ptr tp);
 extern a_boolean is_simple_scalar_type(a_type_ptr tp);
 #if !STANDALONE_UTILITY_PROGRAM
+extern a_boolean is_masked_special_member(a_symbol_ptr  sym,
+                                          a_symbol_ptr  member_set);
 extern a_boolean is_trivially_copyable_type(a_type_ptr tp);
 extern a_boolean is_trivially_copy_constructible_type(a_type_ptr tp);
 extern a_boolean is_const_default_constructible(a_type_ptr  tp);
