@@ -2742,9 +2742,12 @@ Those cases are mostly delegated to scan_function_call.
         /* Preserve the reference entries from the pointer operand (the
            array) because the result is a glvalue. */
         result->ref_entries_list = pointer_operand->ref_entries_list;
-        if (array_operand_is_rvalue) {
+        if (array_operand_is_rvalue && is_expression_operand(result)) {
           /* Subscripting an array prvalue or xvalue produces an xvalue
-             (Core issue 1213), e.g., "A().arr[0]". */
+             (Core issue 1213), e.g., "A().arr[0]".  A value-dependent
+             subscript in a template, e.g., "T2{1, 2}[N]", is a template
+             constant rather than an expression; its value category is
+             determined when the template is instantiated. */
           conv_rvalue_reference_result_to_xvalue(result);
         }  /* if */
       }  /* if */

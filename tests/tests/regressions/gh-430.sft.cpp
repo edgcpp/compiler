@@ -58,6 +58,7 @@ void test(bool flag) {
     const int &r = flag ? A().i[0] : g;
     check(d == (flag && SUB_IS_XVALUE ? 1 : 0));
   }
+  check(d == (flag ? 1 : 0));
 }
 
 template <class U> void test_template(bool flag) {

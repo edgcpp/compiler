@@ -61,6 +61,7 @@ static an_expr_node_ptr make_braced_init_expr_from_arg_list_elem(
 static void arg_list_elem_will_not_be_used_because_of_error(
                                                     an_arg_list_elem_ptr alep);
 static void change_to_error_operand(an_operand *operand);
+static an_expr_node_ptr conv_xvalue_expr_to_lvalue(an_expr_node_ptr expr);
 #if MICROSOFT_EXTENSIONS_ALLOWED
 static a_boolean check_for_address_of_or_reference_to_initonly_field(
                                            an_operand        *operand,
@@ -3940,10 +3941,11 @@ lowering (as value category is known at that time).
     a_boolean        glvalue_case = is_glvalue_node(expr);
     a_boolean        xvalue_case = expr->is_xvalue;
     if (glvalue_case) {
-      /* add_address_of_to_node takes only an lvalue; the address of an
-         xvalue is the same. */
-      expr_to_save->is_lvalue = TRUE;
-      expr_to_save->is_xvalue = FALSE;
+      if (xvalue_case) {
+        /* add_address_of_to_node takes only an lvalue; the address of an
+           xvalue is the same. */
+        expr_to_save = conv_xvalue_expr_to_lvalue(expr_to_save);
+      }  /* if */
       expr_to_save = add_address_of_to_node(expr_to_save);
       temp_type = expr_to_save->type;
     } else {
