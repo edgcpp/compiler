@@ -4558,7 +4558,7 @@ or contain a pointer to data member, which must be initialized to -1.
 }  /* lower_zero_initialization */
 
 
-static void fill_out_aggregate_ptr_to_data_member_initialization(
+void fill_out_aggregate_ptr_to_data_member_initialization(
                                                        a_constant_ptr constant)
 /*
 The indicated aggregate constant is an initializer.  If it does not
