@@ -947,6 +947,9 @@ extern an_expr_node_ptr get_virtual_function_address(
 
 extern a_boolean contains_ptr_to_data_member(a_type_ptr type);
 
+extern void fill_out_aggregate_ptr_to_data_member_initialization(
+                                                      a_constant_ptr constant);
+
 extern void lower_initializer(a_variable_ptr     variable,
                               an_init_kind       *init_kind,
                               an_initializer_ptr initializer);
