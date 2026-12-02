@@ -2176,6 +2176,13 @@ state.  Return the declaration index of the variable declaration.
                 result = this->map_new_decl(vp, &var_decl);
   an_ifc_reachable_properties_bitfield_query
                 properties = (an_ifc_reachable_properties_bitfield_query)0;
+  /* TRUE if an importing translation unit can need the value of the variable
+     in a constant expression:  a constexpr variable, or a const variable of
+     integral or enumeration type. */
+  a_boolean        needs_constant_value =
+                       vp->is_constexpr ||
+                       (is_const_qualified_type(vp->type) &&
+                        is_integral_or_enum_type(vp->type));
 
   /* Set the name information. */
   an_ifc_name_index
@@ -2204,18 +2211,21 @@ state.  Return the declaration index of the variable declaration.
      initializer written.  A cached initializer whose tokens cannot currently
      be represented in an IFC token cache (e.g., a floating-point or string
      literal) is skipped:  the variable declaration itself is still written,
-     which preserves its visibility to importing translation units.  Since
-     that would leave a constexpr variable without a value that an importer
-     can evaluate, an error is issued in that case (writing such constant
-     values needs IFC constant records that do not exist yet). */
+     which preserves its visibility to importing translation units.  When an
+     importing translation unit can need the value in a constant expression,
+     an error is issued instead (writing such constant values needs IFC
+     constant records that do not exist yet).  A non-exported const variable
+     has internal linkage, so it cannot be named by an importer and its
+     initializer is simply not needed there. */
   if (vp->has_explicit_initializer) {
     a_shared_token_cache
                 init_cache = get_variable_initializer_for_module_write(vp);
 
     if (init_cache.ptr() == NULL ||
         !token_cache_is_writable_for_ifc(init_cache.ptr())) {
-      if (vp->is_constexpr) {
-        pos_error(ec_module_var_constexpr_init_unwritten,
+      if (needs_constant_value &&
+          vp->source_corresp.name_linkage != nlk_internal) {
+        pos_error(ec_module_var_const_init_unwritten,
                   &vp->source_corresp.decl_position,
                   vp->source_corresp.name);
       }  /* if */

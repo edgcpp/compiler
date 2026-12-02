@@ -1,5 +1,5 @@
 fe_only -DTEST_NUMBER=1 --c++20 --modules --module_interface Test_name.c
-"Test_name.c", line 6: error: the initializer of the exported constexpr variable "name" cannot be represented in the module interface file; importing translation units cannot use its value in constant expressions
+"Test_name.c", line 6: error: the initializer of the exported variable "name" cannot be represented in the module interface file; importing translation units cannot use its value in constant expressions
   export constexpr const char *name = "hello";
                                ^
 
