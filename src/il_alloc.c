@@ -3730,6 +3730,7 @@ its kind to the indicated kind.
   node->is_static_cast = FALSE;
   node->is_functional_notation_cast = FALSE;
   node->is_brace_notation_cast = FALSE;
+  node->is_auto_cast = FALSE;
   node->is_objectless_nonstatic_data_mem_ref = FALSE;
   node->is_pack_expansion = FALSE;
   node->is_shallow_copy = FALSE;
