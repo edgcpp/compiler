@@ -5609,10 +5609,29 @@ returned set to TRUE.
   a_decl_parse_state                *saved_decl_parse_state;
   a_boolean                         saved_in_consteval_context;
   a_boolean                         namespace_reactivation_pushed = FALSE;
+  a_boolean                         need_var_tokens_for_module;
+                        /* TRUE if the initializer tokens are cached so they
+                           can be written to a module output file. */
 
   db_enter(3, "initializer");
   dps->has_initializer = TRUE;
   dps->init_state.decl_parse_state = dps;
+  /* When a module interface unit is being compiled, cache the tokens of
+     initializers of variables at namespace scope:  they are written to the
+     module output file as the initializers of the exported variables (see
+     an_ifc_il_map::enter_variable).  This mirrors the caching of function
+     definitions (see func_def.c) and field initializers (see class_decl.c).
+     Only the tokens of the initializer itself are captured; the current
+     token is the first token of the initializer. */
+  need_var_tokens_for_module =
+       create_module_unit && !dps->is_old_style_param_decl &&
+       symbol_ptr != NULL && !symbol_ptr->is_error &&
+       symbol_is(symbol_ptr, sk_variable) &&
+       depth_innermost_function_scope == NO_SCOPE_DEPTH;
+  if (need_var_tokens_for_module) {
+    push_lexical_state_stack();
+    begin_caching_fetched_tokens(/*include_curr_token=*/TRUE);
+  }  /* if */
   /* There are a number of tests to determine whether the variable can take
      an initializer.  If it cannot, set var_err; it will be checked later
      to decide whether to update the variable with information about the
@@ -6489,6 +6508,14 @@ returned set to TRUE.
     }  /* if */
   }  /* if */
 #endif /* DEBUG */
+  if (need_var_tokens_for_module) {
+    end_caching_fetched_tokens();
+    save_variable_initializer_for_module_write(
+                             vp,
+                             shared_obj<a_token_cache>(
+                                            *curr_lexical_state_cache()));
+    pop_lexical_state_stack();
+  }  /* if */
   db_exit();
 }  /* initializer */
 
