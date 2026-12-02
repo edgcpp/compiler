@@ -2178,10 +2178,13 @@ state.  Return the declaration index of the variable declaration.
                 properties = (an_ifc_reachable_properties_bitfield_query)0;
   /* TRUE if an importing translation unit can need the value of the variable
      in a constant expression:  a constexpr variable, or a const variable of
-     integral or enumeration type. */
+     integral or enumeration type with a constant initializer (a const
+     variable with a runtime initializer, e.g., a call of a non-constexpr
+     function, cannot be used in a constant expression). */
   a_boolean        needs_constant_value =
                        vp->is_constexpr ||
-                       (is_const_qualified_type(vp->type) &&
+                       (vp->init_kind == initk_static &&
+                        is_const_qualified_type(vp->type) &&
                         is_integral_or_enum_type(vp->type));
 
   /* Set the name information. */
