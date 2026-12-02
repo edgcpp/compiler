@@ -15804,7 +15804,8 @@ is_reinterpret_cast indicate it.
              op == (an_expr_operator_kind)eok_ref_dynamic_cast) {
     new_cast_keyword = "dynamic_cast";
   }  /* if */
-  if (gcc_is_generated_code_target && in_prototype_instantiation_context) {
+  if (gcc_is_generated_code_target && in_prototype_instantiation_context &&
+      !expr->is_auto_cast) {
     a_type_ptr tp = skip_lexical_typerefs(dest_type);
     while (type_is(tp, tk_pointer) || type_is(tp, tk_array)) {
       if (type_is(tp, tk_pointer)) {
@@ -15830,7 +15831,24 @@ is_reinterpret_cast indicate it.
       tp->force_typename_kwd = TRUE;
     }  /* if */
   }  /* if */
-  if (new_cast_keyword != NULL) {
+  if (expr->is_auto_cast) {
+    /* The cast was written "auto(x)" or "auto{x}", so put it out that way
+       (the type might not be nameable where the cast appears, e.g., if it
+       is a local type or it was written through a typedef).  The paren
+       form is enclosed in parentheses so that it cannot be taken for the
+       start of a declaration, as in "auto(x);" or "auto(s)(1);". */
+    if (expr->is_brace_notation_cast) {
+      write_tok_str("auto{");
+      gen_expr(operand_1, expr_has_comma_operation(operand_1),
+               /*obj_expr_of_mfunc_operator=*/FALSE);
+      write_tok_ch('}');
+    } else {
+      write_tok_str("(auto(");
+      gen_expr(operand_1, expr_has_comma_operation(operand_1),
+               /*obj_expr_of_mfunc_operator=*/FALSE);
+      write_tok_str("))");
+    }  /* if */
+  } else if (new_cast_keyword != NULL) {
     /* Use a new-style cast. */
     write_tok_str(new_cast_keyword);
     write_tok_str("< ");
@@ -23444,6 +23462,12 @@ when possible.
 output_functional_notation_cast:
       octl.suppress_template_args = suppress_template_args;
       if (dip->is_auto_cast) {
+        if (!braced_init) {
+          /* As in gen_full_cast, enclose the paren form in parentheses so
+             that it cannot be taken for the start of a declaration. */
+          write_tok_ch('(');
+          closing_parens_needed++;
+        }  /* if */
         write_tok_str("auto");
       } else {
         gen_type_reference(init_entity_type, /*suppress_typename_kwd=*/FALSE,

@@ -15022,6 +15022,13 @@ typedef struct an_expr_node {
 		is_brace_notation_cast:1;
 			/* TRUE if this node represents a cast using brace
 			   notation in the source (e.g., "double{x}"). */
+  a_bit_field	is_auto_cast:1;
+			/* TRUE if this node represents a cast written with
+			   "auto" as its type (C++23), as in "auto(x)" or
+			   "auto{x}".  Set only on eok_cast and eok_bool_cast
+			   nodes and, for a cast to a class type, on
+			   enk_temp_init nodes (whose a_dynamic_init entry is
+			   then also marked by its is_auto_cast flag). */
   a_bit_field	is_objectless_nonstatic_data_mem_ref:1;
 			/* TRUE if this node represents a reference to a
 			   nonstatic data member without an object, as is
