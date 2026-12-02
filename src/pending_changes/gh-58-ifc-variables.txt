@@ -17,5 +17,9 @@ tokens can be represented in the module interface file; initializers
 containing floating-point or string literals are currently not representable
 (the IFC constant partition has no records for such constants, which also
 affects inline function bodies), so such variables are written without their
-initializer (their declaration remains visible to importers).  Variable
-templates are not yet covered by this change.
+initializer (their declaration remains visible to importers).  A warning
+is issued when this drops the initializer of a constexpr variable, since
+importing translation units then cannot use its value in constant
+expressions.  The thread_local property of an exported variable is now
+also written.  Variable templates and static data members are not yet
+covered by this change.

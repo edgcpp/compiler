@@ -2201,13 +2201,21 @@ state.  Return the declaration index of the variable declaration.
      initializer written.  A cached initializer whose tokens cannot currently
      be represented in an IFC token cache (e.g., a floating-point or string
      literal) is skipped:  the variable declaration itself is still written,
-     which preserves its visibility to importing translation units. */
+     which preserves its visibility to importing translation units.  Since
+     that would silently leave a constexpr variable without a value that an
+     importer can evaluate, a warning is issued in that case. */
   if (vp->has_explicit_initializer) {
     a_shared_token_cache
                 init_cache = get_variable_initializer_for_module_write(vp);
 
-    if (init_cache.ptr() != NULL &&
-        token_cache_is_writable_for_ifc(init_cache.ptr())) {
+    if (init_cache.ptr() == NULL ||
+        !token_cache_is_writable_for_ifc(init_cache.ptr())) {
+      if (vp->is_constexpr) {
+        pos_warning(ec_module_var_constexpr_init_unwritten,
+                    &vp->source_corresp.decl_position,
+                    vp->source_corresp.name);
+      }  /* if */
+    } else {
       an_ifc_output_token_cache
                 init_token_cache;
 
@@ -2222,12 +2230,16 @@ state.  Return the declaration index of the variable declaration.
   }  /* if */
   /* FIXME: Set alignment. */
   /* Set the traits.  The reader determines whether an imported variable is
-     constexpr from the constexpr object trait (see is_var_constexpr). */
+     constexpr from the constexpr object trait (see is_var_constexpr), and
+     whether it is thread_local from the thread_local object trait. */
   an_ifc_object_traits_bitfield_query
                 traits = (an_ifc_object_traits_bitfield_query)0;
 
   if (vp->is_constexpr) {
     traits = traits | ifc_otb_constexpr;
+  }  /* if */
+  if (vp->is_thread_local) {
+    traits = traits | ifc_otb_thread_local;
   }  /* if */
   /* FIXME: Set specifiers. */
 
@@ -6394,6 +6406,13 @@ static void dump_scope_variables(an_ifc_il_map *il_map,
 Add all the variables in the given scope to the given IL -> IFC mapping.
 */
 {
+  if (scope->kind == sck_class_struct_union) {
+    /* The variables of a class scope are its static data members, which
+       are not covered by the variable writing support (they belong to the
+       class member machinery; writing them as scope variables does not
+       make them members of the imported class). */
+    return;
+  }  /* if */
   for (a_variable_ptr vp = scope->variables; vp != NULL; vp = vp->next) {
     if (vp->is_template_variable) {
       /* This is a variable template (or a static data member generated
