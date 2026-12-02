@@ -1,0 +1,15 @@
+[GH #635]
+C++-generating back end: auto casts to non-class types
+
+A cast written with "auto" (C++23), as in "auto(x)" or "auto{x}", to a
+non-class type was put out as a cast to the deduced type.  The type could not
+always be named where the cast appears, making the generated code ill-formed.
+For example, with --c++23:
+
+  inline namespace { using INT = int; auto f(INT i) { return i; } }
+  using INT = void;
+  auto v = auto{f(0)};  // "(INT)f(0)", but INT is ambiguous here.
+  auto local() { enum L { l0 }; return l0; }
+  auto l = auto{local()};  // "(L)local()", but L is local to local().
+
+That is now fixed: The casts are put out as written, with "auto".
