@@ -19,9 +19,9 @@ containing floating-point or string literals are currently not representable
 affects inline function bodies), so such variables are written without their
 initializer (their declaration remains visible to importers).  Since the
 value of an exported constexpr variable, or of an exported const variable
-of integral or enumeration type, can be needed by an importing translation
-unit in a constant expression, an error is issued when the initializer of
-such a variable cannot be written.  Pointer-
+of integral or enumeration type with a constant initializer, can be needed
+by an importing translation unit in a constant expression, an error is
+issued when the initializer of such a variable cannot be written.  Pointer-
 to-member variable types and the thread_local property of an exported
 variable are now also written.  Variable templates and static data members
 are not yet covered by this change.
