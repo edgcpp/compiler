@@ -1,5 +1,1 @@
 cpfe -DTEST_NUMBER=1 --module_import_diagnostics -d-module_report --c++20 --modules --module_interface foo.ixx
-"foo.ixx", line 5: warning: the initializer of the exported constexpr variable "ratio" cannot be represented in the module interface file; importing translation units cannot use its value in constant expressions
-  export constexpr double ratio = 1.5;
-                          ^
-
