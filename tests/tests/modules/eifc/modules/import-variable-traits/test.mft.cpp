@@ -4,12 +4,11 @@
 
 import foo;
 
-/* The thread_local variable is usable (with thread storage duration), and the
-   constexpr variable with an unwritable initializer is usable outside of
-   constant expressions (its value comes from the interface object). */
+/* The thread_local variable is usable (with thread storage duration). */
 int bump() { return ++counter; }
 
-double scaled() { return ratio * 2; }
+/* The pointer-to-member variable is written with a valid type. */
+int fetch(S &s) { return s.*member_ptr; }
 
 int main() {
   return 0;

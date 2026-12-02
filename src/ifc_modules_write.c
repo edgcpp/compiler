@@ -1414,6 +1414,7 @@ private:
   an_ifc_type_index enter_member_function_type(a_type_ptr type);
   an_ifc_type_index enter_nullptr_type(a_type_ptr type);
   an_ifc_type_index enter_pointer_type(a_type_ptr type);
+  an_ifc_type_index enter_ptr_to_member_type(a_type_ptr type);
   an_ifc_type_index enter_routine_params_type(a_type_ptr type);
   an_ifc_type_index enter_routine_type(a_type_ptr type);
   an_ifc_type_index enter_template_type_param_type(
@@ -1649,6 +1650,9 @@ index for the type file.
     case tk_pointer:
       result = this->enter_pointer_type(type);
       break;
+    case tk_ptr_to_member:
+      result = this->enter_ptr_to_member_type(type);
+      break;
     case tk_routine:
       result = this->enter_routine_type(type);
       break;
@@ -1729,7 +1733,6 @@ index for the type file.
     case tk_imaginary:
     case tk_complex:
 #endif /* C99_IL_EXTENSIONS_SUPPORTED */
-    case tk_ptr_to_member:
 #if GNU_VECTOR_TYPES_ALLOWED
     case tk_vector:
     case tk_scalable_vector:
@@ -2202,8 +2205,9 @@ state.  Return the declaration index of the variable declaration.
      be represented in an IFC token cache (e.g., a floating-point or string
      literal) is skipped:  the variable declaration itself is still written,
      which preserves its visibility to importing translation units.  Since
-     that would silently leave a constexpr variable without a value that an
-     importer can evaluate, a warning is issued in that case. */
+     that would leave a constexpr variable without a value that an importer
+     can evaluate, an error is issued in that case (writing such constant
+     values needs IFC constant records that do not exist yet). */
   if (vp->has_explicit_initializer) {
     a_shared_token_cache
                 init_cache = get_variable_initializer_for_module_write(vp);
@@ -2211,9 +2215,9 @@ state.  Return the declaration index of the variable declaration.
     if (init_cache.ptr() == NULL ||
         !token_cache_is_writable_for_ifc(init_cache.ptr())) {
       if (vp->is_constexpr) {
-        pos_warning(ec_module_var_constexpr_init_unwritten,
-                    &vp->source_corresp.decl_position,
-                    vp->source_corresp.name);
+        pos_error(ec_module_var_constexpr_init_unwritten,
+                  &vp->source_corresp.decl_position,
+                  vp->source_corresp.name);
       }  /* if */
     } else {
       an_ifc_output_token_cache
@@ -3254,6 +3258,28 @@ for the pointer type.
   }  /* if */
   return result;
 }  /* an_ifc_il_map::enter_pointer_type */
+
+
+an_ifc_type_index an_ifc_il_map::enter_ptr_to_member_type(a_type_ptr type)
+/*
+Enter the given pointer-to-member type into the IFC output state.  Return the
+type index for the pointer-to-member type.
+*/
+{
+  check_assertion(type->kind == tk_ptr_to_member);
+  an_ifc_type_pointer_to_member
+                ptr_to_member_type;
+  an_ifc_type_index result = this->map_new_type(type, &ptr_to_member_type);
+
+  /* The "scope" of an IFC pointer-to-member type is the type of the class of
+     which the member pointed to is a member. */
+  set_ifc_scope(&ptr_to_member_type,
+                this->find_or_enter_type(
+                         type->variant.ptr_to_member.class_of_which_a_member));
+  set_ifc_member(&ptr_to_member_type,
+                 this->find_or_enter_type(type->variant.ptr_to_member.type));
+  return result;
+}  /* an_ifc_il_map::enter_ptr_to_member_type */
 
 
 an_ifc_type_index an_ifc_il_map::enter_array_type(a_type_ptr type)
