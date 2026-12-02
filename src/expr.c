@@ -55220,17 +55220,15 @@ is TRUE if the expression is the immediate operand of an "&" operator.
                                  &sym->decl_position);
               sym->variant.constant = con;
             }  /* if */
-          } else if ((is_simple_function_symbol(fund_sym) &&
-                      fund_sym->is_class_member &&
-                      fund_sym->variant.routine.ptr->template_arg_list ==
-                                                                       NULL) ||
-                     (symbol_is(fund_sym, sk_overloaded_function) &&
-                      fund_sym->is_class_member &&
-                      !overload_set_contains_template(fund_sym)) ||
-                     symbol_is(fund_sym, sk_field) ||
-                     (symbol_is(fund_sym, sk_static_data_member) &&
-                      !is_template_variable_symbol(fund_sym))) {
-            /* A non-template member cannot be named by a template-id. */
+          } else if ((fund_sym->is_class_member ||
+                      symbol_is(fund_sym, sk_constant)) &&
+                     !fund_sym->potentially_overloaded &&
+                     !symbol_is_or_contains_template(fund_sym) &&
+                     !(is_simple_function_symbol(fund_sym) &&
+                       template_arg_list_for_symbol(fund_sym) != NULL)) {
+            /* A non-template member or enumerator cannot be named by a
+               template-id.  Non-member calls may still find a template
+               through ADL. */
             sym = NULL;
           }  /* if */
         }  /* if */
