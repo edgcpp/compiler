@@ -4578,6 +4578,185 @@ current file position.
 
 #endif /* USE_MMAP_FOR_MEMORY_REGIONS */
 
+#if USE_HUGE_PAGES_FOR_MEMORY_REGIONS
+#if !USE_MMAP_FOR_MEMORY_REGIONS
+/* This will already have been included if we are using mmap. */
+#include <sys/mman.h>
+#endif /* !USE_MMAP_FOR_MEMORY_REGIONS */
+
+/*
+LeakSanitizer does not look for pointers in memory obtained directly from
+mmap, so when building with AddressSanitizer, the chunks allocated below are
+registered as "root regions" that it does scan.
+*/
+#if defined(__SANITIZE_ADDRESS__)
+#define REGISTER_HUGE_PAGE_CHUNKS_WITH_LSAN TRUE
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer)
+#define REGISTER_HUGE_PAGE_CHUNKS_WITH_LSAN TRUE
+#endif /* __has_feature(address_sanitizer) */
+#endif /* defined(__SANITIZE_ADDRESS__) */
+#ifndef REGISTER_HUGE_PAGE_CHUNKS_WITH_LSAN
+#define REGISTER_HUGE_PAGE_CHUNKS_WITH_LSAN FALSE
+#endif /* ifndef REGISTER_HUGE_PAGE_CHUNKS_WITH_LSAN */
+#if REGISTER_HUGE_PAGE_CHUNKS_WITH_LSAN
+#include <sanitizer/lsan_interface.h>
+#endif /* REGISTER_HUGE_PAGE_CHUNKS_WITH_LSAN */
+
+/*
+The size and alignment of a huge page.  The kernel only uses huge pages for
+the parts of a mapping that are aligned on such a boundary.  (This is the size
+of a transparent huge page on x86-64, and on AArch64 with 4 KB base pages.)
+*/
+#define HUGE_PAGE_SIZE ((sizeof_t)2 * 1024 * 1024)
+
+/*
+The size of each chunk of memory mapped by alloc_huge_page_memory.  Only the
+parts of a chunk that are actually used take up physical memory.
+*/
+#define HUGE_PAGE_CHUNK_SIZE (16 * HUGE_PAGE_SIZE)
+
+/*
+Entry in the list of the chunks mapped by alloc_huge_page_memory.  The entry
+for a chunk is stored at the very end of that chunk.
+*/
+typedef struct a_huge_page_chunk *a_huge_page_chunk_ptr;
+typedef struct a_huge_page_chunk {
+  a_huge_page_chunk_ptr
+		next;
+			/* The previously mapped chunk, if any. */
+} a_huge_page_chunk;
+
+STATIC_THREAD a_huge_page_chunk_ptr
+		huge_page_chunks;
+			/* The list of the chunks mapped by
+			   alloc_huge_page_memory, most recent first. */
+STATIC_THREAD char
+		*huge_page_memory_avail;
+			/* The first byte of the most recent chunk that has
+			   not been handed out yet. */
+STATIC_THREAD a_boolean
+		huge_page_mmap_failed;
+			/* TRUE if mapping a chunk failed; no further attempt
+			   is made until free_all_huge_page_memory is
+			   called. */
+
+
+static char *chunk_start_of(a_huge_page_chunk_ptr chunk)
+/*
+Return the address of the first byte of the chunk whose list entry is chunk.
+*/
+{
+  return (char*)(chunk + 1) - HUGE_PAGE_CHUNK_SIZE;
+}  /* chunk_start_of */
+
+
+static a_huge_page_chunk_ptr map_huge_page_chunk(void)
+/*
+Map a new chunk of HUGE_PAGE_CHUNK_SIZE bytes aligned on a HUGE_PAGE_SIZE
+boundary, and ask the kernel to back it with transparent huge pages.  Return
+the list entry for the new chunk (not yet linked into huge_page_chunks), or
+NULL if the memory could not be mapped.
+*/
+{
+  a_huge_page_chunk_ptr chunk = NULL;
+  sizeof_t              map_size = HUGE_PAGE_CHUNK_SIZE + HUGE_PAGE_SIZE;
+  char                  *map_start, *map_end, *chunk_start, *chunk_end;
+
+  /* mmap only guarantees page alignment, so map an extra huge page's worth of
+     memory and unmap the excess on either side of the aligned chunk. */
+  map_start = (char*)mmap((char*)0, map_size, PROT_READ | PROT_WRITE,
+                          MAP_PRIVATE | MAP_ANONYMOUS, -1, (off_t)0);
+  if (map_start != (char*)MAP_FAILED) {
+    map_end = map_start + map_size;
+    chunk_start = (char*)(((uintptr_t)map_start + HUGE_PAGE_SIZE - 1) &
+                          ~(uintptr_t)(HUGE_PAGE_SIZE - 1));
+    chunk_end = chunk_start + HUGE_PAGE_CHUNK_SIZE;
+    if (chunk_start != map_start) {
+      (void)munmap(map_start, (size_t)(chunk_start - map_start));
+    }  /* if */
+    if (chunk_end != map_end) {
+      (void)munmap(chunk_end, (size_t)(map_end - chunk_end));
+    }  /* if */
+#ifdef MADV_HUGEPAGE
+    /* A failure is harmless: the chunk is then simply backed by normal pages
+       (e.g., if transparent huge pages are disabled). */
+    (void)madvise(chunk_start, (size_t)HUGE_PAGE_CHUNK_SIZE, MADV_HUGEPAGE);
+#endif /* ifdef MADV_HUGEPAGE */
+#if REGISTER_HUGE_PAGE_CHUNKS_WITH_LSAN
+    __lsan_register_root_region(chunk_start, (size_t)HUGE_PAGE_CHUNK_SIZE);
+#endif /* REGISTER_HUGE_PAGE_CHUNKS_WITH_LSAN */
+    chunk = (a_huge_page_chunk_ptr)chunk_end - 1;
+  }  /* if */
+  return chunk;
+}  /* map_huge_page_chunk */
+
+
+a_void_ptr alloc_huge_page_memory(sizeof_t size)
+/*
+Return a pointer to "size" bytes of memory carved out of a large chunk that
+the kernel was asked to back with transparent huge pages, or NULL if no such
+memory is available (in which case the caller should get the memory some
+other way).  Requests larger than a huge page are not satisfied: such
+memory is better obtained separately so that it can be returned to the system
+when it is freed.  Pieces are handed out contiguously, so size should be a
+multiple of the host alignment to keep the addresses returned aligned.  The
+memory cannot be freed piece by piece: free_all_huge_page_memory releases all
+of it at once.
+*/
+{
+  a_void_ptr            result = NULL;
+  a_huge_page_chunk_ptr chunk;
+
+  if (size <= HUGE_PAGE_SIZE && !huge_page_mmap_failed) {
+    if (huge_page_chunks == NULL ||
+        (sizeof_t)((char*)huge_page_chunks - huge_page_memory_avail) < size) {
+      /* Start a new chunk.  The unused end of the current chunk, if any, is
+         abandoned. */
+      chunk = map_huge_page_chunk();
+      if (chunk == NULL) {
+        huge_page_mmap_failed = TRUE;
+      } else {
+        chunk->next = huge_page_chunks;
+        huge_page_chunks = chunk;
+        huge_page_memory_avail = chunk_start_of(chunk);
+      }  /* if */
+    }  /* if */
+    if (!huge_page_mmap_failed) {
+      result = (a_void_ptr)huge_page_memory_avail;
+      huge_page_memory_avail += size;
+    }  /* if */
+  }  /* if */
+  return result;
+}  /* alloc_huge_page_memory */
+
+
+void free_all_huge_page_memory(void)
+/*
+Release all the memory handed out by alloc_huge_page_memory.  None of it may
+be referenced after this call.
+*/
+{
+  a_huge_page_chunk_ptr chunk, next_chunk;
+  char                  *chunk_start;
+
+  for (chunk = huge_page_chunks; chunk != NULL; chunk = next_chunk) {
+    next_chunk = chunk->next;
+    chunk_start = chunk_start_of(chunk);
+#if REGISTER_HUGE_PAGE_CHUNKS_WITH_LSAN
+    __lsan_unregister_root_region(chunk_start, (size_t)HUGE_PAGE_CHUNK_SIZE);
+#endif /* REGISTER_HUGE_PAGE_CHUNKS_WITH_LSAN */
+    if (munmap(chunk_start, (size_t)HUGE_PAGE_CHUNK_SIZE) != 0) {
+      unexpected_condition_str("free_all_huge_page_memory: munmap failed\n");
+    }  /* if */
+  }  /* for */
+  huge_page_chunks = NULL;
+  huge_page_memory_avail = NULL;
+  huge_page_mmap_failed = FALSE;
+}  /* free_all_huge_page_memory */
+
+#endif /* USE_HUGE_PAGES_FOR_MEMORY_REGIONS */
+
 #if SVR4_TRAP_NULL_POINTER_REFERENCES
 #if !USE_MMAP_FOR_MEMORY_REGIONS
 /* This will already have been included if we are using mmap. */
