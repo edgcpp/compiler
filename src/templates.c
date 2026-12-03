@@ -18228,16 +18228,43 @@ a pointer over a reference type or creating an array of references.
           subst_fail(*copy_error);
         } else if (type->variant.typeref.is_dependent_type_operator &&
                    typeref_is_type_transforming_intrinsic(type)) {
-          /* Substitute the type and apply the type-transforming intrinsic. */
-          tp = copy_type_with_substitution(type->variant.typeref.type,
+          /* Substitute the operand as written (operator_type_arg) and apply
+             the type-transforming intrinsic.  The type of the typeref
+             already has the intrinsic applied as far as a dependent operand
+             allowed, so substituting that would apply it twice (wrong for,
+             e.g., __remove_pointer(T*)). */
+          a_type_ptr  operand = typeref_supp(type)->operator_type_arg;
+          tp = copy_type_with_substitution(operand,
                                            templ_arg_list, templ_param_list,
                                            source_pos, options, copy_error,
                                            ctws_state);
-          new_type = apply_type_transforming_intrinsic(
+          if (tp == operand) {
+            /* Nothing was substituted. */
+            new_type = type;
+          } else {
+            if (is_template_param_type(tp)) {
+              new_type = tp;
+            } else {
+              new_type = apply_type_transforming_intrinsic(
                                         tp,
                                         type->variant.typeref.kind,
                                         (a_source_position_ptr)NULL,
                                         /*diagnostic_should_be_issued=*/FALSE);
+            }  /* if */
+            if (!is_error_type(new_type) && is_template_dependent_type(tp)) {
+              /* The operand is still dependent (partial substitution, e.g.,
+                 of a friend template when its enclosing class template is
+                 instantiated).  Keep the dependent operator, in the form
+                 scan_type_returning_type_trait_operator builds, so that the
+                 intrinsic is applied once the operand is substituted. */
+              a_type_ptr  ut_type = alloc_type((a_type_kind)tk_typeref);
+              ut_type->variant.typeref.kind = type->variant.typeref.kind;
+              ut_type->variant.typeref.type = new_type;
+              ut_type->variant.typeref.is_dependent_type_operator = TRUE;
+              typeref_supp(ut_type)->operator_type_arg = tp;
+              new_type = ut_type;
+            }  /* if */
+          }  /* if */
           if (is_error_type(new_type)) {
             subst_fail(*copy_error);
           }  /* if */
