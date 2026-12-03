@@ -1,5 +1,90 @@
 Version 7.1
 
+12/1/26  [GH #507]
+Braced cast to an rvalue reference type that binds to a temporary
+
+A braced functional-notation cast to an rvalue reference type produced an
+lvalue instead of an xvalue when the reference was bound to a temporary,
+i.e., when the element is not reference-related to the referenced type.
+This includes conversion functions, standard conversions, an empty list,
+and a list for an array.  For example:
+
+  struct NE { operator int(); } ne;
+  using R = int&&;
+  using RA = int(&&)[2];
+  int &&a = R{ne};          // Error: an rvalue reference cannot be bound
+                            // to an lvalue.
+  int &&b = R{'a'};         // Same error.
+  int (&&c)[2] = RA{1, 2};  // Same error.
+
+The result of such a cast is now an xvalue.
+
+
+12/1/26  [GH #572]
+Braced casts to references to aggregates
+
+The C++-generating back end dropped the type of a braced functional-notation
+cast to a reference to an array, so the generated code had a different meaning
+or was rejected.  For such a cast to a reference to a const array or to a
+class, and for a braced initializer of such a reference, it issued an internal
+error (an assertion failure in gen_initializer_constant, "ran out of fields").
+Furthermore, when such a cast to a reference to an array was the constant
+initializer of a variable, it was mistakenly rendered as a compound literal.
+For example, with --c++17:
+
+  struct S { int a, b; };
+  using RA = int(&&)[2];
+  using CA = const int(&)[2];
+  template<class T> int size(T&&) { return sizeof(T); }
+  int n1 = size(RA{1, 2});  // Previously rendered as "size({1, 2})".
+  int n2 = size(CA{1, 2});  // Internal error.
+  const S &r{1, 2};         // Internal error.
+  CA c = CA{1, 2};          // Previously rendered as "(const int [2]){1, 2}".
+
+These cases are now all fixed.
+
+Similarly, in configurations where ALL_TEMPLATE_INFO_IN_IL is TRUE, the type
+of a braced cast to a reference to a class of dependent type was dropped.
+For example,
+
+  template<class T> struct S2 { T x, y; };
+  template<class T> using R = const S2<T>&;
+  template<class T> void f(T x) {
+    auto &&r = R<T>{x, x};  // Previously rendered as "auto &&r = {x, x};".
+  }
+
+This case is now correctly rendered as well.
+
+Likewise, in GNU modes, a braced cast to an rvalue reference to a vector or
+complex type, as in "R{1, 2, 3}" with R being "V&&" (V being a vector type),
+was rendered with an extra pair of braces ("R{{1, 2, 3}}"), which g++ rejects.
+It is now rendered as written.
+
+Finally, the front end treated a braced functional-notation cast to an rvalue
+reference to an array as an lvalue rather than an xvalue.  For example, with
+"RA" as above:
+
+  int h(const int (&)[2]) = delete;
+  int h(const int (&&)[2]);
+  int n3 = h(RA{1, 2});  // Previously selected the deleted function.
+
+
+12/1/26  [GH #599]
+GCC/Clang compatibility: Type of folded atomic lock-free queries
+
+Previously, when a call to __atomic_always_lock_free, __atomic_is_lock_free,
+or __c11_atomic_is_lock_free was constant-folded, its result was given an
+integer type instead of preserving the built-in function's Boolean return
+type.  This also caused C++20 atomic constraints using the folded result to be
+rejected.  For example, with --c++11 --gnu_version 150300:
+
+  static_assert(
+    __is_same(decltype(__atomic_always_lock_free(sizeof(char), 0)), bool),
+    "");  // Previously failed, now okay.
+
+This is now fixed.
+
+
 11/30/26 [GH #592]
 Argument-dependent lookup in range-based for and structured bindings
 
