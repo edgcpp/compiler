@@ -1,0 +1,14 @@
+[GH #642]
+Ambiguous lookup of a static member partly dominated through a virtual base
+
+A lookup that found the same static member, member type, or enumerator in
+several base class subobjects, only some of which were dominated by another
+declaration, could be accepted as unambiguous, depending on the order of the
+base classes:
+
+  struct V { static constexpr int x = 1; };
+  struct C : V {};
+  struct B : virtual C { static constexpr int x = 2; };
+  struct D : virtual C, virtual V, B {};
+  int i = D::x;  // Now diagnosed: B::x does not dominate the V::x of
+                 // the virtual base class V.
