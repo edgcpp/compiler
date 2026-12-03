@@ -1,0 +1,26 @@
+//allowed_words: libstdc
+[GH #643]
+Performance of local declarations in deeply nested instantiations
+
+Every declaration of a local variable or parameter triggered an unqualified
+lookup of its name outside the current scope, only to decide whether to issue
+the "declaration hides" remark (local_variable_hidden or
+variable_hides_entity).  That remark is off by default, but the lookup was
+always done.  In deeply nested template instantiations the lookup becomes
+expensive, because it walks the whole scope stack and, for each scope, skips
+the declarations of the same name in the inner scopes.  For example, with
+libstdc++, the constructor of std::tuple<T1, ..., TN> instantiates the
+constructors of N nested base classes, each of which declares a parameter pack
+named __tail, so creating a large tuple took time that grew rapidly with N:
+
+  #include <tuple>
+  #include <utility>
+  template<int I> struct T { };
+  template<int... Is> auto make(std::integer_sequence<int, Is...>) {
+    return std::make_tuple(T<Is>{}...);
+  }
+  auto t = make(std::make_integer_sequence<int, 240>{});  // Was slow.
+
+The lookup is now done only when one of the two remarks would be issued
+(e.g., with --remarks, or when their severity is changed on the command line
+or by a diagnostic pragma).
