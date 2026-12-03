@@ -439,8 +439,7 @@ preallocated memory that has not been used.
 #if USE_MMAP_FOR_MEMORY_REGIONS
 STATIC_THREAD a_boolean
 		mmap_initialized;
-			/* TRUE when the file used for mmap has been
-			   opened. */
+			/* TRUE when memory mapping has been initialized. */
 
 STATIC_THREAD sizeof_t
 		mmap_size_allocated;
@@ -459,7 +458,8 @@ STATIC_THREAD sizeof_t
 STATIC_THREAD an_mmap_handle
 		memory_region_file;
 			/* The temporary file used to back the memory mapped
-			   region blocks. */
+			   region blocks (NULL when anonymous mappings
+			   are used). */
 
 void record_mapped_mem_block(a_void_ptr	addr,
 			     sizeof_t	size)
@@ -514,7 +514,7 @@ Unmap the memory blocks that have been mapped.
 a_void_ptr alloc_new_mem_block(sizeof_t size)
 /*
 Allocate a block of memory to be used for memory region storage.  This
-version uses a memory mapped file to obtain the storage.  This is done
+version uses memory mapping to obtain the storage.  This is done
 so that the memory region storage may be obtained in a separate
 range of addresses.  This, in turn, simplifies the processing needed
 to ensure that the precompiled header processing routines can read
@@ -525,7 +525,7 @@ PCH was created.
   a_void_ptr	addr = NULL;
 
   if (!mmap_initialized) {
-    /* On the first call, open the file that will be mapped. */
+    /* On the first call, open a backing file if the host requires one. */
     memory_region_file = open_memory_region_tmp_file();
     mmap_size_allocated = 0;
     mmap_initialized = TRUE;
