@@ -5614,10 +5614,18 @@ symbol must be added to the inactive list.
          This check is suppressed if we are not entering the symbol in the
          current scope.  If the symbol has already been set to point to
          a variable, don't issue a diagnostic if the variable is from the
-         file scope because it is actually a linked declaration. */
+         file scope because it is actually a linked declaration.  The
+         check is also skipped when neither form of the remark would be
+         issued (as is the case by default), because the lookup is costly
+         in deeply nested template instantiations and its result is used
+         only for the remark. */
       if (scope_depth == depth_scope_stack &&
-          sym_ptr->kind == (a_symbol_kind)sk_variable &&
-          depth_innermost_function_scope != NO_SCOPE_DEPTH) {
+          sym_ptr->kind == sk_variable &&
+          depth_innermost_function_scope != NO_SCOPE_DEPTH &&
+          (is_effective_diagnostic(ec_local_variable_hidden, es_remark,
+                                   &sym_ptr->decl_position) ||
+           is_effective_diagnostic(ec_variable_hides_entity, es_remark,
+                                   &sym_ptr->decl_position))) {
         hidden_sym = check_for_hidden_declaration(sym_ptr);
       }  /* if */
       sym_name_space_kind = name_space_for_symbol_kind[(int)sym_ptr->kind];
