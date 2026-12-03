@@ -1,0 +1,10 @@
+[GH #642]
+Faster member lookup in deep class hierarchies
+
+Previously, a lookup of a member name in the base classes of a class examined
+the complete list of direct and indirect base classes at every level of the
+hierarchy, even though only the direct base classes were searched there and
+the indirect ones were reached by recursion.  Lookups in deep hierarchies (for
+example, those created by recursive template implementations of std::tuple)
+therefore took time quadratic in the depth of the hierarchy.  Now, only the
+direct base classes are examined at each level.
