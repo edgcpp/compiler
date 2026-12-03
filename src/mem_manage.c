@@ -184,6 +184,14 @@ STATIC_THREAD unsigned long
 			   from a precompiled header file. */
 #endif /* USE_MMAP_FOR_MEMORY_REGIONS */
 
+#if USE_HUGE_PAGES_FOR_MEMORY_REGIONS
+STATIC_THREAD unsigned long
+		num_huge_page_bytes_allocated;
+			/* Number of bytes of memory region blocks obtained
+			   from alloc_huge_page_memory (and not yet released
+			   by free_all_huge_page_memory). */
+#endif /* USE_HUGE_PAGES_FOR_MEMORY_REGIONS */
+
 STATIC_THREAD unsigned long
 		num_text_buffers_allocated;
 			/* Number of text buffers that have been allocated. */
@@ -650,6 +658,7 @@ a smaller-sized block.  Return a pointer to the block header.
   a_void_ptr             alloc_addr;
   a_mem_block_header_ptr hdr_found = NULL;
   a_mem_block_header_ptr prev_hdr_found = NULL;
+  a_boolean              from_huge_page_memory = FALSE;
 
   db_enter(5, "alloc_mem_block");
   /* Determine the desirable default allocation size. */
@@ -750,14 +759,29 @@ a smaller-sized block.  Return a pointer to the block header.
 #endif /* USE_MMAP_FOR_MEMORY_REGIONS */
     alloc_addr = alloc_new_mem_block(alloc_size);
   } else {
-    alloc_addr = malloc_with_check(alloc_size);
+#if USE_HUGE_PAGES_FOR_MEMORY_REGIONS
+    alloc_addr = alloc_huge_page_memory(alloc_size);
+    if (alloc_addr != NULL) {
+      from_huge_page_memory = TRUE;
+#if DEBUG
+      adjust_record_of_total_allocation((long)alloc_size);
+      num_huge_page_bytes_allocated += (unsigned long)alloc_size;
+#endif /* DEBUG */
+    }  /* if */
+#else /* !USE_HUGE_PAGES_FOR_MEMORY_REGIONS */
+    alloc_addr = NULL;
+#endif /* USE_HUGE_PAGES_FOR_MEMORY_REGIONS */
+    if (alloc_addr == NULL) {
+      alloc_addr = malloc_with_check(alloc_size);
+    }  /* if */
   }  /* if */
 #endif /* STANDALONE_UTILITY_PROGRAM */
   /* Fill in the block header. */
   hdr = (a_mem_block_header_ptr)alloc_addr;
   /* malloc_size non-zero indicates that this block came directly from
-     malloc. */
-  hdr->malloc_size = alloc_size;
+     malloc.  A block carved out of huge page memory is part of a larger
+     allocation, so it must never be passed to free. */
+  hdr->malloc_size = from_huge_page_memory ? 0 : alloc_size;
   hdr->start_of_block = (char *)alloc_addr + adjusted_header_size;
   hdr->after_end_of_block = (char *)alloc_addr + alloc_size;
 have_hdr:
@@ -1335,6 +1359,17 @@ end memory region.
 #endif /* !STANDALONE_UTILITY_PROGRAM */
     reusable_blocks_list = NULL;
   }  /* if */
+#if USE_HUGE_PAGES_FOR_MEMORY_REGIONS
+  /* The blocks carved out of huge page memory are no longer on any list, so
+     the memory can be released. */
+  free_all_huge_page_memory();
+#if DEBUG
+  if (num_huge_page_bytes_allocated != 0) {
+    adjust_record_of_total_allocation(-(long)num_huge_page_bytes_allocated);
+    num_huge_page_bytes_allocated = 0;
+  }  /* if */
+#endif /* DEBUG */
+#endif /* USE_HUGE_PAGES_FOR_MEMORY_REGIONS */
 }  /* free_all_memory_regions */
 
 
@@ -1613,6 +1648,10 @@ usage counts in other files.
             "Preallocated PCH memory", "", "", (unsigned long)pch_mem_size);
   }  /* if */
 #endif /* USE_MMAP_FOR_MEMORY_REGIONS */
+#if USE_HUGE_PAGES_FOR_MEMORY_REGIONS
+  fprintf(f_debug, "%25s %8s %8s %8lu\n", "Huge page memory", "", "",
+          num_huge_page_bytes_allocated);
+#endif /* USE_HUGE_PAGES_FOR_MEMORY_REGIONS */
   total_accounted_for += num_alignment_bytes_allocated;
   /* total_mem_used only counts space allocated in memory regions, so
      it does not include what's in total_general_mem_allocated. */
@@ -2034,6 +2073,9 @@ Do one-time initialization of variables related to the mem_manage routines.
   num_mapped_bytes_allocated = 0;
   num_mapped_bytes_from_pch = 0;
 #endif /* USE_MMAP_FOR_MEMORY_REGIONS */
+#if USE_HUGE_PAGES_FOR_MEMORY_REGIONS
+  num_huge_page_bytes_allocated = 0;
+#endif /* USE_HUGE_PAGES_FOR_MEMORY_REGIONS */
 #endif /* DEBUG */
 #ifdef USING_PURIFY
   /* Call the Purify runtime routine to determine whether this executable
