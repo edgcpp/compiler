@@ -15597,22 +15597,138 @@ other is the non-injected version of the same class.
 }  /* injected_and_equiv_noninjected_symbol */
 
 
-static a_boolean progenitors_are_equivalent(a_progenitor_ptr  progenitor1,
-                                            a_progenitor_ptr  progenitor2)
+static a_derivation_path progenitor_subobject_path(a_progenitor_ptr  pp)
+/*
+Return the derivation path from the derived class to the base class subobject
+of which the fundamental symbol of progenitor pp is a member.  (If pp->sym is
+a projection symbol, pp->path ends at the class containing the projection.)
+*/
+{
+  a_derivation_path      path;
+  a_derivation_step_ptr  tail;
+
+  if (pp->sym->kind == (a_symbol_kind)sk_projection) {
+    path = path_to_fundamental_symbol_base_class(pp->sym,
+                                                 pp->path->base_class);
+  } else {
+    for (tail = pp->path; tail->next != NULL; tail = tail->next) {}
+    path = { pp->path, tail };
+  }  /* if */
+  return path;
+}  /* progenitor_subobject_path */
+
+
+static a_boolean progenitors_in_same_subobject(a_progenitor_ptr  progenitor1,
+                                               a_progenitor_ptr  progenitor2)
+/*
+Return TRUE if the fundamental symbols of the given progenitors (referring to
+symbols projected into the same class from two different base classes) are
+members of the same base class subobject.  For example,
+                 A{i}
+                 |
+                 V
+               /   \
+              B     C
+               \   /
+                 D
+If "i" were declared in A, it is inherited by D along two paths which lead
+to one and the same base class subobject.  However, in this case,
+              A{i}  A{i}
+              |     |
+              B     C
+               \   /
+                 D
+A::i is inherited by D along paths that lead to different base class
+subobjects named "A".
+*/
+{
+  a_boolean          same = FALSE;
+  a_derivation_path  path1 = progenitor_subobject_path(progenitor1);
+  a_derivation_path  path2 = progenitor_subobject_path(progenitor2);
+  a_base_class_ptr   base1 = path1.tail->base_class;
+  a_base_class_ptr   base2 = path2.tail->base_class;
+
+  if (same_entities(base1->type, base2->type)) {
+    if (base1->is_virtual) {
+      /* If the ends of the paths refer to the same virtual base class,
+         then the members belong to the same subobject. */
+      same = base2->is_virtual;
+    } else if (!base2->is_virtual) {
+      /* If they refer to the same nonvirtual base class, the paths must
+         coincide for it to be the same subobject. */
+      same = congruent_paths(path1, path2);
+    }  /* if */
+  }  /* if */
+  return same;
+}  /* progenitors_in_same_subobject */
+
+
+static a_boolean progenitor_involves_virtual_base(a_progenitor_ptr  pp)
+/*
+Return TRUE if the base class subobject of which the fundamental symbol of
+progenitor pp is a member is a virtual base class or a base class of one.
+(Only the first and last steps of a derivation path can be virtual.)
+*/
+{
+  a_boolean              result;
+  a_derivation_step_ptr  tail;
+
+  for (tail = pp->path; tail->next != NULL; tail = tail->next) {}
+  result = pp->path->base_class->is_virtual || tail->base_class->is_virtual;
+  if (!result && pp->sym->kind == (a_symbol_kind)sk_projection) {
+    a_derivation_path  path = progenitor_subobject_path(pp);
+    result = path.head->base_class->is_virtual ||
+             path.tail->base_class->is_virtual;
+  }  /* if */
+  return result;
+}  /* progenitor_involves_virtual_base */
+
+
+static a_boolean progenitors_are_interchangeable(
+                                               a_progenitor_ptr  progenitor1,
+                                               a_progenitor_ptr  progenitor2)
+/*
+Given two equivalent progenitors (see progenitors_are_equivalent), return
+TRUE if a declaration found through another base class cannot dominate one of
+them without also dominating the other, so that a progenitor set needs only
+one of them.  That is the case if they are members of the same base class
+subobject, or if neither subobject involves a virtual base class: Only a
+member of a virtual base class (or of a base class of one) can be dominated,
+and in any class derived from the current one, both subobjects are reached
+through the same base class subobject for the current class.  Otherwise, a
+declaration can dominate one of them but not the other.  For example, with
+    struct V { static const int x = 1; };
+    struct C : V {};
+    struct B : virtual C { static const int x = 2; };
+    struct D : virtual C, virtual V, B {};
+B::x dominates the V::x of the V subobject of C but not that of the virtual
+base class V, so the lookup of x in D is ambiguous.
+*/
+{
+  return progenitors_in_same_subobject(progenitor1, progenitor2) ||
+         (!progenitor_involves_virtual_base(progenitor1) &&
+          !progenitor_involves_virtual_base(progenitor2));
+}  /* progenitors_are_interchangeable */
+
+
+static a_boolean progenitors_are_equivalent(
+                                       a_progenitor_ptr  progenitor1,
+                                       a_progenitor_ptr  progenitor2,
+                                       a_boolean         compare_subobjects)
 /*
 Given two progenitors (referring to symbols projected into the same class
 from two different base classes), return TRUE if their respective fundamental
 symbols are the same (not only the same members of the same class but with
-equivalent derivations).
+equivalent derivations).  If compare_subobjects is FALSE, nonstatic members
+(which are the same only if they are members of the same base class
+subobject) are never considered equivalent.
 */
 {
   a_symbol_ptr           sym1 = progenitor1->sym, sym2 = progenitor2->sym;
-  a_derivation_step_ptr  dsp1 = progenitor1->path, dsp2 = progenitor2->path;
   a_boolean              equiv = FALSE;
   a_symbol_ptr           fundamental_sym1;
   a_symbol_ptr           fundamental_sym2;
   a_type_ptr             rout_type;
-  a_derivation_step_ptr  tail1, tail2;
 
   db_enter(4, "progenitors_are_equivalent");
   fundamental_sym1 = fundamental_symbol_of(sym1);
@@ -15672,64 +15788,12 @@ check_rout_type:
         /* Static data member, member constant, or member type. */
         equiv = TRUE;
     }  /* switch */
-    if (!equiv) {
+    if (!equiv && compare_subobjects) {
       /* The fundamental symbols are the same but may not represent the same
          object (nonstatic data member) or routine (nonstatic member function).
          They will be considered the same only if the belong to the same
-         base class subobject.  For example,
-                   A{i}
-                   |
-                   V
-                 /   \
-                B     C
-                 \   /
-                   D
-         If "i" were declared in A, it is inherited by D along two paths which
-         are equivalent insofar as the lead to one and the same base class
-         subobject.  However, in this case,
-                A{i}  A{i}
-                |     |
-                B     C
-                 \   /
-                   D
-         A::i is inherited by D along paths that lead to different base class
-         subobjects named "A".  Thus the determination of equivalence requires
-         determining whether the paths lead to the same of different base
-         class subobjects. */
-      /* If sym1 or sym2 is a projection symbol, use a path that goes all the
-         way to the corresponding fundamental symbol instead of a path to the
-         projection. */
-      a_derivation_path  path1, path2;
-      if (sym1->kind == (a_symbol_kind)sk_projection) {
-        /* Find the path to the base class to which sym1 belongs. */
-        path1 = path_to_fundamental_symbol_base_class(sym1, dsp1->base_class);
-        tail1 = path1.tail;
-      } else {
-        /* Find the end of the path. */
-        for (tail1 = dsp1; tail1->next != NULL; tail1 = tail1->next) {}
-        path1 = { dsp1, tail1 };
-      }  /* if */
-      if (sym2->kind == (a_symbol_kind)sk_projection) {
-        /* Find the path to the base class to which sym1 belongs. */
-        path2 = path_to_fundamental_symbol_base_class(sym2, dsp2->base_class);
-        tail2 = path2.tail;
-      } else {
-        /* Find the end of the path. */
-        for (tail2 = dsp2; tail2->next != NULL; tail2 = tail2->next) {}
-        path2 = { dsp2, tail2 };
-      }  /* if */
-      /* Find the end of each path. */
-      if (same_entities(tail1->base_class->type, tail2->base_class->type)) {
-        if (tail1->base_class->is_virtual) {
-          /* If the ends of the paths refer to the same virtual base class,
-             then the members belong to the same subobject. */
-          if (tail2->base_class->is_virtual) equiv = TRUE;
-        } else if (!tail2->base_class->is_virtual) {
-          /* If they refer to the same nonvirtual base class, the paths must
-             coincide for it to be the same subobject. */
-          if (congruent_paths(path1, path2)) equiv = TRUE;
-        }  /* if */
-      }  /* if */
+         base class subobject. */
+      equiv = progenitors_in_same_subobject(progenitor1, progenitor2);
     }  /* if */
   } else if (injected_and_equiv_noninjected_symbol(fundamental_sym1,
                                                    fundamental_sym2)) {
@@ -15873,11 +15937,22 @@ interface classes.
   a_progenitor_ptr       progenitor_set = NULL, pp, prev, next;
   a_progenitor_ptr       new_set, new_pp, prev_in_new_set, next_in_new_set;
   a_boolean              retain_pp, retain_new_pp;  
+  a_boolean              direct_bases_only = TRUE;
 
   db_enter(4, "find_progenitor");
-  bcp = class_ptr->variant.class_struct_union.extra_info->base_classes;
-  /* Loop through the base classes. */
-  for (; bcp != NULL; bcp = bcp->next) {
+#if MICROSOFT_EXTENSIONS_ALLOWED
+  /* The implicit direct System::Object base class added to a C++/CLI ref
+     class that has only interface base classes is not on the list of direct
+     base classes, so in C++/CLI and C++/CX modes all base classes are
+     examined. */
+  if (cli_or_cx_enabled) direct_bases_only = FALSE;
+#endif /* MICROSOFT_EXTENSIONS_ALLOWED */
+  /* Loop through the direct base classes.  Indirect base classes are reached
+     by the recursion in find_progenitor_in_base_class, so examining them here
+     too would make the lookup quadratic in the depth of the hierarchy. */
+  bcp = direct_bases_only ? direct_base_classes_of(class_ptr)
+                          : base_classes_of(class_ptr);
+  for (; bcp != NULL; bcp = direct_bases_only ? bcp->next_direct : bcp->next) {
     /* When doing dependent name lookup certain base classes should be
        ignored for unqualified lookups.  The test of microsoft_mode and
        use_implicit_typename() causes the ignore_during_dependent_lookup
@@ -15922,11 +15997,19 @@ interface classes.
                 /* Don't do any of the comparison tests (equivalence,
                    dominance) -- they depend on the fundamental symbol, but
                    that's not really reliable with an ambiguous name. */
-              } else if (progenitors_are_equivalent(pp, new_pp)) {
+              } else if (progenitors_are_equivalent(
+                                              pp, new_pp,
+                                              /*compare_subobjects=*/TRUE)) {
                 /* No ambiguity (presumably because sym and other_sym are the
                    same member of a virtually derived class); choose between
-                   the two projections based on access. */
-                if (is_more_accessible(new_pp->access, pp->access)) {
+                   the two projections based on access.  If the projections
+                   are not interchangeable with respect to dominance by a
+                   declaration in a base class examined later, both are
+                   retained; find_progenitor_symbol chooses between them
+                   once that dominance has been resolved. */
+                if (!progenitors_are_interchangeable(pp, new_pp)) {
+                  /* Both entries will be retained. */
+                } else if (is_more_accessible(new_pp->access, pp->access)) {
                   /* Remove pp from the progenitor set. */
                   retain_pp = FALSE;
                 } else {
@@ -16025,6 +16108,51 @@ interface classes.
 }  /* find_progenitor */
 
 
+static void merge_equivalent_progenitors(a_progenitor_ptr  progenitor_set)
+/*
+Merge the entries of the (complete) progenitor set progenitor_set that are
+equivalent but were kept separate by find_progenitor because they were not
+interchangeable with respect to dominance (see
+progenitors_are_interchangeable).  Such entries denote the same entity in
+different base class subobjects, so they are not nonstatic members.  Of each
+group of equivalent entries, the most accessible one is kept (the first one,
+if there is a tie).  The first entry of the list remains the first entry.
+*/
+{
+  a_progenitor_ptr  pp, other, prev, next;
+
+  db_enter(4, "merge_equivalent_progenitors");
+  for (pp = progenitor_set; pp != NULL; pp = pp->next) {
+    if (pp->sym->ambiguous) continue;
+    prev = pp;
+    for (other = pp->next; other != NULL; other = next) {
+      next = other->next;
+      if (!other->sym->ambiguous &&
+          progenitors_are_equivalent(pp, other,
+                                     /*compare_subobjects=*/FALSE)) {
+        if (is_more_accessible(other->access, pp->access)) {
+          /* Keep the contents of other in pp. */
+          a_symbol_ptr           sym = pp->sym;
+          a_derivation_step_ptr  path = pp->path;
+          an_access_specifier    access = pp->access;
+          pp->sym = other->sym;
+          pp->path = other->path;
+          pp->access = other->access;
+          other->sym = sym;
+          other->path = path;
+          other->access = access;
+        }  /* if */
+        prev->next = next;
+        free_progenitor(other);
+      } else {
+        prev = other;
+      }  /* if */
+    }  /* for */
+  }  /* for */
+  db_exit();
+}  /* merge_equivalent_progenitors */
+
+
 a_symbol_ptr find_progenitor_symbol(
                       a_type_ptr               class_ptr,
                       a_symbol_locator         *locator,
@@ -16062,6 +16190,9 @@ interface classes.
   progenitor_set = find_progenitor(class_ptr, locator, options,
                                    look_in_dependent_bases,
                                    look_in_interfaces);
+  if (progenitor_set != NULL && progenitor_set->next != NULL) {
+    merge_equivalent_progenitors(progenitor_set);
+  }  /* if */
   if (progenitor_set == NULL) {
     /* Empty list.  Return NULL. */
     progenitor_sym = NULL;
