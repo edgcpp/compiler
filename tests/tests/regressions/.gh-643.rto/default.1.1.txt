@@ -1,0 +1,14 @@
+fe_only -DTEST_NUMBER=1 --diag_suppress=declared_but_not_referenced,unreferenced_function_param Test_name.c
+"Test_name.c", line 57: warning: declaration hides variable "g" (declared at line 55)
+      int g;          // Warning with all options.
+          ^
+
+"Test_name.c", line 63: warning: declaration hides variable "g" (declared at line 13)
+  void f4(int g) {    // Warning with all options.
+              ^
+
+"Test_name.c", line 66: warning: declaration hides variable "g" (declared at line 13)
+  template <class T> void t2(T g) {  // Warning with all options in t2<int>.
+                               ^
+          detected during instantiation of "void t2(T) [with T=int]" at line 70
+
