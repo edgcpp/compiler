@@ -4642,18 +4642,47 @@ and type is the specified type.
 
 
 void record_cast_position_in_expr_rescan_info(
-                                             an_expr_node_ptr  expr,
-                                             a_source_position *start_position,
-                                             a_source_position *type_position,
-                                             a_type_ptr        cast_type)
+                                 an_expr_node_ptr   expr,
+                                 a_cast_source_form source_form,
+                                 a_source_position  *start_position,
+                                 a_source_position  *type_position,
+                                 a_type_ptr         cast_type)
 /*
 Record the source position of a cast in the rescan information
 associated with that cast, allocating the rescan info if needed.
 expr is the cast expression; start_position is the source position
 of the start of the cast; type_position is the source position of the
-type within the cast; and cast_type is the type cast to.
+type within the cast; and cast_type is the type cast to.  source_form
+identifies an explicit cast whose type spelling can be used to regenerate
+the expression.
 */
 {
+#if BACK_END_IS_CP_GEN_BE
+  if (source_form != csf_none && is_cast_operation_node(expr) &&
+      !expr->compiler_generated && expr->variant.operation.is_reference_cast &&
+      type_is(cast_type, tk_typeref)) {
+    a_type_ptr *type_slot =
+                is_glvalue_node(expr) ? &expr->type : &expr->orig_lvalue_type;
+    a_type_ptr  type = skip_cast_type_typeref(*type_slot);
+    if (type != NULL) {
+      a_type_ptr spelling = alloc_type(tk_typeref);
+      spelling->variant.typeref.kind = trk_cast_type;
+      spelling->variant.typeref.type = type;
+      spelling->variant.typeref.extra_info->operator_type_arg = cast_type;
+      if (type_is(type, tk_typeref)) {
+        spelling->variant.typeref.is_dependent =
+                                           type->variant.typeref.is_dependent;
+        spelling->variant.typeref.is_nonreal =
+                                             type->variant.typeref.is_nonreal;
+        spelling->variant.typeref.is_prototype_instantiation =
+                            type->variant.typeref.is_prototype_instantiation;
+      }  /* if */
+      *type_slot = spelling;
+    }  /* if */
+  }  /* if */
+#else /* !BACK_END_IS_CP_GEN_BE */
+  (void)source_form;
+#endif /* BACK_END_IS_CP_GEN_BE */
   if (expr_stack->possible_rescan_context &&
       !is_error_node(expr)) {
     if (is_operation_node(expr) &&
@@ -4715,12 +4744,18 @@ something, or when the original operand was not an expression (e.g.,
 it was a constant), it can be NULL.
 */
 {
-  if (expr_stack->possible_rescan_context) {
+  if (expr_stack->possible_rescan_context
+#if BACK_END_IS_CP_GEN_BE
+      || (source_form != csf_none && type_is(cast_type, tk_typeref) &&
+          is_any_reference_type(cast_type))
+#endif /* BACK_END_IS_CP_GEN_BE */
+      ) {
     an_expr_node_ptr expr = find_primary_cast_node(orig_operand_expr,
                                                    source_form,
                                                    operand);
     if (expr != NULL) {
-      record_cast_position_in_expr_rescan_info(expr, start_position,
+      record_cast_position_in_expr_rescan_info(expr, source_form,
+                                               start_position,
                                                type_position, cast_type);
     }  /* if */
   }  /* if */
@@ -5637,7 +5672,9 @@ dynamic init that underlies the cast, or NULL if there isn't one.
       orig_type = eriep->type;
     }  /* if */
   }  /* if */
-  /* Determine the result type for the cast. */
+  /* Substitute the semantic destination type.  The collapsed-reference
+     spelling wrapper is dropped by type substitution, so a rescanned cast
+     cannot inherit an unsubstituted spelling from the prototype. */
   check_assertion(eriep != NULL && eriep->type != NULL);
   *cast_type = do_type_substitution_for_rescan(orig_type, rcblock, eriep);
   if (actual_dip != NULL) *actual_dip = dip;
@@ -22394,7 +22431,12 @@ it might produce an error).
   check_assertion(is_glvalue_node(node) || is_error_node(node));
   /* Constant folding can be done only within the expression routines. */
   check_assertion(constant_case == NULL || expr_stack != NULL);
-  /* Determine the type for the node after conversion to a prvalue. */
+  /* Determine the prvalue type.  Save any cast spelling with the original
+     glvalue type, where it can still be used to reconstruct the cast. */
+#if BACK_END_IS_CP_GEN_BE
+  a_type_ptr cast_type = is_cast_type_typeref(orig_type) ? orig_type : NULL;
+  orig_type = skip_cast_type_typeref(orig_type);
+#endif /* BACK_END_IS_CP_GEN_BE */
   if (is_function_type(orig_type)) {
     /* Function designator (C) or function lvalue (C++): the conversion to
        prvalue adds a "pointer to". */
@@ -23067,6 +23109,12 @@ lvalue_adjust:
       node->orig_lvalue_type = orig_type;
     }  /* if */
   }  /* if */
+#if BACK_END_IS_CP_GEN_BE
+  if (cast_type != NULL && node != NULL && is_cast_operation_node(node) &&
+      node->orig_lvalue_type == cast_type->variant.typeref.type) {
+    node->orig_lvalue_type = cast_type;
+  }  /* if */
+#endif /* BACK_END_IS_CP_GEN_BE */
   release_local_constant(&result_con);
   return node;
 }  /* conv_glvalue_expr_to_prvalue */

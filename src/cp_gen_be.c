@@ -771,6 +771,7 @@ static void gen_prop_event_or_op_synth_call(
 #endif /* MICROSOFT_EXTENSIONS_ALLOWED */
 static an_expr_node_ptr skip_implicit_steps(an_expr_node_ptr node);
 static a_boolean expr_is_unusable(an_expr_node_ptr expr);
+static a_boolean closure_is_in_scope(a_type_ptr closure);
 #if DEFAULT_RECORD_FORM_OF_NAME_REFERENCE
 static a_boolean invalid_qual_in_curr_context(a_type_ptr trp);
 #endif /* DEFAULT_RECORD_FORM_OF_NAME_REFERENCE */
@@ -809,8 +810,11 @@ static void gen_variable_decl(a_boolean is_condition,
 static void gen_statement_list(a_statement_ptr stmt_list,
                                a_boolean       is_stmt_expression);
 static void gen_cast(a_type_ptr type);
+static void gen_type_with_reference_spelling(a_type_ptr type,
+                                             a_boolean  c_style);
 static a_boolean is_expl_temp_or_field_thereof(an_expr_node_ptr expr);
-static void gen_type_operator(a_type_ptr tp);
+static void gen_type_operator(a_type_ptr tp,
+                              a_type_ptr collapsed_reference = NULL);
 static void gen_expr(an_expr_node_ptr expr,
                      a_boolean        need_parens,
                      a_boolean        obj_expr_of_mfunc_operator);
@@ -4011,7 +4015,7 @@ member initializer list.
 */
 {
 #if DEFAULT_RECORD_FORM_OF_NAME_REFERENCE
-  if (is_lexical_typeref(tp)) {
+  if (is_name_reference_typeref(tp)) {
 #if MICROSOFT_EXTENSIONS_ALLOWED
     a_type_ptr targ_type = skip_lexical_typerefs(tp);
     if (is_managed_class_type(targ_type) &&
@@ -4278,7 +4282,7 @@ a name.  Never generate a qualified name.
       scp = source_corresp_for_template_param(
                             &class_type_supp(tp)->assoc_template->coordinates);
       name = unmangled_name_of(scp);
-    } else if (is_lexical_typeref(tp)) {
+    } else if (is_name_reference_typeref(tp)) {
       /* Use the name of the type to which the typeref refers. */
       name = unmangled_name_of(&skip_lexical_typerefs(tp)->source_corresp);
     } else if (type_is(tp, tk_typeref) &&
@@ -5381,7 +5385,7 @@ gen_class_qualifier, used as the output_class_qualifier function in the
 il_to_str output control block.  */
 {
 #if DEFAULT_RECORD_FORM_OF_NAME_REFERENCE
-  if (is_lexical_typeref(class_type)) {
+  if (is_name_reference_typeref(class_type)) {
     gen_type_reference(class_type, /*suppress_typename_kwd=*/TRUE);
     write_tok_str(":: ");
   } else
@@ -9284,6 +9288,10 @@ type specifier in place of the type recorded in the type entry.
          this reference and just use the temporary name by itself. */
       tag_kind_str = "";
     }  /* if */
+    if (*tag_kind_str != '\0') {
+      /* The prefix chosen above already disambiguates this type name. */
+      options |= GN_SUPPRESS_TYPENAME_KEYWORD;
+    }  /* if */
     write_tok_str(tag_kind_str);
     if ((options & GN_DECLARATION) != 0) {
       gen_attributes(attributes, al_tag_name, /*primary_only=*/FALSE);
@@ -9414,7 +9422,150 @@ the same instance might not be).
 }  /* expr_has_enk_param_ref */
 
 
-static void gen_type_operator(a_type_ptr tp)
+static a_const_char *collapsed_reference_suffix(a_type_ptr type)
+/*
+Return the reference operator written on a reference type that collapsed.
+*/
+{
+  return is_typeref_kind(type, trk_collapsed_rvalue_reference) ? "&&" : "&";
+}  /* collapsed_reference_suffix */
+
+
+static a_boolean type_operator_spelling_is_usable(a_type_ptr type);
+
+static a_boolean check_for_unnameable_closure(a_type_ptr type,
+                                              a_boolean *end_traversal)
+/*
+Return TRUE if rendering this part of a type argument would require naming
+an unnamed closure class directly and no spelling for it is available.
+*/
+{
+  a_boolean unnameable = FALSE;
+
+  if (type_is(type, tk_typeref)) {
+    if (typeref_is_typedef(type)) {
+      a_type_ptr resolved_type = NULL;
+      *end_traversal = !typedef_is_invisible(type, &resolved_type,
+                                            /*suppress_const=*/FALSE, &octl);
+    } else if (typeref_is_type_operator(type, /*include_intrinsics=*/TRUE)) {
+      *end_traversal = type_operator_spelling_is_usable(type);
+    }  /* if */
+  } else if (is_immediate_class_type(type) &&
+             class_type_supp(type)->is_lambda_closure_class) {
+    unnameable = !has_name_before_mangling(type) &&
+                 !(type->has_been_declared &&
+                   (!type->source_corresp.is_local_to_function ||
+                    closure_is_in_scope(type))) &&
+                 entity_for_decltype(type) == NULL;
+    *end_traversal = unnameable;
+  }  /* if */
+  return unnameable;
+}  /* check_for_unnameable_closure */
+
+
+static void check_routine_template_arguments(
+                                    an_expr_node_ptr                    expr,
+                                    an_expr_or_stmt_traversal_block_ptr tblock)
+/*
+Check the explicit type arguments of a routine reference for closure types
+that cannot be named where this expression would be emitted.
+*/
+{
+  if (is_routine_node(expr)) {
+    a_routine_ptr         rout = node_routine(expr);
+    a_name_reference_ptr  nrp = name_ref_for_node(expr);
+    a_template_arg_ptr    arg = NULL;
+    long                  count = -1;
+    a_boolean             saved_in_template_argument_list =
+                                                     in_template_argument_list;
+
+    if (nrp != NULL && nrp->is_template_id) {
+      arg = nrp->orig_template_arg_list;
+      if (arg == NULL) arg = rout->template_arg_list;
+      count = nrp->num_template_arguments;
+    } else if (nrp == NULL && rout->expl_template_arg_list_used) {
+      arg = rout->template_arg_list;
+    }  /* if */
+    in_template_argument_list = TRUE;
+    begin_template_arg_list_traversal_simple(arg, &arg);
+    for (long i = 0; arg != NULL && (count < 0 || i < count);
+         advance_to_next_template_arg_simple(&arg), ++i) {
+      if (nrp == NULL && !arg->explicitly_specified) break;
+      if (is_type_templ_arg(arg) &&
+          traverse_type_tree(arg->variant.type, check_for_unnameable_closure,
+                             TTT_TEMPLATE_ARGS | TTT_RETURN_TYPE |
+                             TTT_PARAM_TYPES)) {
+        tblock->result = TRUE;
+        tblock->terminate = TRUE;
+        break;
+      }  /* if */
+    }  /* for */
+    in_template_argument_list = saved_in_template_argument_list;
+  }  /* if */
+}  /* check_routine_template_arguments */
+
+
+static a_boolean type_operator_spelling_is_usable(a_type_ptr type)
+/*
+Return TRUE if the type operator and its operand can be written here.
+*/
+{
+  a_boolean  usable = FALSE;
+  a_type_ptr type_opnd = type->variant.typeref.extra_info->operator_type_arg;
+
+  if (type->suppress_operator) {
+    /* An operator following '(' could be misparsed as an expression. */
+  } else if (is_typeref_kind(type, trk_pack_index)) {
+    usable = TRUE;
+  } else if (type_opnd != NULL) {
+    a_boolean for_all_scopes = FALSE;
+    usable = entity_name_is_accessible(&type_opnd->source_corresp, iek_type,
+                                       /*ignore_context=*/FALSE,
+                                       &for_all_scopes);
+  } else {
+    an_expr_node_ptr expr = decltype_arg(type);
+    /* A function parameter in a nondependent template argument may only
+       be visible at the point of first instantiation. */
+    usable = expr != NULL &&
+             (type->variant.typeref.is_dependent_type_operator ||
+              (!(in_template_argument_list && expr_has_enk_param_ref(expr)) &&
+               !expr_is_unusable(expr)));
+    if (usable && is_typeref_kind(type, trk_is_decltype) &&
+        !type->variant.typeref.is_dependent_type_operator) {
+      /* The expression walk above does not visit the explicit template
+         arguments stored on routine references. */
+      an_expr_or_stmt_traversal_block tblock;
+      clear_expr_or_stmt_traversal_block(&tblock);
+      tblock.process_expr = check_routine_template_arguments;
+      tblock.process_non_dynamic_constants = TRUE;
+      tblock.process_expressions_for_constants = TRUE;
+      tblock.process_template_parameter_constants_and_expressions = TRUE;
+      traverse_expr(expr, &tblock);
+      usable = !tblock.result;
+    }  /* if */
+  }  /* if */
+  return usable;
+}  /* type_operator_spelling_is_usable */
+
+
+static a_boolean can_use_collapsed_reference_spelling(a_type_ptr type)
+/*
+Return TRUE if the base type of a collapsed reference can be emitted as
+written.  Both parts of the declarator must use the same spelling.
+*/
+{
+  a_type_ptr base = type->variant.typeref.extra_info->operator_type_arg;
+  a_type_ptr naming_type = skip_lexical_typerefs(base);
+  a_type_ptr resolved_type = NULL;
+  return typeref_is_type_operator(naming_type, /*include_intrinsics=*/TRUE) ?
+         type_operator_spelling_is_usable(naming_type) :
+         !typedef_is_invisible(naming_type, &resolved_type,
+                               /*suppress_const=*/FALSE, &octl);
+}  /* can_use_collapsed_reference_spelling */
+
+
+static void gen_type_operator(a_type_ptr tp,
+             /* Defaulted: */ a_type_ptr collapsed_reference)
 /*
 Emit a type operator (decltype, etc.) or type builtin construct.  If the
 argument to the construct has associated source sequence entries, the type
@@ -9423,7 +9574,9 @@ source sequence entries were skipped); the source sequence entries
 associated with the argument should be reactivated in such cases.  If the
 operand of the type operator is an unusable expression (because of scope or
 access issues), the result type is put out directly instead of the type
-operator.
+operator.  If collapsed_reference is non-NULL, it records a written
+reference operator to append and the collapsed type to emit if the type
+operator cannot be written.
 */
 {
   a_source_sequence_scan_state saved_state = null_source_sequence_scan_state;
@@ -9478,12 +9631,11 @@ operator.
     activate_delayed_type_definition_sse(tp);
     adv_curr_source_sequence_entry();
   }  /* if */
-  if (tp->suppress_operator) {
-    /* A type operator following a left parenthesis in a function
-       declaration or C-style cast can be misparsed as an expression
-       instead of a type, so use the underlying type directly. */
-    operator_suppressed = TRUE;
-  } else if (is_pack_index) {
+  if (!tp->suppress_operator && !is_pack_index && type_opnd != NULL) {
+    skip_embedded_declarations();
+  }  /* if */
+  operator_suppressed = !type_operator_spelling_is_usable(tp);
+  if (!operator_suppressed && is_pack_index) {
     /* Emit a C++26 type pack-index-specifier:
          type-name ... [ constant-expression ] */
     check_assertion(type_opnd != NULL && expr != NULL);
@@ -9491,80 +9643,41 @@ operator.
     write_tok_str("...[");
     gen_expression(expr);
     write_tok_ch(']');
-  } else if (type_opnd != NULL) {
-    a_boolean for_all_scopes = FALSE;
-    skip_embedded_declarations();
-    if (entity_name_is_accessible(&type_opnd->source_corresp, iek_type,
-                                  /*ignore_context=*/FALSE, &for_all_scopes)) {
-      write_tok_str(name);
-      write_tok_str(left_delim);
-      gen_type(type_opnd);
-      write_tok_str(right_delim);
-    } else {
-      /* The operand is inaccessible.  Just put out the underlying type. */
-      operator_suppressed = TRUE;
-    }  /* if */
-  } else {
-    if (expr == NULL) {
-      /* The operator has neither a type operand nor an expression operand.
-         This can happen when the expression operand is local to a
-         function but the function scope is not currently available
-         because it hasn't been read yet from an IL file, for example.
-         Just put out the underlying type since the operator cannot be
-         reconstructed. */
-      operator_suppressed = TRUE;
-    } else if (in_template_argument_list &&
-               !tp->variant.typeref.is_dependent_type_operator &&
-               expr_has_enk_param_ref(expr)) {
-      /* The expression argument refers to a function parameter but the
-         reference appears in a template argument.  Since template
-         arguments are captured at the point of instantiation but the
-         instance can be referred to later from a context in which the
-         function parameters are not available, such references are not
-         safe.  (References within a template definition to dependent
-         parameters of that template are okay and necessary.)  Just put out
-         the underlying type. */
-      operator_suppressed = TRUE;
-    } else if (!tp->variant.typeref.is_dependent_type_operator &&
-               expr_is_unusable(expr)) {
-      /* The expression involves an inaccessible or out-of-scope name.
-         Just put out the underlying type. */
-      operator_suppressed = TRUE;
-    } else {
-      a_boolean need_parens = is_typeref_kind(tp, trk_is_decltype) &&
+  } else if (!operator_suppressed && type_opnd != NULL) {
+    write_tok_str(name);
+    write_tok_str(left_delim);
+    gen_type(type_opnd);
+    write_tok_str(right_delim);
+  } else if (!operator_suppressed) {
+    a_boolean need_parens = is_typeref_kind(tp, trk_is_decltype) &&
                           !tp->variant.typeref.decltype_expr_not_parenthesized;
-      if (need_parens && msvc_is_generated_code_target) {
-        /* MSVC gets confused by overparenthesizing a dependent decltype
-           operand.  Make sure we only add parentheses if the source had
-           them.  (The decltype_expr_not_parenthesized flag is only set for
-           an unparenthesized operand when the lack of parenthesization
-           makes a difference in the standard interpretation of the
-           designated type.  We need to avoid extra parentheses for MSVC
-           even for cases where they make no difference in the meaning.) */
-        if (!expr->is_parenthesized &&
-            !skip_implicit_steps(expr)->is_parenthesized) {
-          need_parens = FALSE;
-        }  /* if */
-      }  /* if */
-      if (!operator_suppressed) {
-        write_tok_str(name);
-        write_tok_str(left_delim);
-        if (need_parens) {
-          write_tok_ch('(');
-        }  /* if */
-        gen_expression(expr);
-        if (need_parens) {
-          write_tok_ch(')');
-        }  /* if */
-        write_tok_str(right_delim);
+    if (need_parens && msvc_is_generated_code_target) {
+      /* MSVC can reject extra parentheses around a dependent decltype
+         operand.  Retain parentheses only when written in the source. */
+      if (!expr->is_parenthesized &&
+          !skip_implicit_steps(expr)->is_parenthesized) {
+        need_parens = FALSE;
       }  /* if */
     }  /* if */
+    write_tok_str(name);
+    write_tok_str(left_delim);
+    if (need_parens) {
+      write_tok_ch('(');
+    }  /* if */
+    gen_expression(expr);
+    if (need_parens) {
+      write_tok_ch(')');
+    }  /* if */
+    write_tok_str(right_delim);
   }  /* if */
   if (operator_suppressed) {
     /* The operand is inaccessible or otherwise unusable.  Put out the
        resulting type itself instead of reconstituting the operator
        invocation. */
-    gen_type(skip_lexical_typerefs(tp->variant.typeref.type));
+    a_type_ptr result = collapsed_reference != NULL ? collapsed_reference : tp;
+    gen_type(skip_lexical_typerefs(result->variant.typeref.type));
+  } else if (collapsed_reference != NULL) {
+    write_tok_str(collapsed_reference_suffix(collapsed_reference));
   }  /* if */
   if (tp->definition_delayed) {
     /* Restore the source sequence list position. */
@@ -9865,6 +9978,7 @@ elaborated-type-specifier, even if it would be required in some contexts.
   a_boolean              saved_global_qual_emitted = global_qual_emitted;
 #endif /* DEFAULT_RECORD_FORM_OF_NAME_REFERENCE */
 
+  type = skip_cast_type_typeref(type);
   if (is_immediate_class_type(type) &&
       type->variant.class_struct_union.proxy_class) {
     type = class_type_supp(type)->proxy_of_type;
@@ -9920,7 +10034,7 @@ elaborated-type-specifier, even if it would be required in some contexts.
                                 variant.class_struct_union.is_nonreal_class)) {
       /* Alias template specializations do not require a "typename"
          prefix unless they are members of dependent classes. */
-    } else if (is_lexical_typeref(type) &&
+    } else if (is_name_reference_typeref(type) &&
                !(in_prototype_instantiation_context &&
                  skip_lexical_typerefs(type)->
                                              source_corresp.is_class_member)) {
@@ -9947,7 +10061,7 @@ elaborated-type-specifier, even if it would be required in some contexts.
     } else if (typeref_is_type_operator(type, /*include_intrinsics=*/TRUE)) {
       gen_type_operator(type);
 #if DEFAULT_RECORD_FORM_OF_NAME_REFERENCE
-    } else if (is_lexical_typeref(type)) {
+    } else if (is_name_reference_typeref(type)) {
       a_type_ptr         trp = type;
       a_type_ptr         refp = trp->variant.typeref.type;
       a_template_arg_ptr arg_list = NULL;
@@ -10006,6 +10120,13 @@ elaborated-type-specifier, even if it would be required in some contexts.
            nested-name-specifier is given by the trk_name_qualifier's type
            supplement, which might also involve lexical typerefs. */
         a_scope_ptr qual_scope = NULL;
+        a_type_ptr  naming_type = skip_lexical_typerefs(refp);
+        if (naming_type->force_typename_kwd) {
+          /* This path emits the qualifier directly, bypassing the check
+             for the g++ workaround in gen_name. */
+          options |= GN_DEPENDENT;
+          naming_type->force_typename_kwd = FALSE;
+        }  /* if */
         nqp = trp->variant.typeref.extra_info->name_qualifier;
         if (is_class_struct_union_type(refp)) {
           /* Check for and eliminate references to an injected-class-name.
@@ -10046,17 +10167,17 @@ elaborated-type-specifier, even if it would be required in some contexts.
                               elab_type_spec_needed_in_scope(refp, qual_scope);
             }  /* if */
           }  /* if */
-          if (!suppress_typename_kwd && !is_declaration &&
-              options == GN_DEPENDENT) {
-            write_tok_str("typename ");
-            typename_kwd_emitted = TRUE;
-          }  /* if */
           if (use_elab_type_spec || is_declaration) {
+            /* A class-key is required for a hidden tag even if the g++
+               workaround requested "typename". */
             /* The type may be a proxy type, in which case refp will now
                designate the tk_template_param type.  Use the original
                referenced type for determining the tag keyword. */
             write_tok_str(tag_keyword(trp->variant.typeref.type));
             write_space();
+          } else if (!suppress_typename_kwd && options == GN_DEPENDENT) {
+            write_tok_str("typename ");
+            typename_kwd_emitted = TRUE;
           }  /* if */
           if (gen_qualifier_from_typeref(trp)) {
             nqp = trp->variant.typeref.extra_info->name_qualifier;
@@ -10123,6 +10244,7 @@ elaborated-type-specifier, even if it would be required in some contexts.
                                    refp, refp->source_corresp.parent_scope))) {
             write_tok_str(tag_keyword(refp));
             write_space();
+            noqual_options |= GN_SUPPRESS_TYPENAME_KEYWORD;
           }  /* if */
           gen_name(&refp->source_corresp, iek_type, noqual_options,
                    /*need_closing_paren=*/NULL);
@@ -10318,7 +10440,12 @@ Routine to be called by the il_to_str routines to output a name.
   /* Types and variables get handled specially; everything else goes
      through the normal gen_name. */
   if (kind == iek_type) {
-    gen_type_reference((a_type_ptr)entry);
+    a_type_ptr type = (a_type_ptr)entry;
+    if (type_has_collapsed_reference_spelling(type)) {
+      gen_type_with_reference_spelling(type, /*c_style=*/FALSE);
+    } else {
+      gen_type_reference(type);
+    }  /* if */
   } else if (kind == iek_variable) {
     gen_variable_name((a_variable_ptr)entry);
   } else {
@@ -14389,7 +14516,7 @@ this one is such a continuation.
       if ((friend_decl || type_is(type, tk_typeref)) &&
           sec_decl != NULL && sec_decl->declared_type != NULL &&
           type_is(sec_decl->declared_type, tk_typeref) &&
-          is_lexical_typeref(sec_decl->declared_type)) {
+          is_name_reference_typeref(sec_decl->declared_type)) {
         /* A friend declaration or a secondary declaration of a typedef: use
            the declared type. */
         gen_type_reference(sec_decl->declared_type,
@@ -15736,6 +15863,43 @@ Return TRUE if the given expression will be put out as a braced-init-list.
 }  /* expr_is_braced_init_list */
 
 
+static void gen_type_with_reference_spelling(a_type_ptr type,
+                                             a_boolean  c_style)
+/*
+Emit type, including the written reference suffix of a collapsed
+reference when its base type can also be written.
+*/
+{
+  if (type_has_collapsed_reference_spelling(type)) {
+    a_type_ptr base_type = type->variant.typeref.extra_info->operator_type_arg;
+    a_type_ptr naming_type = skip_lexical_typerefs(base_type);
+    a_type_ptr resolved_type = NULL;
+    if (typeref_is_type_operator(naming_type, /*include_intrinsics=*/TRUE)) {
+      a_boolean saved_suppress = naming_type->suppress_operator;
+      if (c_style && typeref_is_type_transforming_intrinsic(naming_type)) {
+        /* An intrinsic after '(' can be parsed as an expression. */
+        naming_type->suppress_operator = TRUE;
+      }  /* if */
+      gen_type_operator(naming_type, type);
+      naming_type->suppress_operator = saved_suppress;
+    } else if (typedef_is_invisible(naming_type, &resolved_type,
+                                    /*suppress_const=*/FALSE, &octl)) {
+      /* The fallback already incorporates reference collapsing.  The
+         omitted typedef must not carry the g++ workaround to its next use. */
+      naming_type->force_typename_kwd = FALSE;
+      gen_type(type->variant.typeref.type);
+    } else {
+      /* gen_type could expand the typedef and emit a reference operator
+         before the written suffix.  The typedef itself is visible here. */
+      gen_type_reference(base_type);
+      write_tok_str(collapsed_reference_suffix(type));
+    }  /* if */
+  } else {
+    gen_type(type);
+  }  /* if */
+}  /* gen_type_with_reference_spelling */
+
+
 static void gen_cast(a_type_ptr type)
 /*
 Generate an old-style cast to the indicated type.
@@ -15744,7 +15908,7 @@ Generate an old-style cast to the indicated type.
   a_boolean type_operators_suppressed =
                                      set_type_operator_suppression(type, TRUE);
   m_write_tok_ch('(');
-  gen_type(type);
+  gen_type_with_reference_spelling(type, /*c_style=*/TRUE);
   m_write_tok_ch(')');
   if (type_operators_suppressed) {
     (void)set_type_operator_suppression(type, FALSE);
@@ -15759,7 +15923,10 @@ is an old-style cast, but a new-style cast will be put out if flags like
 is_reinterpret_cast indicate it.
 */
 {
-  a_type_ptr            dest_type = expr->type;
+  a_type_ptr            dest_type = skip_cast_type_typeref(expr->type);
+  a_type_ptr            cast_type =
+                 is_glvalue_node(expr) ? expr->type : expr->orig_lvalue_type;
+  a_type_ptr            written_type = NULL;
   an_expr_operator_kind op = expr->variant.operation.kind;
   an_expr_node_ptr      operand_1 = expr->variant.operation.operands;
   a_type                ref_type;
@@ -15784,6 +15951,15 @@ is_reinterpret_cast indicate it.
        different from that of its conversion operator. */
     operand_1->keep_as_cast_for_cp_gen_be = TRUE;
   }  /* if */
+  if (cast_type != NULL && is_cast_type_typeref(cast_type)) {
+    written_type = cast_type->variant.typeref.extra_info->operator_type_arg;
+  }  /* if */
+  if (written_type != NULL && standalone_identical_types(written_type,
+                                                         dest_type)) {
+    /* A copy whose destination type has changed cannot use the spelling
+       retained from the original cast. */
+    dest_type = written_type;
+  }  /* if */
   /* Skip any implicit steps for a base or derived class cast. */
   while (is_operation_node(operand_1) &&
          operand_1->variant.operation.implicit_step_of_explicit_cast) {
@@ -15805,7 +15981,11 @@ is_reinterpret_cast indicate it.
     new_cast_keyword = "dynamic_cast";
   }  /* if */
   if (gcc_is_generated_code_target && in_prototype_instantiation_context) {
-    a_type_ptr tp = skip_lexical_typerefs(dest_type);
+    a_type_ptr tp = dest_type;
+    if (type_has_collapsed_reference_spelling(tp)) {
+      tp = tp->variant.typeref.extra_info->operator_type_arg;
+    }  /* if */
+    tp = skip_lexical_typerefs(tp);
     while (type_is(tp, tk_pointer) || type_is(tp, tk_array)) {
       if (type_is(tp, tk_pointer)) {
         tp = skip_typerefs_not_typedefs(type_pointed_to(tp));
@@ -15834,7 +16014,7 @@ is_reinterpret_cast indicate it.
     /* Use a new-style cast. */
     write_tok_str(new_cast_keyword);
     write_tok_str("< ");
-    gen_type(dest_type);
+    gen_type_with_reference_spelling(dest_type, /*c_style=*/FALSE);
     write_tok_str(">(");
     gen_expression(operand_1);
     write_tok_ch(')');
@@ -21499,7 +21679,7 @@ Generate code for a class member or nonmember using-declaration.
         write_tok_str("using ");
       }  /* if */
 #endif /* USING_DECLARATIONS_IN_GENERATED_CODE */
-      if (is_lexical_typeref(class_type)) {
+      if (is_name_reference_typeref(class_type)) {
         /* Use the qualification and/or template arguments from the
            original source form. */
         a_boolean typename_emitted = FALSE;
@@ -21800,7 +21980,7 @@ Generate code for an instantiation directive.
           /* Allow qualified names in instantiation directives. */
           class_type->has_been_declared = TRUE;
           if (idp->declared_type != NULL &&
-              is_lexical_typeref(idp->declared_type)) {
+              is_name_reference_typeref(idp->declared_type)) {
             gen_type_reference(idp->declared_type,
                                /*suppress_typename_kwd=*/TRUE,
                                /*is_declaration=*/TRUE);
@@ -23493,7 +23673,7 @@ output_functional_notation_cast_arguments:
       write_tok_ch('(');
       closing_parens_needed++;
       if (dip->kind == (a_dynamic_init_kind)dik_constructor &&
-          !(is_lexical_typeref(init_entity_type))) {
+          !(is_name_reference_typeref(init_entity_type))) {
         /* Avoid type qualifiers, which would potentially cause problems. */
         gen_cast(skip_typerefs_not_typedefs(init_entity_type));
       } else {
@@ -26944,6 +27124,8 @@ Initialize for the C++/C-generating back end.
   octl.output_expression = f_gen_expression;
   octl.output_name_reference = gen_name_from_name_reference;
   octl.output_attributes = gen_attributes;
+  octl.can_use_collapsed_reference_spelling =
+                                      can_use_collapsed_reference_spelling;
   if (!gen_edg_special_types) {
     /* If generating the builtin table, emit all typedefs. */
     octl.is_typedef_invisible = is_typedef_invisible_in_cp_gen_be;
