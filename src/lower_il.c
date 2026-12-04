@@ -15088,6 +15088,7 @@ __builtin_is_pointer_interconvertible_with_class.
                    op = expr->variant.builtin_operation.kind;
   a_type_ptr       class_type;
   an_expr_node_ptr pm;
+  a_boolean        gnu_rules;
 
   if (op == bok_is_pointer_interconvertible_with_class) {
     check_assertion(args != NULL &&
@@ -15105,10 +15106,26 @@ __builtin_is_pointer_interconvertible_with_class.
   }  /* if */
   check_assertion(is_or_was_ptr_to_data_member_type(pm->type) ||
                   is_or_was_ptr_to_member_function_type(pm->type));
+  gnu_rules = op == bok_builtin_is_pointer_interconvertible_with_class;
   if (is_or_was_ptr_to_member_function_type(pm->type) ||
-      !class_symbol_supp(symbol_for(class_type))->standard_layout) {
-    /* Non-standard-layout classes or pointer-to-member functions always
-       elicit a "false" result.  Replace the call with "(pm, 0)". */
+      (!class_symbol_supp(symbol_for(class_type))->standard_layout &&
+       !(gnu_rules && is_union_type(class_type))) ||
+      !is_pointer_interconvertible_member(
+                         class_type, (a_field_ptr)NULL,
+                         pm_member_type(get_underlying_type(pm->type)),
+                         gnu_rules)) {
+    /* Non-standard-layout classes (including unions, except for the GNU
+       builtin, which follows g++) or pointer-to-member functions always
+       elicit a "false" result.  So does a member type that is not the type
+       of any member pointer-interconvertible with the object (e.g., the
+       type of an empty [[no_unique_address]] member that is not the first
+       member, which can have a zero offset nevertheless).  Replace the call
+       with "(pm, 0)".  Otherwise, only the offset is known at run time, so
+       a member at offset zero that is not pointer-interconvertible with the
+       object gives "true" if a member of the same type is (e.g., the second
+       member of an anonymous struct in a union, after an empty
+       [[no_unique_address]] member).  That is what g++ does for the GNU
+       builtin even for a constant pointer to member. */
     a_constant_ptr zero_con = alloc_constant((a_constant_repr_kind)ck_integer);
     make_zero_of_proper_type(expr->type, zero_con);
     overwrite_node(expr, make_comma_node(pm,

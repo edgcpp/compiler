@@ -1,0 +1,22 @@
+fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_diagnostics --c++20 Test_name.c
+"Test_name.c", line 12: error: static assertion failed
+  static_assert(pointer_interconvertible_base_of<A, B>);  // { dg-error "assert" }
+  ^
+
+"Test_name.c", line 20: error: static assertion failed
+  static_assert(pointer_interconvertible_base_of<C, D>);  // { dg-error "assert" }
+  ^
+
+"Test_name.c", line 25: error: static assertion failed
+  static_assert(pointer_interconvertible_base_of<E, G>);  // { dg-error "assert" }
+  ^
+
+"Test_name.c", line 28: error: static assertion failed
+  static_assert(pointer_interconvertible_base_of<H, H>);  // { dg-error "assert" }
+  ^
+
+"Test_name.c", line 30: error: static assertion failed
+  static_assert(pointer_interconvertible_base_of<A, int>);  // { dg-error "assert" }
+  ^
+
+5 errors detected in the compilation of "Test_name.c".

@@ -10411,6 +10411,9 @@ additional error checking is performed here.
       a_type_ptr class_type =
                           type2->variant.ptr_to_member.class_of_which_a_member;
       a_constant_ptr pmcon = NULL;
+      a_field_ptr    field;
+      a_boolean      gnu_rules =
+                    op == bok_builtin_is_pointer_interconvertible_with_class;
       if (!is_constant_node(pm_arg) ||
           !constant_is(node_constant(pm_arg), ck_ptr_to_member)) {
         /* Can't fold if the argument isn't constant. */
@@ -10421,16 +10424,34 @@ additional error checking is performed here.
         result = FALSE;
       } else if ((pmcon = node_constant(pm_arg),
                   pmcon->variant.ptr_to_member.is_function_ptr ||
-                  pmcon->variant.ptr_to_member.variant.field == NULL ||
-                  pmcon->variant.ptr_to_member.variant.field->offset != 0 ||
-                  (!is_union_type(class_type) &&
-                   (!class_symbol_supp(symbol_for(class_type))->
+                  (field = pmcon->variant.ptr_to_member.variant.field,
+                   field == NULL) ||
+                  (gnu_rules ? !is_union_type(type1) &&
+                               !class_symbol_supp(symbol_for(type1))->
+                                                             standard_layout
+                             : !class_symbol_supp(symbol_for(class_type))->
                                                              standard_layout ||
-                   !class_symbol_supp(symbol_for(type1))->standard_layout)))) {
-        /* Non-standard-layout classes and pointer-to-member functions
-           elicit a "false" result.  If a field is designated but its
-           offset is not zero, its address is not "interconvertible"
-           with that of its parent object. */
+                               !class_symbol_supp(symbol_for(type1))->
+                                                           standard_layout) ||
+                  !is_pointer_interconvertible_member(
+                            type1, gnu_rules ? (a_field_ptr)NULL : field,
+                            pm_member_type(type2), gnu_rules) ||
+                  !field_is_at_offset_zero(field))) {
+        /* Non-standard-layout classes (including unions) and
+           pointer-to-member functions elicit a "false" result
+           ([meta.member]).  Otherwise, the object must be
+           pointer-interconvertible with the designated member: it is the
+           first non-static data member, or a member of a union.  Having the
+           same address (e.g., an empty [[no_unique_address]] member) is not
+           enough, but it is necessary (e.g., a leading unnamed bit-field
+           puts the first member at a nonzero offset).  (The base class
+           subobjects of a standard-layout class are at offset zero, so a
+           conversion of the pointer to member does not change its offset.)
+           The GNU builtin follows g++ instead, which treats any union as if
+           it were standard-layout, and checks only that a member of the same
+           type is pointer-interconvertible with the object, in addition to
+           the zero offset (that is all the information available when the
+           pointer to member is not a constant). */
         result = FALSE;
       } else {
         result = TRUE;
