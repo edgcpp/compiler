@@ -2390,7 +2390,23 @@ STATIC_THREAD an_input_stack_entry_ptr
 			   directives. */
 STATIC_THREAD FILE
 		*curr_input_stream;
-			/* The currently active source input stream. */
+			/* The currently active source input stream.  NULL
+			   if the current input file has been read into
+			   memory (see curr_input_buffer). */
+STATIC_THREAD a_const_char
+		*curr_input_buffer;
+			/* If the current input file has been read into
+			   memory, the buffer holding its contents (the buffer
+			   field of base_ise); otherwise NULL. */
+STATIC_THREAD a_const_char
+		*curr_input_buffer_ptr;
+			/* If curr_input_buffer is not NULL, the position
+			   in it of the next character to be read; otherwise
+			   NULL. */
+STATIC_THREAD a_const_char
+		*curr_input_buffer_end;
+			/* If curr_input_buffer is not NULL, the end of
+			   its contents; otherwise NULL. */
 STATIC_THREAD a_boolean
 		eof_read_on_curr_input_stream;
 			/* TRUE if end of file has been reached on the
@@ -2410,10 +2426,52 @@ STATIC_THREAD a_getc_source_state
 
 /*
 getc-like macro that fetches a character from the current input file.
-Converts UTF-16 to UTF-8 in configurations that support that.
+Converts UTF-16 to UTF-8 in configurations that support that.  When the
+file has been read into memory, the character is taken from the buffer;
+the comparison is FALSE at the end of the buffer and when the file is not
+in memory (both pointers are then NULL).
 */
-#define getc_curr_input_stream() \
-  (getc_source(curr_input_stream, curr_file_getc_source_state))
+#define getc_curr_input_stream()                              \
+  (curr_input_buffer_ptr != curr_input_buffer_end             \
+     ? (int)(unsigned char)*curr_input_buffer_ptr++           \
+     : getc_curr_input_stream_unbuffered())
+
+
+static int getc_curr_input_stream_unbuffered(void)
+/*
+Called by getc_curr_input_stream when no character is available from the
+buffer for the current input file.  Return EOF if the file was read into
+memory (i.e., the end of the buffer was reached), or else read the next
+character from the file.
+*/
+{
+  int ch;
+
+  if (curr_input_buffer != NULL) {
+    ch = EOF;
+  } else {
+    ch = getc_source(curr_input_stream, curr_file_getc_source_state);
+  }  /* if */
+  return ch;
+}  /* getc_curr_input_stream_unbuffered */
+
+
+static long curr_input_file_position(void)
+/*
+Return the position in the current input file (i.e., the actual file,
+base_ise) of the next character to be read, like ftell.
+*/
+{
+  long position;
+
+  if (curr_input_buffer != NULL) {
+    position = base_ise->buffer_file_position +
+               (long)(curr_input_buffer_ptr - curr_input_buffer);
+  } else {
+    position = ftell(curr_input_stream);
+  }  /* if */
+  return position;
+}  /* curr_input_file_position */
 
 
 /*
@@ -8066,6 +8124,62 @@ the number of times that the file appears there.
 }  /* look_for_file_on_input_stack */
 
 
+static void read_curr_input_file_into_memory(void)
+/*
+The file of the current input stack entry (curr_ise->file) has just been
+opened and positioned after any byte order mark.  Unless the file is stdin
+or is UTF-16 encoded (it is then converted to UTF-8 as it is read), or its
+size cannot be determined or is zero (some pseudo-files report a size of
+zero but have contents when read), read the rest of the file into a buffer
+and close the file, so that the file is scanned from memory.  Set the buffer
+fields of curr_ise and the variables describing the current input buffer.
+*/
+{
+  curr_ise->buffer = NULL;
+  curr_ise->buffer_size = 0;
+  curr_ise->buffer_end = NULL;
+  curr_ise->buffer_position = NULL;
+  curr_ise->buffer_file_position = 0;
+#if READ_SOURCE_FILES_INTO_MEMORY
+  if (curr_ise->file != stdin &&
+      (int)curr_ise->unicode_source_kind < (int)usk_utf16LE) {
+    FILE *file = curr_ise->file;
+    long start = ftell(file);
+    long end = -1;
+    if (start >= 0 && fseek(file, 0L, SEEK_END) == 0) {
+      end = ftell(file);
+      if (fseek(file, start, SEEK_SET) != 0) {
+        /* The file cannot be repositioned, so it can be read neither from
+           memory nor as a stream. */
+        an_open_file_result open_result;
+        clear_open_file_result(&open_result);
+        file_open_error(es_catastrophe, ec_source, curr_ise->full_name,
+                        &open_result);
+      }  /* if */
+    }  /* if */
+    if (start >= 0 && end > start) {
+      sizeof_t size = (sizeof_t)(end - start);
+      char     *buffer = alloc_general(size + 1);
+      /* If fewer characters can be read than expected (e.g., because of
+         a read error), treat the end of those that could be read as the
+         end of the file, as is done when reading the file as a stream. */
+      size_t   num_read = fread(buffer, 1, size_t_arg(size), file);
+      buffer[num_read] = '\0';
+      curr_ise->buffer = buffer;
+      curr_ise->buffer_size = size + 1;
+      curr_ise->buffer_end = buffer + num_read;
+      curr_ise->buffer_file_position = start;
+      (void)fclose(file);
+      curr_ise->file = NULL;
+    }  /* if */
+  }  /* if */
+#endif /* READ_SOURCE_FILES_INTO_MEMORY */
+  curr_input_buffer = curr_ise->buffer;
+  curr_input_buffer_ptr = curr_ise->buffer;
+  curr_input_buffer_end = curr_ise->buffer_end;
+}  /* read_curr_input_file_into_memory */
+
+
 void push_input_stack(
 		FILE     			*new_input_file,
                 a_const_char			*name_as_written,
@@ -8144,11 +8258,15 @@ used to find this file.
       base_ise = curr_ise;
     }  /* if */
   }  /* if */
-  /* If the maximum number of files has already been opened, close the
-     top-most file in the input stack after remembering its current
-     position for later re-opening.  This prevents hogging of system
-     resources, and works efficiently for moderate nesting depths. */
-  if (depth_input_stack >= MAX_INCLUDE_FILES_OPEN_AT_ONCE) {
+  if (curr_input_buffer != NULL) {
+    /* The current file is in memory; remember where to resume reading
+       it. */
+    curr_ise->buffer_position = curr_input_buffer_ptr;
+  } else if (depth_input_stack >= MAX_INCLUDE_FILES_OPEN_AT_ONCE) {
+    /* If the maximum number of files has already been opened, close the
+       top-most file in the input stack after remembering its current
+       position for later re-opening.  This prevents hogging of system
+       resources, and works efficiently for moderate nesting depths. */
     curr_ise->position = ftell(curr_ise->file);
     (void)fclose(curr_ise->file);
     curr_ise->file = NULL;
@@ -8171,12 +8289,14 @@ used to find this file.
   curr_ise->line_number = 0;
   curr_ise->position    = 0;
   curr_ise->actual_line = 0;
-  /* Update other variables describing the current state. */
-  eof_read_on_curr_input_stream = FALSE;
-  curr_input_stream = curr_ise->file;
+  curr_ise->unicode_source_kind = unicode_source_kind;
   /* Save the "display" form of the name and the full name. */
   curr_ise->full_name = full_file_name;
   curr_ise->file_name = display_name;
+  read_curr_input_file_into_memory();
+  /* Update other variables describing the current state. */
+  eof_read_on_curr_input_stream = FALSE;
+  curr_input_stream = curr_ise->file;
   curr_ise->dir_name = gs_directory_of(full_file_name);
   curr_ise->dir_entry = dir_entry;
   curr_ise->is_include_file = is_include_file;
@@ -8188,7 +8308,6 @@ used to find this file.
 				      any_tokens_fetched_from_curr_input_file;
   curr_ise->is_preinclude = is_preinclude;
   curr_ise->do_not_advance_past_end_of_file = preinclude_macros;
-  curr_ise->unicode_source_kind = unicode_source_kind;
 #if UNICODE_SOURCE_SUPPORTED
   curr_file_unicode_source_kind = unicode_source_kind;
   clear_getc_source_state(&curr_file_getc_source_state, unicode_source_kind);
@@ -8497,9 +8616,18 @@ at the next level down.
     }  /* if */
   }  /* if */
 #endif /* INSTANTIATION_BY_IMPLICIT_INCLUSION */
-  /* Close the current input file. */
-  (void)fclose(curr_input_stream);
+  /* Close the current input file, or free its contents if it was read into
+     memory. */
+  if (curr_ise->buffer != NULL) {
+    free_general(curr_ise->buffer, curr_ise->buffer_size);
+    curr_ise->buffer = NULL;
+  } else {
+    (void)fclose(curr_input_stream);
+  }  /* if */
   curr_ise->file = NULL;
+  curr_input_buffer = NULL;
+  curr_input_buffer_ptr = NULL;
+  curr_input_buffer_end = NULL;
   eof_read_on_curr_input_stream = FALSE;
   at_end_of_source_file = FALSE;
   /* If preprocessing output is being generated, force out the previous
@@ -8559,7 +8687,13 @@ at the next level down.
 #endif /* INSTANTIATION_BY_IMPLICIT_INCLUSION */
     curr_ise = &input_stack[depth_input_stack];
     base_ise = curr_ise;
-    if (curr_ise->file == NULL) {
+    if (curr_ise->buffer != NULL) {
+      /* The file was read into memory.  Resume reading where we left
+         off. */
+      curr_input_buffer = curr_ise->buffer;
+      curr_input_buffer_ptr = curr_ise->buffer_position;
+      curr_input_buffer_end = curr_ise->buffer_end;
+    } else if (curr_ise->file == NULL) {
       an_open_file_result	open_result;
 #if DEBUG
       if (debug_level >= 2) {
@@ -9580,7 +9714,7 @@ literals in C++11.
       base_ise->next_index_point = update_file_index(
                                         base_ise->assoc_actual_il_file,
                                         base_ise->actual_line,
-                                        ftell(base_ise->file) - 1);
+                                        curr_input_file_position() - 1);
     }  /* if */
     /* Read characters until the newline indicating end of line. */
     /* Every attempt is made to make this FAST, since every character of
@@ -9884,7 +10018,7 @@ line_loop:
     base_ise->next_index_point = update_file_index(
                                         base_ise->assoc_actual_il_file,
                                         base_ise->actual_line,
-                                        ftell(base_ise->file) - 1);
+                                        curr_input_file_position() - 1);
   }  /* if */
   /* Check for an empty line. */
   if (ch == '\n') {
@@ -31215,6 +31349,9 @@ done to determine whether a precompiled header may be used.
   at_end_of_source_file = FALSE;
   /* Static variables in lexical.c: */
   curr_input_stream = NULL;
+  curr_input_buffer = NULL;
+  curr_input_buffer_ptr = NULL;
+  curr_input_buffer_end = NULL;
   eof_read_on_curr_input_stream = FALSE;
   after_end_of_all_source = FALSE;
   init_do_not_put_curr_line_in_pp_output = TRUE;
@@ -31430,7 +31567,8 @@ the point at which the compilation was terminated.
   int	depth;
 
   if (input_stack != NULL) {
-    /* Close any files on the input stack that are currently open. */
+    /* Close any files on the input stack that are currently open, and free
+       the contents of those that were read into memory. */
     for (depth = depth_input_stack; depth >= 0; --depth) {
       an_input_stack_entry_ptr ise = &input_stack[depth];
       if (ise->cloned_for_line_directive) {
@@ -31439,9 +31577,16 @@ the point at which the compilation was terminated.
         ise->file = NULL;
       } else {
         close_file_if_open(&ise->file);
+        if (ise->buffer != NULL) {
+          free_general(ise->buffer, ise->buffer_size);
+        }  /* if */
       }  /* if */
+      ise->buffer = NULL;
     }  /* for */
   }  /* if */
+  curr_input_buffer = NULL;
+  curr_input_buffer_ptr = NULL;
+  curr_input_buffer_end = NULL;
   /* Make sure we don't go through the loop above if this routine is called
      again before input_stack has been reset. */
   depth_input_stack = -1;

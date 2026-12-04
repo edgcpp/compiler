@@ -8984,6 +8984,11 @@ file.
 #else /* !defined(READ_CPPCLI_PORTABLE_ASSEMBLIES) */
   comment_undefined_macro_name(READ_CPPCLI_PORTABLE_ASSEMBLIES);
 #endif /* defined(READ_CPPCLI_PORTABLE_ASSEMBLIES) */
+#if defined(READ_SOURCE_FILES_INTO_MEMORY)
+  define_numeric_valued_macro(READ_SOURCE_FILES_INTO_MEMORY);
+#else /* !defined(READ_SOURCE_FILES_INTO_MEMORY) */
+  comment_undefined_macro_name(READ_SOURCE_FILES_INTO_MEMORY);
+#endif /* defined(READ_SOURCE_FILES_INTO_MEMORY) */
 #if defined(READ_SOURCE_IN_BINARY_MODE_FOR_MSDOS)
   define_numeric_valued_macro(READ_SOURCE_IN_BINARY_MODE_FOR_MSDOS);
 #else /* !defined(READ_SOURCE_IN_BINARY_MODE_FOR_MSDOS) */

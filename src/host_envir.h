@@ -273,7 +273,9 @@ optimization settings.
 The number of include files that may be opened at any given time.
 After include nesting gets this deep, the same file will be re-opened
 for all other include files.  The primary source file is not included
-in this count.
+in this count.  This applies only to files that are read one character
+at a time: a file read into memory (see READ_SOURCE_FILES_INTO_MEMORY) is
+closed once it has been read.
 */
 #ifndef MAX_INCLUDE_FILES_OPEN_AT_ONCE
 #define MAX_INCLUDE_FILES_OPEN_AT_ONCE 8
@@ -2023,6 +2025,24 @@ position when it's at the beginning of a set of zero-length lines
 #define CONTROL_Z (0x1a)
 #define IGNORE_CARRIAGE_RETURN_IN_SOURCE TRUE
 #endif /* READ_SOURCE_IN_BINARY_MODE_FOR_MSDOS */
+
+/*
+Flag that is TRUE if each source file (other than stdin and UTF-16 encoded
+files) should be read into memory in its entirety when it is opened, and
+then scanned from memory, rather than read one character at a time.  The
+file is closed once it has been read.  The file positions recorded for
+rereading source lines in diagnostics are then computed from the position
+in the buffer, which requires that the bytes read be the bytes in the file,
+i.e., that source files not be read in a text mode that translates line
+terminators.
+*/
+#ifndef READ_SOURCE_FILES_INTO_MEMORY
+#if __MICROSOFT_OS__ && !READ_SOURCE_IN_BINARY_MODE_FOR_MSDOS
+#define READ_SOURCE_FILES_INTO_MEMORY FALSE
+#else /* !(__MICROSOFT_OS__ && !READ_SOURCE_IN_BINARY_MODE_FOR_MSDOS) */
+#define READ_SOURCE_FILES_INTO_MEMORY TRUE
+#endif /* __MICROSOFT_OS__ && !READ_SOURCE_IN_BINARY_MODE_FOR_MSDOS */
+#endif /* ifndef READ_SOURCE_FILES_INTO_MEMORY */
 
 /*
 Test a character to see if it is an end-of-file character.
