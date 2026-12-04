@@ -30837,6 +30837,7 @@ previously-scanned braced initializer.
       dip->is_explicit_cast = TRUE;
       dip->is_braced_initializer = TRUE;
       if (is_auto_cast) {
+        temp_expr->is_auto_cast = TRUE;
         dip->is_auto_cast = TRUE;
         skip_constexpr_init_folding(dip)->is_auto_cast = TRUE;
       }  /* if */
@@ -30845,6 +30846,11 @@ previously-scanned braced initializer.
         dip->variant.constant.ptr->explicit_cast_applied = TRUE;
       }  /* if */
       temp_expr->variant.init.source.type = type_cast_to;
+    } else if (is_auto_cast && temp_expr != NULL &&
+               is_operation_node(expr) &&
+               (node_operator_is(expr, eok_cast) ||
+                node_operator_is(expr, eok_bool_cast))) {
+      expr->is_auto_cast = TRUE;
     }  /* if */
     if (is_rvalue_reference_type(type_cast_to) &&
         !is_function_type(type_pointed_to(type_cast_to)) &&
@@ -31706,9 +31712,15 @@ have_result:
       dip = expr->variant.init.dynamic_init;
       if (is_auto_cast && dip->is_explicit_cast &&
           expr != orig_operand_expression) {
+        expr->is_auto_cast = TRUE;
         dip->is_auto_cast = TRUE;
         skip_constexpr_init_folding(dip)->is_auto_cast = TRUE;
       }  /* if */
+    } else if (is_auto_cast && expr != orig_operand_expression &&
+               is_operation_node(expr) &&
+               (node_operator_is(expr, eok_cast) ||
+                node_operator_is(expr, eok_bool_cast))) {
+      expr->is_auto_cast = TRUE;
     }  /* if */
   }  /* if */
   set_operand_position(result, start_position, &end_position, start_position);

@@ -1,0 +1,103 @@
+edg-first-stage-il -DTEST_NUMBER=1 --il_display --no_il_lower --c++23 Test_name.c
+func-scope expr-node#1
+type:                    file-scope type#1: int
+is_auto_cast:            TRUE
+kind:                    enk_operation
+operation.kind:          eok_cast
+
+func-scope expr-node#2
+type:                    file-scope type#1: int
+is_brace_notation_cast:  TRUE
+is_auto_cast:            TRUE
+kind:                    enk_operation
+operation.kind:          eok_cast
+
+func-scope expr-node#3
+type:                    file-scope type#2: bool
+is_auto_cast:            TRUE
+kind:                    enk_operation
+operation.kind:          eok_bool_cast
+
+func-scope expr-node#4
+type:                    file-scope type#3: int *
+is_auto_cast:            TRUE
+kind:                    enk_operation
+operation.kind:          eok_cast
+
+func-scope expr-node#5
+type:                    file-scope type#1: int
+kind:                    enk_operation
+operation.kind:          eok_cast
+
+func-scope expr-node#6
+type:                    file-scope type#1: int
+is_auto_cast:            TRUE
+kind:                    enk_operation
+operation.kind:          eok_cast
+
+func-scope expr-node#7
+type:                    file-scope type#1: int
+is_brace_notation_cast:  TRUE
+is_auto_cast:            TRUE
+kind:                    enk_operation
+operation.kind:          eok_cast
+
+func-scope expr-node#8
+type:                    file-scope type#1: int
+is_brace_notation_cast:  TRUE
+kind:                    enk_operation
+operation.kind:          eok_cast
+
+func-scope dynamic-init#1
+variable:                func-scope variable#1: s1
+is_explicit_cast:        TRUE
+is_auto_cast:            TRUE
+kind:                    dik_constructor
+
+func-scope dynamic-init#2
+variable:                func-scope variable#2: s2
+is_explicit_cast:        TRUE
+is_braced_initializer:   TRUE
+is_auto_cast:            TRUE
+kind:                    dik_constructor
+
+func-scope dynamic-init#3
+variable:                func-scope variable#3: s3
+is_explicit_cast:        TRUE
+kind:                    dik_constructor
+
+func-scope dynamic-init#4
+is_explicit_cast:        TRUE
+is_auto_cast:            TRUE
+kind:                    dik_constructor
+
+func-scope expr-node#9
+type:                    file-scope type#4: S
+is_auto_cast:            TRUE
+kind:                    enk_temp_init
+dynamic_init:            func-scope dynamic-init#4
+
+func-scope dynamic-init#5
+is_explicit_cast:        TRUE
+is_braced_initializer:   TRUE
+is_auto_cast:            TRUE
+kind:                    dik_constructor
+
+func-scope expr-node#10
+type:                    file-scope type#4: S
+is_brace_notation_cast:  TRUE
+is_auto_cast:            TRUE
+kind:                    enk_temp_init
+dynamic_init:            func-scope dynamic-init#5
+
+func-scope dynamic-init#6
+is_explicit_cast:        TRUE
+is_braced_initializer:   TRUE
+kind:                    dik_constructor
+
+func-scope expr-node#11
+type:                    file-scope type#4: S
+is_brace_notation_cast:  TRUE
+kind:                    enk_temp_init
+dynamic_init:            func-scope dynamic-init#6
+
