@@ -18509,6 +18509,11 @@ successful folding.
       check_constexpr = TRUE;
     }  /* if */
     if (fold_constexpr &&
+#if MICROSOFT_EXTENSIONS_ALLOWED
+        (ctor_routine->is_consteval ||
+         !current_init_needs_dynamic_imported_vtable(
+                                             parent_class_of(ctor_routine))) &&
+#endif /* MICROSOFT_EXTENSIONS_ALLOWED */
         (ctor_routine->is_constexpr || ctor_routine->is_consteval)) {
       a_constant_ptr folded_con = local_constant();
       check_assertion(pos != NULL);
