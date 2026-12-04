@@ -1,0 +1,12 @@
+[GH #656]
+Skipped destructor calls during constant evaluation
+
+Previously, when many live objects caused the constant evaluator's storage
+stack to grow, it could lose track of pending destructor calls.  This could
+produce an incorrect constant value or fail to diagnose a non-constant
+expression.  Growing the stack could also cause the front end to retain memory
+used for large objects after it was no longer needed.
+
+With the changes for GH #368 (not in a release), losing track of those
+destructor calls could even cause the front end to segfault during constant
+evaluation, for example when initializing an aggregate.
