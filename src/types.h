@@ -1026,6 +1026,11 @@ extern a_base_class_ptr find_base_class_of(a_type_ptr derived_class,
                                            a_type_ptr base_class);
 extern a_base_class_ptr find_direct_base_class_of(a_type_ptr  derived_class,
                                                   a_type_ptr  base_class_type);
+extern a_boolean is_pointer_interconvertible_member(a_type_ptr  class_type,
+                                                    a_field_ptr field,
+                                                    a_type_ptr  member_type,
+                                                    a_boolean   gnu_rules);
+extern a_boolean field_is_at_offset_zero(a_field_ptr field);
 extern a_boolean is_same_class_or_base_class_thereof(a_type_ptr class_1,
                                                      a_type_ptr class_2);
 extern a_boolean same_or_related_class_types(a_type_ptr type_1,
