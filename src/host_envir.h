@@ -2353,6 +2353,23 @@ be TRUE.
 #endif /* USE_MMAP_FOR_MODULES && !USE_MMAP_FOR_MEMORY_REGIONS */
 
 /*
+USE_HUGE_PAGES_FOR_MEMORY_REGIONS is TRUE if the blocks of memory regions
+should be carved out of large chunks of memory that the host is asked to back
+with (transparent) huge pages, instead of being allocated one by one with
+malloc.  This greatly reduces the number of page faults taken while the
+memory regions grow.  It does not apply when precompiled header processing is
+required (in which case memory region blocks are allocated by other means).
+By default, it is TRUE on Linux (except for standalone utility programs).
+*/
+#ifndef USE_HUGE_PAGES_FOR_MEMORY_REGIONS
+#if defined(__linux__) && !STANDALONE_UTILITY_PROGRAM
+#define USE_HUGE_PAGES_FOR_MEMORY_REGIONS TRUE
+#else /* !(defined(__linux__) && !STANDALONE_UTILITY_PROGRAM) */
+#define USE_HUGE_PAGES_FOR_MEMORY_REGIONS FALSE
+#endif /* defined(__linux__) && !STANDALONE_UTILITY_PROGRAM */
+#endif /* ifndef USE_HUGE_PAGES_FOR_MEMORY_REGIONS */
+
+/*
 When TRUE, assume that the contents of all Microsoft IFC files are little-
 endian, regardless of the target endianness.  Otherwise, the contents of IFC
 files are assumed to match the target endianness.  Setting this to TRUE may be
@@ -3852,6 +3869,11 @@ extern void close_memory_region_tmp_file(an_mmap_handle file);
 extern size_t get_page_size();
 
 #endif /* USE_MMAP_FOR_MEMORY_REGIONS */
+
+#if USE_HUGE_PAGES_FOR_MEMORY_REGIONS
+extern a_void_ptr alloc_huge_page_memory(sizeof_t size);
+extern void free_all_huge_page_memory(void);
+#endif /* USE_HUGE_PAGES_FOR_MEMORY_REGIONS */
 
 /*
 The type of the buffer argument in fread/fwrite calls, and the type
