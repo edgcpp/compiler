@@ -1,0 +1,9 @@
+[GH #656]
+Skipped destructor calls during constant evaluation
+
+Previously, when many live objects caused the constant evaluator's storage
+stack to grow, some destructor calls could be skipped.  This could produce an
+incorrect constant value and cause a valid static_assert to fail.  Growing
+that stack could also cause the front end to retain memory used for large
+objects after it was no longer needed.  The front end now performs those
+destructor calls in the required order and reclaims that memory.

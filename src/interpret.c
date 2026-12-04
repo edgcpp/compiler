@@ -2575,7 +2575,7 @@ STATIC_THREAD a_byte
 
 static void alloc_constexpr_stack_block(a_storage_stack_state  *sss)
 /*
-Initialize stack storage for the given storage stack.
+Add a new block to the storage stack pointed to by sss.
 */
 {
   a_byte        *new_block;
@@ -2595,20 +2595,21 @@ Initialize stack storage for the given storage stack.
   *(a_byte**)(new_block+ptr_size) = NULL;
   /* Leave space for the bookkeeping information (three pointers). */
   sss->top = sss->curr_block+3*ptr_size; /*lint !e679*/
-  sss->large_blocks = NULL;
-  sss->destructions = NULL;
 }  /* alloc_constexpr_stack_block */
 
 
+static inline void init_constexpr_stack(a_storage_stack_state  *sss,
+                                        an_alloc_seq_number    alloc_seq = 1)
 /*
-Initialize the given storage stack.
+Initialize the storage stack pointed to by sss with sequence number alloc_seq.
 */
-#define init_constexpr_stack(sss)                                            \
-{                                                                            \
-  (sss)->curr_block = NULL;                                                  \
-  alloc_constexpr_stack_block(sss);                                          \
-  (sss)->set_alloc_seq(1);                                                   \
-}
+{
+  sss->curr_block = NULL;
+  sss->large_blocks = NULL;
+  sss->destructions = NULL;
+  alloc_constexpr_stack_block(sss);
+  sss->set_alloc_seq(alloc_seq);
+}  /* init_constexpr_stack */
 
 
 
@@ -3744,11 +3745,9 @@ when n_bytes is too large).
 */
 {
   if (!ips->static_storage_ready) {
-    /* This is the first time we are allocating static storage: Initialize 
-       the associated static storage stack. */
-    alloc_constexpr_stack_block(&(ips)->static_storage);
+    /* Initialize the static storage stack on first use. */
+    init_constexpr_stack(&ips->static_storage, /*alloc_seq=*/0);
     ips->static_storage_ready = TRUE;
-    ips->static_storage.set_alloc_seq(0);
   }  /* if */
   return alloc_bytes(ips, &ips->static_storage, n_bytes, storage_ptr);
 }  /* alloc_static_bytes */
