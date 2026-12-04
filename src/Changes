@@ -1,5 +1,73 @@
 Version 7.1
 
+12/3/26  [GH #576]
+C++-generating back end: auto casts
+
+A cast written with "auto" (C++23), as in "auto(x)" or "auto{x}", was put
+out as a cast to the deduced type.  When that was a closure type, the
+generated code was often ill-formed: if no variable of that type had been
+declared, the type was written as "class __Tn", and if the variable was
+const, the cast yielded a const object.  For example, with --c++23:
+
+  int x = auto{[](int a) { return a; }}(2);  // "class __T1{...}(2)"
+  int f() {
+    const auto c = [n = 0]() mutable { return ++n; };
+    return auto{c}();                        // Call of a const object.
+  }
+
+The new is_auto_cast field of a dynamic initialization now records such a
+cast, and it is put out as written, with "auto".
+
+Also, for a variable of closure type declared in the condition of an if,
+switch, or while statement, or in a range-based for statement, a typedef
+was put out inside the declaration, as in
+
+  if (auto m = []{ return 1; } typedef decltype(m) __T2;) ...
+
+No typedef is put out for such a variable now.
+
+
+12/3/26  [GH #598]
+Dependent template-ids naming non-template members
+
+Previously, when a dependent template-id named a non-template class member
+or enumerator after substitution, the front end did not treat it as a
+substitution failure.  As a result, an overload that should have been
+discarded could be selected, leading to a spurious error.  For example,
+with --c++11:
+
+  struct S { int f(); };
+  template<typename T> int g(decltype(&T::template f<>));
+  template<typename T> char g(...);
+  int x = sizeof(g<S>(0));  // Previously a spurious error, now okay.
+
+
+12/3/26  [GH #625]
+Members omitted from nested or "?"/"," aggregate initializers not zeroed
+
+In configurations that do IL lowering, a member omitted from a braced
+aggregate initializer could be left uninitialized instead of being
+zero-initialized.  This happened when the other parts of the initializer
+needed code (such as a constructor call) and the initializer was an operand
+of a "?" or "," operator initializing a variable, or initialized a part of
+an enclosing initializer that had no constant part.  For example, with
+--c++11:
+
+  struct C { C(); };
+  struct P { C c; int k; };
+  int g();
+  int f(bool b) {
+    P x = (g(), P{});        // Previously, x.k was not zeroed.
+    P y = b ? P{} : P{};     // Previously, y.k was not zeroed.
+    P z[1] = { P{} };        // Previously, z[0].k was not zeroed.
+    return x.k + y.k + z[0].k;
+  }
+
+The omitted members are now zero-initialized in those cases (so an omitted
+pointer to data member becomes a null pointer, which is not all zero bits in
+the IA-64 ABI).
+
+
 12/1/26  [GH #507]
 Braced cast to an rvalue reference type that binds to a temporary
 
