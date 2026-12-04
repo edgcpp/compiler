@@ -1,0 +1,27 @@
+[GH #58]
+C++20 modules: exported variables in module interface files
+
+Variables exported from a module interface unit were not written to the
+module interface file, so they were not visible to importing translation
+units.  For example, with --c++20:
+
+  export module m;
+  export int counter = 42;
+  export namespace math { constexpr int answer = 42; }
+
+An import of module m previously produced errors for "counter" and
+"math::answer".  Variable declarations at namespace scope are now written to
+EDG IFC module interface files and are imported like other exported entities.
+The initializer of a variable is written along with its declaration when its
+tokens can be represented in the module interface file; initializers
+containing floating-point or string literals are currently not representable
+(the IFC constant partition has no records for such constants, which also
+affects inline function bodies), so such variables are written without their
+initializer (their declaration remains visible to importers).  Since the
+value of an exported constexpr variable, or of an exported const variable
+of integral or enumeration type with a constant initializer, can be needed
+by an importing translation unit in a constant expression, an error is
+issued when the initializer of such a variable cannot be written.  Pointer-
+to-member variable types and the thread_local property of an exported
+variable are now also written.  Variable templates and static data members
+are not yet covered by this change.
