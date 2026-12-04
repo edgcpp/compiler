@@ -9010,6 +9010,11 @@ file.
 #else /* !defined(READ_CPPCLI_PORTABLE_ASSEMBLIES) */
   comment_undefined_macro_name(READ_CPPCLI_PORTABLE_ASSEMBLIES);
 #endif /* defined(READ_CPPCLI_PORTABLE_ASSEMBLIES) */
+#if defined(READ_SOURCE_FILES_IN_BLOCKS)
+  define_numeric_valued_macro(READ_SOURCE_FILES_IN_BLOCKS);
+#else /* !defined(READ_SOURCE_FILES_IN_BLOCKS) */
+  comment_undefined_macro_name(READ_SOURCE_FILES_IN_BLOCKS);
+#endif /* defined(READ_SOURCE_FILES_IN_BLOCKS) */
 #if defined(READ_SOURCE_IN_BINARY_MODE_FOR_MSDOS)
   define_numeric_valued_macro(READ_SOURCE_IN_BINARY_MODE_FOR_MSDOS);
 #else /* !defined(READ_SOURCE_IN_BINARY_MODE_FOR_MSDOS) */
@@ -9157,6 +9162,16 @@ file.
 #else /* !defined(SEQUENCING_DIAGNOSTICS_ENABLED) */
   comment_undefined_macro_name(SEQUENCING_DIAGNOSTICS_ENABLED);
 #endif /* defined(SEQUENCING_DIAGNOSTICS_ENABLED) */
+#if defined(SOURCE_WINDOW_POOL_SIZE)
+  define_numeric_valued_macro(SOURCE_WINDOW_POOL_SIZE);
+#else /* !defined(SOURCE_WINDOW_POOL_SIZE) */
+  comment_undefined_macro_name(SOURCE_WINDOW_POOL_SIZE);
+#endif /* defined(SOURCE_WINDOW_POOL_SIZE) */
+#if defined(SOURCE_WINDOW_SIZE)
+  define_numeric_valued_macro(SOURCE_WINDOW_SIZE);
+#else /* !defined(SOURCE_WINDOW_SIZE) */
+  comment_undefined_macro_name(SOURCE_WINDOW_SIZE);
+#endif /* defined(SOURCE_WINDOW_SIZE) */
 #if defined(STACK_REFERENCED_INCLUDE_DIRECTORIES)
   define_numeric_valued_macro(STACK_REFERENCED_INCLUDE_DIRECTORIES);
 #else /* !defined(STACK_REFERENCED_INCLUDE_DIRECTORIES) */

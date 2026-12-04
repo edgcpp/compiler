@@ -273,7 +273,8 @@ optimization settings.
 The number of include files that may be opened at any given time.
 After include nesting gets this deep, the same file will be re-opened
 for all other include files.  The primary source file is not included
-in this count.
+in this count.  This applies both to files read in blocks (see
+READ_SOURCE_FILES_IN_BLOCKS) and to files read one character at a time.
 */
 #ifndef MAX_INCLUDE_FILES_OPEN_AT_ONCE
 #define MAX_INCLUDE_FILES_OPEN_AT_ONCE 8
@@ -2025,6 +2026,49 @@ position when it's at the beginning of a set of zero-length lines
 #endif /* READ_SOURCE_IN_BINARY_MODE_FOR_MSDOS */
 
 /*
+Flag that is TRUE if source files (other than stdin and files that cannot
+be repositioned) should be read in blocks of up to SOURCE_WINDOW_SIZE bytes
+into reusable buffers ("windows") and scanned from there, rather than read
+one character at a time.  UTF-16 encoded files are then also converted to
+UTF-8 a block at a time.  The memory used for this is bounded: At most
+SOURCE_WINDOW_POOL_SIZE windows are allocated, however large and however
+deeply nested the source files are.  When a file being read includes another
+file, its window is kept if possible, so that reading it can resume without
+rereading anything; otherwise, the file is repositioned when its reading
+resumes.  The file positions recorded for rereading source lines in
+diagnostics are computed from the positions in the windows, which requires
+that the bytes read be the bytes in the file, i.e., that source files not be
+read in a text mode that translates line terminators.
+*/
+#ifndef READ_SOURCE_FILES_IN_BLOCKS
+#if __MICROSOFT_OS__ && !READ_SOURCE_IN_BINARY_MODE_FOR_MSDOS
+#define READ_SOURCE_FILES_IN_BLOCKS FALSE
+#else /* !(__MICROSOFT_OS__ && !READ_SOURCE_IN_BINARY_MODE_FOR_MSDOS) */
+#define READ_SOURCE_FILES_IN_BLOCKS TRUE
+#endif /* __MICROSOFT_OS__ && !READ_SOURCE_IN_BINARY_MODE_FOR_MSDOS */
+#endif /* ifndef READ_SOURCE_FILES_IN_BLOCKS */
+
+/*
+The size in bytes of each window into which source files are read when
+READ_SOURCE_FILES_IN_BLOCKS is TRUE.  This is not a limit on the size of
+source files or source lines.  Each block read from a file is at most this
+large.  It must be a multiple of 64 from 4096 to 1073741824.
+*/
+#ifndef SOURCE_WINDOW_SIZE
+#define SOURCE_WINDOW_SIZE 65536
+#endif /* ifndef SOURCE_WINDOW_SIZE */
+
+/*
+The maximum number of windows (see SOURCE_WINDOW_SIZE) allocated for reading
+source files when READ_SOURCE_FILES_IN_BLOCKS is TRUE: one for the file being
+read, and the others to keep the windows of the files that include it, so
+that reading those can resume without rereading.  Must be at least 1.
+*/
+#ifndef SOURCE_WINDOW_POOL_SIZE
+#define SOURCE_WINDOW_POOL_SIZE 4
+#endif /* ifndef SOURCE_WINDOW_POOL_SIZE */
+
+/*
 Test a character to see if it is an end-of-file character.
 */
 #define is_eof_char(ch) ((ch) == EOF)
@@ -3145,6 +3189,10 @@ typedef struct {
 			   one to be returned, then chars[count-2], etc. */
   int		count;
 			/* Count of characters queued up. */
+  int		last_char_size;
+			/* The number of bytes read from the input file for
+			   the UTF-16 character most recently converted
+			   (2 or 4). */
   a_unicode_source_kind
 		unicode_source_kind;
 			/* The kind of Unicode source characters in the
@@ -3153,6 +3201,10 @@ typedef struct {
 
 extern void clear_getc_source_state(a_getc_source_state   *state,
                                     a_unicode_source_kind ukind);
+extern sizeof_t decode_utf16_char(const unsigned char   *bytes,
+                                  sizeof_t              num_bytes,
+                                  a_unicode_source_kind ukind,
+                                  unsigned long         *uc);
 extern int getc_utf16(FILE                *file,
                       a_getc_source_state *state);
 

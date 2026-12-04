@@ -1,0 +1,32 @@
+./make_headers_and_compile -DTEST_NUMBER=3 --c++17 --g++ --gnu_version=150000 -d-src_read_1,-src_span_1 Test_name.c
+"utf16le.h", line 150: error: expression must have class type but it has type "int"
+  template<class T> int f_le(T t) { return t.m150; }
+                                           ^
+          detected during instantiation of "int f_le(T) [with T=int]" at line 28 of "Test_name.c"
+
+"utf16le.h", line 230: error: expression must have class type but it has type "int"
+  template<class T> int g_le(T t) { return t.m230; }
+                                           ^
+          detected during instantiation of "int g_le(T) [with T=int]" at line 29 of "Test_name.c"
+
+"utf16le.h", line 330: error: expression must have class type but it has type "int"
+  template<class T> int h_le(T t) { return t.m330; }
+                                           ^
+          detected during instantiation of "int h_le(T) [with T=int]" at line 30 of "Test_name.c"
+
+"utf16be.h", line 150: error: expression must have class type but it has type "int"
+  template<class T> int f_be(T t) { return t.m150; }
+                                           ^
+          detected during instantiation of "int f_be(T) [with T=int]" at line 31 of "Test_name.c"
+
+"utf16be.h", line 230: error: expression must have class type but it has type "int"
+  template<class T> int g_be(T t) { return t.m230; }
+                                           ^
+          detected during instantiation of "int g_be(T) [with T=int]" at line 32 of "Test_name.c"
+
+"utf16be.h", line 330: error: expression must have class type but it has type "int"
+  template<class T> int h_be(T t) { return t.m330; }
+                                           ^
+          detected during instantiation of "int h_be(T) [with T=int]" at line 33 of "Test_name.c"
+
+6 errors detected in the compilation of "Test_name.c".

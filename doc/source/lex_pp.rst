@@ -506,8 +506,9 @@ series of suffixes to be tried in each directory.
 Together, the push/pop routines manage the ``input_stack``, which contains
 information about the current nesting of input files.  To limit the number of
 open files, they will reuse files once a few files have been opened (see
-``MAX_INCLUDE_FILES_OPEN_AT_ONCE``).  The storage for ``input_stack`` is
-dynamically allocated and is reallocated larger as needed.
+``MAX_INCLUDE_FILES_OPEN_AT_ONCE``): The file that includes another one is then
+closed, and reopened when its reading resumes.  The storage for
+``input_stack`` is dynamically allocated and is reallocated larger as needed.
 
 If the options requesting ``makefile`` information or a list of header files
 were specified on the command line, ``do_preprocessing_only`` will be TRUE but
@@ -528,6 +529,74 @@ state information is maintained in the input stack entry.
 If it returns TRUE then the call of ``push_input_stack`` is skipped and the
 include is suppressed.  See the comments that precede ``find_include_history``
 for additional information.
+
+Reading Source Files
+--------------------
+
+The characters of the current input file are obtained with the macro
+``getc_curr_input_stream``.  When ``READ_SOURCE_FILES_IN_BLOCKS`` is TRUE, a
+source file (other than stdin or a file that cannot be repositioned) is read in
+blocks of up to ``SOURCE_WINDOW_SIZE`` bytes into a buffer called a *window*,
+and ``getc_curr_input_stream`` takes the characters from the window (from
+``curr_input_buffer_ptr`` up to ``curr_input_buffer_end``).  When all the
+characters of the window have been read, ``getc_curr_input_stream_unbuffered``
+reads the next block into it.  Otherwise, the characters are read one at a time
+with ``getc_source``.
+
+The windows form a pool of at most ``SOURCE_WINDOW_POOL_SIZE`` windows, which
+are allocated when first needed, and freed by ``lexical_cleanup``.  So the
+memory used to read the source is bounded, however large and however deeply
+nested the source files are.  When a file includes another one, its window is
+kept, so that its reading can resume where it left off without rereading
+anything.  If no window is free when a file needs one, the window of a file
+whose reading is suspended is taken: preferably one whose characters have all
+been read, and otherwise the least recently used one.  The position in the
+file of the next character to be read from that window is then recorded, and
+when the reading of the file resumes, the file is repositioned there (and
+reopened, if it was closed to limit the number of open files) and read again
+from there.  That first read is limited to ``SOURCE_WINDOW_RESUME_READ_SIZE``
+(4096) bytes, so that a file that keeps losing its window does not reread a
+whole block each time.  An input stack entry cloned to track ``#line``
+directives refers (with its ``physical_depth`` field) to the entry of the
+actual file, which holds the state of its reading.
+
+When a UTF-16 encoded file is read in blocks, each block is converted to UTF-8
+as it is read.  The window then has three areas: the UTF-8 conversion (which
+is scanned), the bytes read from the file, and *anchors* that pair the offset
+of every few hundred bytes of UTF-8 with the offset of the corresponding
+UTF-16 character.  The bytes of an incomplete character at the end of a block
+are kept for the next block.  The anchors are used by
+``find_position_of_window_char`` to determine the position in the file of a
+character of the window, e.g., to record where the reading of the file is to
+resume when it loses its window.  If that is in the middle of the conversion
+of a UTF-16 character, the UTF-8 bytes of that character that were already
+read are skipped when the reading resumes.
+
+``curr_input_char_position`` returns the position in the file of the last
+character read, whether the file is read in blocks or one character at a time
+(for a UTF-16 encoded file, the position of the first byte of the UTF-16
+character).  It is used to record the positions of the starts of some source
+lines in the file index (see ``update_file_index``), with which the source
+lines displayed in diagnostics are reread from the file after it was closed.
+
+In debugging builds, the following debug options (e.g., ``-d-src_read_7`` or
+``-d-src_windows_1,-src_span_1``) can be used to test the reading of source
+files in blocks without needing large source files:
+
+* | ``src_no_blocks``: Read source files one character at a time.
+* | ``src_windows_1``, ``src_windows_2``: Use at most one or two windows.
+* | ``src_read_1``, ``src_read_2``, ``src_read_3``, ``src_read_7``,
+    ``src_read_15``, ``src_read_16``, ``src_read_17``: Read at most that many
+    bytes from a file at a time.
+* | ``src_span_1``, ``src_span_7``: Make at most that many characters of a
+    window available to ``getc_curr_input_stream`` at a time.
+* | ``src_window_stress``: Each time more characters of a window are made
+    available, take the window from the file being read and read the block
+    again, to check the recorded positions.
+* | ``src_window_stats``: At the end of the primary source file, display
+    statistics on the use of the windows (most of which depend on the
+    configured window size and number of windows, unless they are limited by
+    the options above).
 
 Skipping White Space
 --------------------
@@ -709,7 +778,7 @@ follows a requirement stated in 5.2.1.2 of the ANSI/ISO C standard
 
 If ``UNICODE_SOURCE_SUPPORTED`` is TRUE, the multibyte encoding selected is the
 UTF-8 encoding of Unicode.  UTF-16 is also supported, in the little-endian or
-big-endian format, and is converted immediately to UTF-8 on input.  The type of
+big-endian format, and is converted to UTF-8 as it is read.  The type of
 source code in a file can be specified by a byte order mark (BOM) at the start
 of the file, or by way of the ``--unicode_source_kind`` command-line option.
 There is also a macro ``DEFAULT_UNICODE_SOURCE_KIND`` that can be used to
