@@ -5129,6 +5129,114 @@ identical to base_class_type.  Return NULL if none is found.
 
 #if !STANDALONE_UTILITY_PROGRAM
 
+a_boolean is_pointer_interconvertible_member(a_type_ptr  class_type,
+                                             a_field_ptr field,
+                                             a_type_ptr  member_type,
+                                             a_boolean   gnu_rules)
+/*
+class_type is a standard-layout class type, or a union if gnu_rules is TRUE.
+Look for a non-static data member with which each object of type class_type
+is pointer-interconvertible ([basic.compound]): the first non-static data
+member of a non-union class, or any member of a union, looking through
+anonymous unions and structs (if they are standard-layout or unions) and
+through the base class that declares the members.  If field is non-NULL,
+return TRUE if field is such a member.  Otherwise, return TRUE if such a
+member has the type member_type (ignoring cv-qualifiers).  Fields added by IL
+lowering (e.g., for base classes) are ignored, so class_type can have been
+lowered.  An unnamed bit-field is not a member, but if gnu_rules is TRUE it
+is treated as one that never matches, as g++ does: a member that follows it
+in a non-union class is not the first member.  The caller checks that the
+member is at offset zero, since an unnamed bit-field can precede the first
+member.
+*/
+{
+  a_boolean        found = FALSE, member_seen = FALSE;
+  a_field_ptr      fp;
+  a_base_class_ptr bcp;
+
+  class_type = skip_typerefs(class_type);
+  /* For a non-union class, only the first member is considered. */
+  for (fp = class_type->variant.class_struct_union.field_list;
+       fp != NULL && !found && (is_union_type(class_type) || !member_seen);
+       fp = fp->next) {
+    if (fp->compiler_generated && !fp->is_anonymous_parent_object) {
+      /* Not a member: a compiler-generated field other than the parent
+         object of an anonymous union or struct (e.g., a field added by IL
+         lowering for a base class). */
+    } else if (fp->is_bit_field && fp->source_corresp.name == NULL) {
+      /* An unnamed bit-field, which is not a member (but blocks the
+         following members under the g++ rules). */
+      if (gnu_rules) member_seen = TRUE;
+    } else {
+      member_seen = TRUE;
+      if (field != NULL ? fp == field
+                        : identical_types_ignoring_qualifiers(fp->type,
+                                                              member_type)) {
+        found = TRUE;
+      } else if (fp->is_anonymous_parent_object &&
+                 (is_union_type(fp->type) ||
+                  class_symbol_supp(symbol_for(skip_typerefs(fp->type)))->
+                                                           standard_layout)) {
+        found = is_pointer_interconvertible_member(fp->type, field,
+                                                   member_type, gnu_rules);
+      }  /* if */
+    }  /* if */
+  }  /* for */
+  if (!member_seen && !is_union_type(class_type)) {
+    /* The class has no non-static data members of its own, so they are all
+       declared in one of its base classes, each of which is
+       pointer-interconvertible with the object. */
+    for (bcp = base_classes_of(class_type);
+         bcp != NULL && !found;
+         bcp = bcp->next) {
+      if (bcp->direct) {
+        found = is_pointer_interconvertible_member(bcp->type, field,
+                                                   member_type, gnu_rules);
+      }  /* if */
+    }  /* for */
+  }  /* if */
+  return found;
+}  /* is_pointer_interconvertible_member */
+
+
+a_boolean field_is_at_offset_zero(a_field_ptr field)
+/*
+Return TRUE if field is at offset zero in its class, including the offsets of
+the anonymous unions and structs that contain it, if any.
+*/
+{
+  a_boolean                   at_zero = TRUE;
+  a_type_ptr                  field_class;
+  a_class_type_supplement_ptr ctsp;
+  a_symbol_ptr                field_sym;
+
+  while (at_zero) {
+    if (field->offset != 0) {
+      at_zero = FALSE;
+    } else {
+      field_class = parent_class_of(field);
+      ctsp = class_type_supp(field_class);
+      if (field_class->
+                   variant.class_struct_union.is_nonstd_anonymous_union_type) {
+        /* A nonstandard anonymous union or anonymous struct: continue with
+           the field that is its parent object. */
+        field_sym = symbol_for(field)->variant.field.anonymous_parent_object;
+        check_assertion(field_sym != NULL &&
+                        field_sym->kind == (a_symbol_kind)sk_field);
+        field = field_sym->variant.field.ptr;
+      } else if (ctsp->anonymous_union_kind ==
+                                          (an_anonymous_union_kind)auk_field) {
+        /* A standard anonymous union: continue with its field. */
+        field = ctsp->anonymous_union_field;
+      } else {
+        break;
+      }  /* if */
+    }  /* if */
+  }  /* while */
+  return at_zero;
+}  /* field_is_at_offset_zero */
+
+
 a_boolean is_on_any_derivation_of(a_base_class_ptr  bcp,
                                   a_base_class_ptr  ref_bcp)
 /*
