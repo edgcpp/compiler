@@ -1,0 +1,33 @@
+#!/bin/bash
+# Generate the UTF-16 encoded headers included by the test (little-endian
+# with LF line terminators, and big-endian with CRLF line terminators), and
+# a UTF-8 header included from one of them, then compile the test.
+python3 - <<'EOF' || exit 1
+def header(prefix, nested_include):
+    lines = ['// UTF-16 encoded header: \u00e9 \u4e2d \U0001d400'] + \
+            ['x'] * 339
+    def put(line_number, text):
+        lines[line_number - 1] = text
+    put(101, '\U0001d400 constexpr int %s_101 = __LINE__;' % prefix)
+    put(120, 'constexpr char %s_s[] = u8"\u00e9\u4e2d\U0001d400";' % prefix)
+    put(150, 'template<class T> int f_%s(T t) { return t.m150; }' % prefix)
+    put(160, '#include "%s"' % nested_include)
+    put(201, '\u00e9 constexpr int %s_201 = __LINE__;' % prefix)
+    put(230, 'template<class T> int g_%s(T t) { return t.m230; }' % prefix)
+    put(300, 'constexpr char %s_long[] = u8"%s";'
+             % (prefix, '\u00e9\u4e2d\U0001d400' * 200))
+    put(330, 'template<class T> int h_%s(T t) { return t.m330; }' % prefix)
+    put(340, 'constexpr int %s_end = __LINE__;' % prefix)
+    return lines
+
+le = '\n'.join(header('le', 'utf16be.h')) + '\n'
+be = '\r\n'.join(header('be', 'plain.h')) + '\r\n'
+with open('utf16le.h', 'wb') as f:
+    f.write(b'\xff\xfe' + le.encode('utf-16-le'))
+with open('utf16be.h', 'wb') as f:
+    f.write(b'\xfe\xff' + be.encode('utf-16-be'))
+with open('plain.h', 'w', encoding='utf-8') as f:
+    f.write('constexpr char plain_s[] = u8"\u00e9\u4e2d\U0001d400";\n'
+            'constexpr int plain_end = __LINE__;\n')
+EOF
+exec eccp --cpfe_only "$@"

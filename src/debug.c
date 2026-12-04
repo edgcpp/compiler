@@ -396,6 +396,36 @@ for the specified name.
 }  /* debug_flag_is_set */
 
 
+unsigned long debug_flag_number(a_const_char *prefix)
+/*
+If the debug request list contains a da_set_flag entry whose name consists of
+prefix followed by a decimal number (e.g., "src_read_7" for the prefix
+"src_read_"), return that number (that of the last such flag specified).
+Otherwise, return 0.
+*/
+{
+  a_debug_request_ptr   request_ptr;
+  size_t		prefix_len = strlen(prefix);
+  unsigned long		result = 0;
+
+  for (request_ptr = debug_requests; request_ptr != NULL;
+       request_ptr = request_ptr->next) {
+    if (request_ptr->action == da_set_flag &&
+        strncmp(request_ptr->name, prefix, prefix_len) == 0 &&
+        isdigit((unsigned char)request_ptr->name[prefix_len])) {
+      char           *end;
+      unsigned long  number = strtoul(request_ptr->name + prefix_len, &end,
+                                      10);
+      if (*end == '\0') {
+        result = number;
+        break;
+      }  /* if */
+    }  /* if */
+  }  /* for */
+  return result;
+}  /* debug_flag_number */
+
+
 a_boolean f_db_has_traced_name(a_source_correspondence *scp,
                                an_il_entry_kind        entry_kind)
 /*

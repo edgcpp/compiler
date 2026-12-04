@@ -712,12 +712,18 @@ extern void debug_exit(void);
 /* Macro that returns TRUE if the specified debug flag is set. */
 #define db_flag_is_set(name)						\
   (db_active && debug_flag_is_set(name))
+
+/* Macro that returns the number n if a debug flag named prefix followed by n
+   (e.g., "src_read_7") is set, and 0 otherwise. */
+#define db_flag_number(prefix)						\
+  (db_active ? debug_flag_number(prefix) : 0UL)
 #else /* !DEBUG */
 
 /* If debugging code is not included: */
 #define db_enter(reporting_level, function_name) /* empty */
 #define db_exit()                                /* empty */
 #define db_flag_is_set(name) FALSE
+#define db_flag_number(prefix) 0UL
 
 #endif /* DEBUG */
 
