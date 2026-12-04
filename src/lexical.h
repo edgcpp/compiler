@@ -1993,7 +1993,26 @@ typedef struct an_input_stack_entry *an_input_stack_entry_ptr;
 typedef struct an_input_stack_entry {
   FILE		*file;
 			/* The file at this level.  NULL if the file has
+			   been read into memory (see buffer), or if it has
 			   been closed and must be reopened (see position). */
+  char		*buffer;
+			/* If the file has been read into memory, the buffer
+			   holding its contents (from the position at which
+			   it was read, which is after any byte order mark),
+			   followed by a null character; otherwise NULL. */
+  sizeof_t	buffer_size;
+			/* The allocated size of buffer. */
+  a_const_char	*buffer_end;
+			/* Pointer to the null character after the contents
+			   in buffer. */
+  a_const_char	*buffer_position;
+			/* When buffer is not NULL and this is not the current
+			   input stack entry, the position in buffer of the
+			   next character to be read.  (For the current entry,
+			   the position is kept in a variable in lexical.c.) */
+  long		buffer_file_position;
+			/* The position in the file of the first character
+			   in buffer. */
   a_const_char	*file_name;
 			/* The form of the file name to be used in error
 			   messages and the like, null-terminated.
@@ -2016,8 +2035,9 @@ typedef struct an_input_stack_entry {
 			   a #line directive. */
   long		position;
 			/* If the file was closed to preserve file blocks
-			   (i.e., file == NULL), this is the position for
-			   an fseek to re-establish the proper position. */
+			   (i.e., file == NULL and buffer == NULL), this is
+			   the position for an fseek to re-establish the
+			   proper position. */
   a_source_file_ptr
 		assoc_il_file,
 		assoc_actual_il_file;

@@ -1,0 +1,18 @@
+//allowed_words: stdin
+[GH #645]
+Source files are read into memory
+
+Source files were read one character at a time with getc as they were
+scanned, and when include files were nested more than
+MAX_INCLUDE_FILES_OPEN_AT_ONCE deep, the outer ones were closed and later
+reopened and repositioned.  Now each source file is read into memory in its
+entirety when it is opened, the file is closed right away, and the file is
+scanned from memory.  This makes reading the source slightly faster.  The
+exceptions are stdin and UTF-16 encoded files (which are converted to UTF-8
+as they are read), which are still read one character at a time.
+
+The new configuration macro READ_SOURCE_FILES_INTO_MEMORY controls this
+behavior.  It is TRUE by default, except on Microsoft hosts when
+READ_SOURCE_IN_BINARY_MODE_FOR_MSDOS is FALSE: the positions used to reread
+source lines for diagnostics are computed from the position in memory, which
+requires that the file contents not be translated as they are read.
