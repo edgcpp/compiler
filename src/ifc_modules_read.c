@@ -16738,6 +16738,12 @@ no corresponding type, return an error type.
               ifc_unexpected(module_of(ita), "integer overflow on type array");
               goto invalid;
             }  /* if */
+            /* An explicit extent of zero is a zero-length array ("[0]"),
+               which is a different type from an array whose bound is
+               unspecified.  This must be set before the array type size is
+               determined below. */
+            result->variant.array.bound_is_zero =
+                    (result->variant.array.variant.number_of_elements == 0);
           } else if (elem_count != NULL &&
                      elem_count->kind == ck_template_param) {
             result->variant.array.is_template_dependent_size_array = TRUE;

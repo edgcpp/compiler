@@ -3314,12 +3314,15 @@ for the array type.
   if (type->variant.array.is_template_dependent_size_array) {
     /* FIXME: Implement template-dependent array sizes. */
     ifc_write_catastrophe();
-  } else if (type->variant.array.variant.number_of_elements > 0) {
+  } else if (type->variant.array.variant.number_of_elements > 0 ||
+             type->variant.array.bound_is_zero) {
     /* Set the extent to a constant expression giving the number of
        elements.  The reader loads the extent as a dimension constant by
        scanning the constant expression (load_dimension_constant), so the
        count is written as a token cache expression holding an integer
-       constant (mirroring enumerator initializers). */
+       constant (mirroring enumerator initializers).  A zero-length array
+       ("[0]") gets an explicit extent of zero, which distinguishes it from
+       an incomplete array. */
     a_host_large_unsigned
                 num_elements =
                     (a_host_large_unsigned)
@@ -3327,7 +3330,7 @@ for the array type.
     a_constant_ptr
                 elem_count = local_constant();
     set_unsigned_integer_constant(elem_count, num_elements,
-                                  (an_integer_kind)ik_unsigned_long_long);
+                                  ik_unsigned_long_long);
     an_ifc_edg_constant_index
                 ifc_constant = this->enter_constant(elem_count);
     an_ifc_edg_complex_token_index
