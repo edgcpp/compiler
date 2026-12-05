@@ -19,4 +19,25 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
           continue; // expected-error {{'continue' statement not in loop statement}}
           ^
 
-eccp: front end returned an exit status of 139
+"Test_name.c", line 83: error: a case label may only be used within a switch
+        case 2: // expected-error {{'case' statement not in switch statement}}
+        ^
+
+"Test_name.c", line 84: error: a break statement may only be used within a loop or switch
+        break; // expected-error {{'break' statement not in loop or switch statement}}
+        ^
+
+"Test_name.c", line 85: error: a default label may only be used within a switch
+        default: // expected-error {{'default' statement not in switch statement}}
+        ^
+
+"Test_name.c", line 86: error: a continue statement may only be used within a loop
+        continue; // expected-error {{'continue' statement not in loop statement}}
+        ^
+
+"Test_name.c", line 96: error: expression must have integral or enum type
+      switch (t) { // expected-error {{explicit conversion}}
+              ^
+          detected during instantiation of "void Conversion::f(T) [with T=Conversion::S]" at line 103
+
+10 errors detected in the compilation of "Test_name.c".
