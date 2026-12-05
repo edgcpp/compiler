@@ -1,0 +1,7 @@
+cpfe -DTEST_NUMBER=1 --module_import_diagnostics -d-module_report --c++20 --gnu_version=150100 --modules Test_name.c
+"Test_name.c", line 9: error: incomplete type "signed int []" is not allowed
+  int size = sizeof(unknown);
+                   ^
+
+1 modules declarations processed (0 failed).
+1 error detected in the compilation of "Test_name.c".
