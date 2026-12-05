@@ -1,7 +1,0 @@
-[GH #648]
-Improved memory allocation performance on POSIX
-
-On Linux and BSD, in configurations where USE_MMAP_FOR_MEMORY_REGIONS is TRUE,
-the memory used for the IL when a precompiled header is created or used is now
-obtained with anonymous memory mappings instead of mappings of a temporary
-file, which makes such compilations faster.
