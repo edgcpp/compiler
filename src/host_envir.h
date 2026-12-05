@@ -126,6 +126,51 @@ Consider the following use cases when employing these macros:
 #endif /* USE_INLINING_HINTS */
 #endif /* ifndef INLINE */
 
+/*
+When compiling for x86, GCC expands a memset with a constant size of more
+than a few dozen bytes into a "rep stos" instruction, which has a start-up
+cost of a few dozen cycles each time it is executed.  The library memset uses
+vector stores for blocks of up to a few kilobytes, which is faster for blocks
+of a few hundred bytes.  (Clang calls the library memset for such blocks.)
+memzero_large is used instead of memzero for large blocks that are cleared
+very often (e.g., scope stack entries).  If
+USE_LIBRARY_MEMZERO_FOR_LARGE_BLOCKS is TRUE and the compiler accepts GNU-style
+asm statements (HOST_COMPILER_SUPPORTS_GNU_ASM), it hides the size from the
+compiler with an empty asm statement, so that the library memset is called.
+Otherwise, it is just memzero.
+*/
+#ifndef HOST_COMPILER_SUPPORTS_GNU_ASM
+/* GCC, Clang, and the EDG front end in its GNU and Clang modes all define
+   __GNUC__. */
+#ifdef __GNUC__
+#define HOST_COMPILER_SUPPORTS_GNU_ASM TRUE
+#else /* !defined(__GNUC__) */
+#define HOST_COMPILER_SUPPORTS_GNU_ASM FALSE
+#endif /* defined(__GNUC__) */
+#endif /* ifndef HOST_COMPILER_SUPPORTS_GNU_ASM */
+
+#ifndef USE_LIBRARY_MEMZERO_FOR_LARGE_BLOCKS
+#if defined(__GNUC__) && !defined(__clang__) && \
+    (defined(__x86_64__) || defined(__i386__))
+#define USE_LIBRARY_MEMZERO_FOR_LARGE_BLOCKS TRUE
+#else /* ![GCC on x86] */
+#define USE_LIBRARY_MEMZERO_FOR_LARGE_BLOCKS FALSE
+#endif /* [GCC on x86] */
+#endif /* ifndef USE_LIBRARY_MEMZERO_FOR_LARGE_BLOCKS */
+
+INLINE void memzero_large(a_void_ptr dest, size_t nbytes)
+/*
+Set the nbytes bytes at dest to zero, as memzero does.
+*/
+{
+#if USE_LIBRARY_MEMZERO_FOR_LARGE_BLOCKS && HOST_COMPILER_SUPPORTS_GNU_ASM
+  /* The compiler must assume that this empty asm statement modifies nbytes,
+     so the size is not a known constant. */
+  __asm__("" : "+r"(nbytes));
+#endif /* USE_LIBRARY_MEMZERO_FOR_LARGE_BLOCKS && ... */
+  memzero(dest, nbytes);
+}  /* memzero_large */
+
 /* Forward declaration of a_text_buffer_ptr. */
 typedef struct a_text_buffer *a_text_buffer_ptr;
 
