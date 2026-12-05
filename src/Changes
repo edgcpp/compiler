@@ -1,5 +1,129 @@
 Version 7.1
 
+12/4/26  [GH #371]
+C++26: Deprecate omitting the comma before a variadic ellipsis (P3176R1)
+
+In C++26 mode, a warning is now issued for a variadic ellipsis that follows
+a parameter declaration without a comma, which P3176R1 ("The Oxford
+variadic comma") deprecates.  An ellipsis that is the only parameter is not
+affected:
+
+  void f(int...);                   // Warning.
+  void g(int, ...);                 // Okay.
+  void h(...);                      // Okay.
+  template<class... T> void i(T......);   // Warning.
+
+As with GCC and Clang, the warning is not issued when emulating GCC versions
+before 15 or Clang versions before 20.
+
+
+12/4/26  [GH #623]
+Deferred instantiations during constexpr template instantiation
+
+Previously, instantiations that had been deferred (for example, that of a
+constexpr destructor needed by a default argument) could be performed in the
+middle of instantiating a constexpr function template instance or a variable
+template instance, such as when that instantiation caused a class template to
+be instantiated.  If a deferred instantiation constant-evaluated the instance
+whose definition was not yet complete, a spurious error was issued.  Such
+instantiations are now deferred until the instance is complete.  For example,
+with --c++20:
+
+  template <class T> struct A {};
+  template <class T> constexpr int f() { return sizeof(A<T>); }
+  template <class T> struct B {
+    constexpr ~B() { static_assert(f<T>()); }  // Previously an error.
+  };
+  struct S {
+    void g(B<int> = {}) { f<int>(); }
+  };
+
+The same error was issued if f was replaced by a variable template.
+
+
+12/4/26  [GH #648]
+Improved memory allocation performance on POSIX
+
+On Linux and BSD, in configurations where USE_MMAP_FOR_MEMORY_REGIONS is TRUE,
+the memory used for the IL when a precompiled header is created or used is now
+obtained with anonymous memory mappings instead of mappings of a temporary
+file, which makes such compilations faster.
+
+
+12/4/26  [GH #643]
+Performance of local declarations in deeply nested instantiations
+
+Every declaration of a local variable or parameter triggered an unqualified
+lookup of its name outside the current scope, only to decide whether to issue
+the "declaration hides" remark (local_variable_hidden or
+variable_hides_entity).  That remark is off by default, but the lookup was
+always done.  In deeply nested template instantiations the lookup becomes
+expensive, because it walks the whole scope stack and, for each scope, skips
+the declarations of the same name in the inner scopes.  For example, with
+libstdc++, the constructor of std::tuple<T1, ..., TN> instantiates the
+constructors of N nested base classes, each of which declares a parameter pack
+named __tail, so creating a large tuple took time that grew rapidly with N:
+
+  #include <tuple>
+  #include <utility>
+  template<int I> struct T { };
+  template<int... Is> auto make(std::integer_sequence<int, Is...>) {
+    return std::make_tuple(T<Is>{}...);
+  }
+  auto t = make(std::make_integer_sequence<int, 240>{});  // Was slow.
+
+The lookup is now done only when one of the two remarks would be issued
+(e.g., with --remarks, or when their severity is changed on the command line
+or by a diagnostic pragma).
+
+
+12/4/26  [GH #216]
+Support C++26 enumerating and destructuring expansion statements (IL CHANGE)
+
+The front end now supports enumerating and destructuring expansion statements
+in C++26 mode.  For example, with --c++26:
+
+  struct S { int a; short b; };
+  constexpr int f() {
+    int n = 0;
+    template for (auto x : S{1, 2}) {
+      n += x;
+    }
+    return n;
+  }
+  static_assert(f() == 3);
+
+Expansion statements are also accepted with a warning in GNU C++11 and later
+modes emulating GCC 16 or later.  Iterating expansion statements are not yet
+implemented.
+
+Additionally, diagnostics for incomplete non-tuple-like class types, tuple-like
+unions, and arrays of unknown bound or run-time length are now consistent for
+structured bindings and destructuring expansion statements.
+
+
+12/4/26  [GH #447]
+Value category of co_await and co_yield expressions
+
+A co_await or co_yield expression was always treated as a prvalue, even
+when the await_resume call returns a reference.  It now has the value
+category of the await_resume call, so code like this is accepted:
+
+  struct bool_ref_awaiter {
+    bool await_ready() noexcept;
+    void await_suspend(std::coroutine_handle<>) noexcept;
+    bool &await_resume() noexcept;
+  };
+  task f() {
+    (co_await bool_ref_awaiter{}) = false;
+  }
+
+Also, an internal error in lowering is fixed for a co_await whose
+await_ready and await_resume are both constexpr when await_resume returns a
+reference (both calls are then folded, and the awaiter was wrongly cloned
+for the await_suspend call).
+
+
 12/3/26  [GH #576]
 C++-generating back end: auto casts
 
@@ -375,26 +499,6 @@ expected entries were read".  For example:
   constexpr int f(bool b) { [[assume(g(b))]]; return 1; }
 
 The argument is now lowered without a statement, so the attribute is kept.
-
-
-11/18/26 [GH #216]
-Initial support for C++26 enumerating expansion statements (IL CHANGE)
-
-The front end now supports enumerating expansion statements in C++26 mode.  For
-example, with --c++26:
-
-  constexpr int f() {
-    int n = 0;
-    template for (auto i : {1, 2, 3}) {
-      n += i;
-    }
-    return n;
-  }
-  static_assert(f() == 6);
-
-Expansion statements are also accepted with a warning in GNU C++11 and later
-modes emulating GCC 16 or later.  Iterating and destructuring expansion
-statements are not yet implemented.
 
 
 11/16/26 [GH #521]
