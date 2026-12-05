@@ -1467,6 +1467,13 @@ private:
                                        const a_shared_token      &tok);
   void enter_token_cache(an_ifc_output_token_cache *ifc_cache,
                          a_token_cache             *fe_cache);
+  void enter_token_range(an_ifc_output_token_cache *ifc_cache,
+                         a_token_cache_iterator    it,
+                         a_token_cache_iterator    it_end);
+  void enter_variable_initializer_tokens(
+                                          an_ifc_output_token_cache *ifc_cache,
+                                          a_token_cache             *fe_cache,
+                                          a_variable_ptr            vp);
 
   /* Functions for entering special IFC fundamental types. */
   an_ifc_type_index find_or_enter_class_scope_type();
@@ -2149,6 +2156,17 @@ to an IFC token cache; otherwise, return FALSE.
 }  /* token_cache_is_writable_for_ifc */
 
 
+static a_boolean variable_has_runtime_initializer(a_variable_ptr vp)
+/*
+Return TRUE if the given variable has a runtime initializer, i.e., an
+initializer that is not a constant initialization and therefore requires code
+to be executed (e.g., a call of a non-constexpr function or constructor).
+*/
+{
+  return vp->init_kind == initk_dynamic && initializer_constant(vp) == NULL;
+}  /* variable_has_runtime_initializer */
+
+
 an_ifc_decl_index an_ifc_il_map::find_or_enter_variable(a_variable_ptr vp)
 /*
 For the given variable find or enter the variable declaration into the IFC
@@ -2209,18 +2227,23 @@ state.  Return the declaration index of the variable declaration.
 
   /* Set the initializer.  The tokens of the initializer were cached when the
      initializer was scanned (see decl_inits.c) and are written as a token
-     cache expression (mirroring field initializers).  A variable without a
-     cached initializer (e.g., a declaration without an initializer) has no
-     initializer written.  A cached initializer whose tokens cannot currently
-     be represented in an IFC token cache (e.g., a floating-point or string
-     literal) is skipped:  the variable declaration itself is still written,
-     which preserves its visibility to importing translation units.  When an
-     importing translation unit can need the value in a constant expression,
-     an error is issued instead (writing such constant values needs IFC
-     constant records that do not exist yet).  A non-exported const variable
-     has internal linkage, so it cannot be named by an importer and its
+     cache expression (mirroring field initializers) in the form used by the
+     source declaration (see enter_variable_initializer_tokens).  The
+     initializer of a variable with a runtime initializer is not written:  An
+     importing translation unit cannot use it as a constant value, and
+     loading it there would make that translation unit define the variable
+     a second time.  A variable without a cached initializer (e.g., a
+     declaration without an initializer) has no initializer written.  A
+     cached initializer whose tokens cannot currently be represented in an
+     IFC token cache (e.g., a floating-point or string literal) is skipped:
+     the variable declaration itself is still written, which preserves its
+     visibility to importing translation units.  When an importing
+     translation unit can need the value in a constant expression, an error
+     is issued instead (writing such constant values needs IFC constant
+     records that do not exist yet).  A non-exported const variable has
+     internal linkage, so it cannot be named by an importer and its
      initializer is simply not needed there. */
-  if (vp->has_explicit_initializer) {
+  if (vp->has_explicit_initializer && !variable_has_runtime_initializer(vp)) {
     a_shared_token_cache
                 init_cache = get_variable_initializer_for_module_write(vp);
 
@@ -2236,7 +2259,8 @@ state.  Return the declaration index of the variable declaration.
       an_ifc_output_token_cache
                 init_token_cache;
 
-      this->enter_token_cache(&init_token_cache, init_cache.ptr());
+      this->enter_variable_initializer_tokens(&init_token_cache,
+                                              init_cache.ptr(), vp);
       an_ifc_expr_index
                 ifc_init_expr = this->output_state->alloc_token_cache_expr(
                                                              init_token_cache);
@@ -5428,9 +5452,18 @@ Add the tokens in the given front end token cache to the given EDG IFC token
 cache.
 */
 {
-  a_token_cache_iterator it = fe_cache->begin();
-  a_token_cache_iterator it_end = fe_cache->end();
+  this->enter_token_range(ifc_cache, fe_cache->begin(), fe_cache->end());
+}  /* an_ifc_il_map::enter_token_cache */
 
+
+void an_ifc_il_map::enter_token_range(an_ifc_output_token_cache *ifc_cache,
+                                      a_token_cache_iterator    it,
+                                      a_token_cache_iterator    it_end)
+/*
+Add the tokens in the given range of front end tokens to the given EDG IFC
+token cache.
+*/
+{
   for (; it != it_end; ++it) {
     const a_shared_token &tok = *it;
 
@@ -5478,7 +5511,49 @@ cache.
       default_is_unexpected();
     }  /* switch */
   }  /* for */
-}  /* an_ifc_il_map::enter_token_cache */
+}  /* an_ifc_il_map::enter_token_range */
+
+
+void an_ifc_il_map::enter_variable_initializer_tokens(
+                                          an_ifc_output_token_cache *ifc_cache,
+                                          a_token_cache             *fe_cache,
+                                          a_variable_ptr            vp)
+/*
+Add the tokens of the initializer of the given variable to the given EDG IFC
+token cache.  fe_cache is the front end token cache saved while the
+initializer was scanned (see initializer in decl_inits.c):  It starts with
+the first token of the initializer, i.e., after the "=" of a
+copy-initialization or the "(" of a parenthesized direct-initialization, and
+it ends with the token that follows the initializer.  What is added is
+everything that follows the declarator in the source declaration, e.g.,
+"= expr", "= { ... }", "( ... )", or "{ ... }".  The form of the
+initialization is part of the meaning of the declaration (e.g., an explicit
+constructor cannot be used for copy-initialization), and an importing
+translation unit parses these tokens as what follows the declarator.
+*/
+{
+  a_token_cache_iterator it = fe_cache->begin();
+  a_token_cache_iterator it_end = fe_cache->end();
+
+  if (vp->has_parenthesized_initializer) {
+    /* Restore the "(" that introduced the initializer. */
+    ifc_cache->add_basic(ifc_ebts_lparen);
+  } else if (!vp->has_direct_braced_initializer) {
+    /* A copy-initialization ("= expr" or "= { ... }"). */
+    ifc_cache->add_basic(ifc_ebts_assign);
+  }  /* if */
+  /* The last token is the one that ended the initializer scan:  the ";" that
+     ends the declaration or the "," before the next declarator.  It is not
+     part of the initializer. */
+  if (it_end != it) {
+    const a_shared_token &last_tok = *(it_end - 1);
+
+    if (last_tok->is(tok_semicolon) || last_tok->is(tok_comma)) {
+      --it_end;
+    }  /* if */
+  }  /* if */
+  this->enter_token_range(ifc_cache, it, it_end);
+}  /* an_ifc_il_map::enter_variable_initializer_tokens */
 
 
 an_ifc_type_index an_ifc_il_map::find_or_enter_class_scope_type()

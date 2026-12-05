@@ -5621,8 +5621,9 @@ returned set to TRUE.
      module output file as the initializers of the exported variables (see
      an_ifc_il_map::enter_variable).  This mirrors the caching of function
      definitions (see func_def.c) and field initializers (see class_decl.c).
-     Only the tokens of the initializer itself are captured; the current
-     token is the first token of the initializer. */
+     The cache starts with the current token, the first token of the
+     initializer (the "=" or "(" introducing it is not included), and ends
+     with the token that follows the initializer. */
   need_var_tokens_for_module =
        create_module_unit && !dps->is_old_style_param_decl &&
        symbol_ptr != NULL && !symbol_ptr->is_error &&
