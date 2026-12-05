@@ -67,4 +67,468 @@ fe_only -DTEST_NUMBER=1 --clang -e 200 --no_wrap_diagnostics --clang_version 999
     continue l1; // expected-error {{'continue' label does not name an enclosing loop}}
     ^
 
-eccp: front end returned an exit status of 139
+"Test_name.c", line 32: error: expected a ";"
+    continue l1; // expected-error {{'continue' label does not name an enclosing loop}}
+             ^
+
+"Test_name.c", line 35: error: expected a ";"
+      break l1; // expected-error {{'break' label does not name an enclosing loop or 'switch'}}
+            ^
+
+"Test_name.c", line 36: warning: statement is unreachable
+      continue l1; // expected-error {{'continue' label does not name an enclosing loop}}
+      ^
+
+"Test_name.c", line 36: error: expected a ";"
+      continue l1; // expected-error {{'continue' label does not name an enclosing loop}}
+               ^
+
+"Test_name.c", line 40: error: expected a ";"
+      break l2; // expected-error {{'break' label does not name an enclosing loop or 'switch'}}
+            ^
+
+"Test_name.c", line 41: warning: statement is unreachable
+      continue l2; // expected-error {{'continue' label does not name an enclosing loop}}
+      ^
+
+"Test_name.c", line 41: error: expected a ";"
+      continue l2; // expected-error {{'continue' label does not name an enclosing loop}}
+               ^
+
+"Test_name.c", line 44: error: a break statement may only be used within a loop or switch
+    break l3; // expected-error {{'break' label does not name an enclosing loop or 'switch'}}
+    ^
+
+"Test_name.c", line 44: error: expected a ";"
+    break l3; // expected-error {{'break' label does not name an enclosing loop or 'switch'}}
+          ^
+
+"Test_name.c", line 45: error: a continue statement may only be used within a loop
+    continue l3; // expected-error {{'continue' label does not name an enclosing loop}}
+    ^
+
+"Test_name.c", line 45: error: expected a ";"
+    continue l3; // expected-error {{'continue' label does not name an enclosing loop}}
+             ^
+
+"Test_name.c", line 30: warning: label "l1" was declared but never referenced
+    l1:;
+    ^
+
+"Test_name.c", line 34: warning: label "l2" was declared but never referenced
+    l2: while (true) {
+    ^
+
+"Test_name.c", line 46: warning: label "l3" was declared but never referenced
+    l3: while (true) {}
+    ^
+
+"Test_name.c", line 51: error: expected a ";"
+      break a; // expected-error {{'break' label does not name an enclosing loop or 'switch'}}
+            ^
+
+"Test_name.c", line 52: warning: statement is unreachable
+      break b; // expected-error {{'break' label does not name an enclosing loop or 'switch'}}
+      ^
+
+"Test_name.c", line 52: error: expected a ";"
+      break b; // expected-error {{'break' label does not name an enclosing loop or 'switch'}}
+            ^
+
+"Test_name.c", line 53: warning: statement is unreachable
+      break c; // expected-error {{'break' label does not name an enclosing loop or 'switch'}}
+      ^
+
+"Test_name.c", line 53: error: expected a ";"
+      break c; // expected-error {{'break' label does not name an enclosing loop or 'switch'}}
+            ^
+
+"Test_name.c", line 54: warning: statement is unreachable
+      break d;
+      ^
+
+"Test_name.c", line 54: error: expected a ";"
+      break d;
+            ^
+
+"Test_name.c", line 56: warning: statement is unreachable
+      continue a; // expected-error {{'continue' label does not name an enclosing loop}}
+      ^
+
+"Test_name.c", line 56: error: expected a ";"
+      continue a; // expected-error {{'continue' label does not name an enclosing loop}}
+               ^
+
+"Test_name.c", line 57: warning: statement is unreachable
+      continue b; // expected-error {{'continue' label does not name an enclosing loop}}
+      ^
+
+"Test_name.c", line 57: error: expected a ";"
+      continue b; // expected-error {{'continue' label does not name an enclosing loop}}
+               ^
+
+"Test_name.c", line 58: warning: statement is unreachable
+      continue c; // expected-error {{'continue' label does not name an enclosing loop}}
+      ^
+
+"Test_name.c", line 58: error: expected a ";"
+      continue c; // expected-error {{'continue' label does not name an enclosing loop}}
+               ^
+
+"Test_name.c", line 59: warning: statement is unreachable
+      continue d;
+      ^
+
+"Test_name.c", line 59: error: expected a ";"
+      continue d;
+               ^
+
+"Test_name.c", line 62: error: expected a ";"
+        break a; // expected-error {{'break' label does not name an enclosing loop or 'switch'}}
+              ^
+
+"Test_name.c", line 63: warning: statement is unreachable
+        break b; // expected-error {{'break' label does not name an enclosing loop or 'switch'}}
+        ^
+
+"Test_name.c", line 63: error: expected a ";"
+        break b; // expected-error {{'break' label does not name an enclosing loop or 'switch'}}
+              ^
+
+"Test_name.c", line 64: warning: statement is unreachable
+        break c; // expected-error {{'break' label does not name an enclosing loop or 'switch'}}
+        ^
+
+"Test_name.c", line 64: error: expected a ";"
+        break c; // expected-error {{'break' label does not name an enclosing loop or 'switch'}}
+              ^
+
+"Test_name.c", line 65: warning: statement is unreachable
+        break d;
+        ^
+
+"Test_name.c", line 65: error: expected a ";"
+        break d;
+              ^
+
+"Test_name.c", line 66: warning: statement is unreachable
+        break e;
+        ^
+
+"Test_name.c", line 66: error: expected a ";"
+        break e;
+              ^
+
+"Test_name.c", line 68: warning: statement is unreachable
+        continue a; // expected-error {{'continue' label does not name an enclosing loop}}
+        ^
+
+"Test_name.c", line 68: error: expected a ";"
+        continue a; // expected-error {{'continue' label does not name an enclosing loop}}
+                 ^
+
+"Test_name.c", line 69: warning: statement is unreachable
+        continue b; // expected-error {{'continue' label does not name an enclosing loop}}
+        ^
+
+"Test_name.c", line 69: error: expected a ";"
+        continue b; // expected-error {{'continue' label does not name an enclosing loop}}
+                 ^
+
+"Test_name.c", line 70: warning: statement is unreachable
+        continue c; // expected-error {{'continue' label does not name an enclosing loop}}
+        ^
+
+"Test_name.c", line 70: error: expected a ";"
+        continue c; // expected-error {{'continue' label does not name an enclosing loop}}
+                 ^
+
+"Test_name.c", line 71: warning: statement is unreachable
+        continue d;
+        ^
+
+"Test_name.c", line 71: error: expected a ";"
+        continue d;
+                 ^
+
+"Test_name.c", line 72: warning: statement is unreachable
+        continue e;
+        ^
+
+"Test_name.c", line 72: error: expected a ";"
+        continue e;
+                 ^
+
+"Test_name.c", line 75: error: expected a ";"
+      break e; // expected-error {{'break' label does not name an enclosing loop or 'switch'}}
+            ^
+
+"Test_name.c", line 76: warning: statement is unreachable
+      continue e; // expected-error {{'continue' label does not name an enclosing loop}}
+      ^
+
+"Test_name.c", line 76: error: expected a ";"
+      continue e; // expected-error {{'continue' label does not name an enclosing loop}}
+               ^
+
+"Test_name.c", line 50: warning: label "a" was declared but never referenced
+    a: b: c: d: while (true) {
+    ^
+
+"Test_name.c", line 50: warning: label "b" was declared but never referenced
+    a: b: c: d: while (true) {
+       ^
+
+"Test_name.c", line 50: warning: label "c" was declared but never referenced
+    a: b: c: d: while (true) {
+          ^
+
+"Test_name.c", line 50: warning: label "d" was declared but never referenced
+    a: b: c: d: while (true) {
+             ^
+
+"Test_name.c", line 61: warning: label "e" was declared but never referenced
+      e: while (true) {
+      ^
+
+"Test_name.c", line 83: error: a continue statement may only be used within a loop
+        continue a; // expected-error {{label of 'continue' refers to a switch statement}}
+        ^
+
+"Test_name.c", line 83: error: expected a ";"
+        continue a; // expected-error {{label of 'continue' refers to a switch statement}}
+                 ^
+
+"Test_name.c", line 81: warning: label "a" was declared but never referenced
+    a: switch (1) {
+    ^
+
+"Test_name.c", line 90: error: a break statement may only be used within a loop or switch
+      break a; // expected-error {{'break' label does not name an enclosing loop or 'switch'}}
+      ^
+
+"Test_name.c", line 90: error: expected a ";"
+      break a; // expected-error {{'break' label does not name an enclosing loop or 'switch'}}
+            ^
+
+"Test_name.c", line 95: error: expected a ";"
+        break b; // expected-error {{'break' label does not name an enclosing loop or 'switch'}}
+              ^
+
+"Test_name.c", line 89: warning: label "a" was declared but never referenced
+    a: {
+    ^
+
+"Test_name.c", line 93: warning: label "b" was declared but never referenced
+    b: {
+    ^
+
+"Test_name.c", line 101: error: expected a ";"
+      break a; // expected-error {{'break' label does not name an enclosing loop or 'switch'}}
+            ^
+
+"Test_name.c", line 102: warning: statement is unreachable
+      continue a; // expected-error {{'continue' label does not name an enclosing loop}}
+      ^
+
+"Test_name.c", line 102: error: expected a ";"
+      continue a; // expected-error {{'continue' label does not name an enclosing loop}}
+               ^
+
+"Test_name.c", line 103: warning: statement is unreachable
+      1;
+      ^
+
+"Test_name.c", line 105: error: expected a ";"
+      ({ break a; });
+               ^
+
+"Test_name.c", line 106: warning: statement is unreachable
+      ({ continue a; });
+      ^
+
+"Test_name.c", line 106: error: expected a ";"
+      ({ continue a; });
+                  ^
+
+"Test_name.c", line 111: error: expected a ";"
+        break b; // expected-error {{'break' label does not name an enclosing loop or 'switch'}}
+              ^
+
+"Test_name.c", line 112: warning: statement is unreachable
+        continue b; // expected-error {{'continue' label does not name an enclosing loop}}
+        ^
+
+"Test_name.c", line 112: error: expected a ";"
+        continue b; // expected-error {{'continue' label does not name an enclosing loop}}
+                 ^
+
+"Test_name.c", line 113: warning: statement is unreachable
+        1;
+        ^
+
+"Test_name.c", line 116: error: expected a ";"
+        break b; // expected-error {{'break' label does not name an enclosing loop or 'switch'}}
+              ^
+
+"Test_name.c", line 117: warning: statement is unreachable
+        continue b; // expected-error {{'continue' label does not name an enclosing loop}}
+        ^
+
+"Test_name.c", line 117: error: expected a ";"
+        continue b; // expected-error {{'continue' label does not name an enclosing loop}}
+                 ^
+
+"Test_name.c", line 118: warning: statement is unreachable
+        1;
+        ^
+
+"Test_name.c", line 121: error: expected a ";"
+        break b; // expected-error {{'break' label does not name an enclosing loop or 'switch'}}
+              ^
+
+"Test_name.c", line 122: warning: statement is unreachable
+        continue b; // expected-error {{'continue' label does not name an enclosing loop}}
+        ^
+
+"Test_name.c", line 122: error: expected a ";"
+        continue b; // expected-error {{'continue' label does not name an enclosing loop}}
+                 ^
+
+"Test_name.c", line 123: warning: statement is unreachable
+        1;
+        ^
+
+"Test_name.c", line 126: error: expected a ";"
+        ({ break b; });
+                 ^
+
+"Test_name.c", line 127: warning: statement is unreachable
+        ({ continue b; });
+        ^
+
+"Test_name.c", line 127: error: expected a ";"
+        ({ continue b; });
+                    ^
+
+"Test_name.c", line 131: error: expected a ";"
+      ({ break c; });
+               ^
+
+"Test_name.c", line 132: warning: statement is unreachable
+      ({ continue c; });
+      ^
+
+"Test_name.c", line 132: error: expected a ";"
+      ({ continue c; });
+                  ^
+
+"Test_name.c", line 134: error: expected a ";"
+      break c; // expected-error {{'break' label does not name an enclosing loop or 'switch'}}
+            ^
+
+"Test_name.c", line 135: warning: statement is unreachable
+      continue c; // expected-error {{'continue' label does not name an enclosing loop}}
+      ^
+
+"Test_name.c", line 135: error: expected a ";"
+      continue c; // expected-error {{'continue' label does not name an enclosing loop}}
+               ^
+
+"Test_name.c", line 136: warning: statement is unreachable
+      1;
+      ^
+
+"Test_name.c", line 140: error: a break statement may only be used within a loop or switch
+      break d; // expected-error {{'break' label does not name an enclosing loop or 'switch'}}
+      ^
+
+"Test_name.c", line 140: error: expected a ";"
+      break d; // expected-error {{'break' label does not name an enclosing loop or 'switch'}}
+            ^
+
+"Test_name.c", line 141: error: a continue statement may only be used within a loop
+      continue d; // expected-error {{'continue' label does not name an enclosing loop}}
+      ^
+
+"Test_name.c", line 141: error: expected a ";"
+      continue d; // expected-error {{'continue' label does not name an enclosing loop}}
+               ^
+
+"Test_name.c", line 145: error: expected a ";"
+        ({ break d; });
+                 ^
+
+"Test_name.c", line 146: warning: statement is unreachable
+        ({ continue d; }); // expected-error {{label of 'continue' refers to a switch statement}}
+        ^
+
+"Test_name.c", line 146: error: a continue statement may only be used within a loop
+        ({ continue d; }); // expected-error {{label of 'continue' refers to a switch statement}}
+           ^
+
+"Test_name.c", line 146: error: expected a ";"
+        ({ continue d; }); // expected-error {{label of 'continue' refers to a switch statement}}
+                    ^
+
+"Test_name.c", line 100: warning: label "a" was declared but never referenced
+    a: while (({
+    ^
+
+"Test_name.c", line 109: warning: label "b" was declared but never referenced
+    b: for (
+    ^
+
+"Test_name.c", line 130: warning: label "c" was declared but never referenced
+    c: do {
+    ^
+
+"Test_name.c", line 139: warning: label "d" was declared but never referenced
+    d: switch (({
+    ^
+
+"Test_name.c", line 153: error: expected an expression
+      (void) ^{
+             ^
+
+"Test_name.c", line 156: warning: parsing restarts here after previous syntax error
+      };
+       ^
+
+"Test_name.c", line 160: error: expected a ";"
+      break c; // expected-error {{'break' label does not name an enclosing loop or 'switch'}}
+            ^
+
+"Test_name.c", line 161: warning: statement is unreachable
+      continue d; // expected-error {{'continue' label does not name an enclosing loop}}
+      ^
+
+"Test_name.c", line 161: error: expected a ";"
+      continue d; // expected-error {{'continue' label does not name an enclosing loop}}
+               ^
+
+"Test_name.c", line 159: warning: loop is not reachable
+    while (true) {
+    ^
+
+"Test_name.c", line 152: warning: label "a" was declared but never referenced
+    a: while (true) {
+    ^
+
+"Test_name.c", line 168: error: expected a ";"
+      break l1;
+            ^
+
+"Test_name.c", line 173: error: expected a ";"
+      continue l2;
+               ^
+
+"Test_name.c", line 166: warning: label "l1" was declared but never referenced
+    l1: // no-warning
+    ^
+
+"Test_name.c", line 171: warning: label "l2" was declared but never referenced
+    l2: // no-warning
+    ^
+
+72 errors detected in the compilation of "Test_name.c".

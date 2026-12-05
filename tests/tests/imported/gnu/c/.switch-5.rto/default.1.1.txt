@@ -47,4 +47,27 @@ fe_only -DTEST_NUMBER=1 --gnu_version=999999 -e 200 --no_wrap --no_wrap_diagnost
      continue; /* { dg-error "continue statement not within a loop" } */
      ^
 
-eccp: front end returned an exit status of 139
+"Test_name.c", line 61: error: expression must have a constant value
+       case a: ; /* { dg-error "case label does not reduce to an integer constant" } */
+            ^
+"Test_name.c", line 61: note: the value of parameter "a" (declared at line 10) cannot be used as a constant
+       case a: ; /* { dg-error "case label does not reduce to an integer constant" } */
+            ^
+
+"Test_name.c", line 66: error: case label value has already appeared in this switch at line 65
+       case -1 ... 1: /* { dg-error "duplicate \\(or overlapping\\) case value" } */
+            ^
+
+"Test_name.c", line 68: error: case label value has already appeared in this switch at line 67
+       case 2: /* { dg-error "duplicate case value" } */
+            ^
+
+"Test_name.c", line 70: error: case label value has already appeared in this switch at line 69
+       case 6 ... 9: ; /* { dg-error "duplicate \\(or overlapping\\) case value" } */
+            ^
+
+"Test_name.c", line 75: error: a continue statement may only be used within a loop
+         continue; /* { dg-error "continue statement not within a loop" } */
+         ^
+
+17 errors detected in the compilation of "Test_name.c".

@@ -1,0 +1,30 @@
+fe_only -DTEST_NUMBER=2 --c++17 Test_name.c
+"Test_name.c", line 9: error: a break statement may only be used within a loop or switch
+    break;
+    ^
+
+"Test_name.c", line 11: error: a break statement may only be used within a loop or switch
+    break;
+    ^
+
+"Test_name.c", line 12: error: a continue statement may only be used within a loop
+    continue;
+    ^
+
+"Test_name.c", line 8: warning: parameter "x" was set but never used
+  void f(int x) {
+             ^
+
+"Test_name.c", line 17: error: a return statement is not allowed in a handler of a function try block of a constructor
+      return;
+      ^
+
+"Test_name.c", line 19: error: a return statement is not allowed in a handler of a function try block of a constructor
+      return;
+      ^
+
+"Test_name.c", line 16: warning: parameter "i" was set but never used
+    S(int i) try { } catch (...) {
+          ^
+
+5 errors detected in the compilation of "Test_name.c".
