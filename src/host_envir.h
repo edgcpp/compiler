@@ -126,6 +126,49 @@ Consider the following use cases when employing these macros:
 #endif /* USE_INLINING_HINTS */
 #endif /* ifndef INLINE */
 
+/*
+When compiling for x86, GCC expands a memset with a constant size of more
+than a few dozen bytes into a "rep stos" instruction, which has a start-up
+cost of a few dozen cycles each time it is executed.  The library memset uses
+vector stores for blocks of up to a few kilobytes, which is faster for blocks
+of a few hundred bytes.  (Clang calls the library memset for such blocks.)
+memzero_large is used instead of memzero for large blocks that are cleared
+very often (e.g., scope stack entries).  If
+USE_LIBRARY_MEMZERO_FOR_LARGE_BLOCKS is TRUE, it hides the size from the
+compiler, so that the library memset is called.  It does so with an empty asm
+statement when the compiler supports GNU-style asm statements (i.e., when
+__GNUC__ is defined), and otherwise by reading the size back from a volatile
+copy, which costs a store and a load.
+*/
+#ifndef USE_LIBRARY_MEMZERO_FOR_LARGE_BLOCKS
+#if defined(__GNUC__) && !defined(__clang__) && \
+    (defined(__x86_64__) || defined(__i386__))
+#define USE_LIBRARY_MEMZERO_FOR_LARGE_BLOCKS TRUE
+#else /* ![GCC on x86] */
+#define USE_LIBRARY_MEMZERO_FOR_LARGE_BLOCKS FALSE
+#endif /* [GCC on x86] */
+#endif /* ifndef USE_LIBRARY_MEMZERO_FOR_LARGE_BLOCKS */
+
+INLINE void memzero_large(a_void_ptr dest, size_t nbytes)
+/*
+Set the nbytes bytes at dest to zero, as memzero does.
+*/
+{
+#if USE_LIBRARY_MEMZERO_FOR_LARGE_BLOCKS
+#if defined(__GNUC__)
+  /* The compiler must assume that this empty asm statement modifies nbytes,
+     so the size is not a known constant. */
+  __asm__("" : "+r"(nbytes));
+#else /* !defined(__GNUC__) */
+  /* The compiler must assume that the volatile object can change, so the
+     size read back from it is not a known constant. */
+  volatile size_t opaque_nbytes = nbytes;
+  nbytes = opaque_nbytes;
+#endif /* defined(__GNUC__) */
+#endif /* USE_LIBRARY_MEMZERO_FOR_LARGE_BLOCKS */
+  memzero(dest, nbytes);
+}  /* memzero_large */
+
 /* Forward declaration of a_text_buffer_ptr. */
 typedef struct a_text_buffer *a_text_buffer_ptr;
 

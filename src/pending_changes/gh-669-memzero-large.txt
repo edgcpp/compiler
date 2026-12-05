@@ -1,0 +1,16 @@
+//allowed_words: MEMZERO stosq
+[GH #669]
+Performance of scope pushes when the front end is compiled with GCC for x86
+
+Each scope push (e.g., for each template instantiation, deduction,
+substitution, or constraint check) clears the new scope stack entry, which is
+more than 800 bytes long.  When the front end is compiled with GCC for an x86
+host, GCC expands that constant-size memset inline into a "rep stosq"
+instruction, whose start-up cost made template-heavy compilations up to about
+3% slower.  The entry is now cleared with a new routine, memzero_large (in
+host_envir.h).  When the new configuration macro
+USE_LIBRARY_MEMZERO_FOR_LARGE_BLOCKS is TRUE, memzero_large hides the size
+from the compiler, so that the library memset, which uses vector stores for
+blocks of this size, is called instead.  The macro is TRUE by default for GCC
+on x86 hosts, and FALSE otherwise (Clang already calls the library memset for
+such blocks).
