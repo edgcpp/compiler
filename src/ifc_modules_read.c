@@ -9372,11 +9372,24 @@ variable initializer.
 
           a_module_entity_rescan
                 rescan(&init_cache);
+
+          /* In an EDG-authored module the tokens of an initializer are those
+             that follow the declarator in the source declaration:  "= ..."
+             (copy-initialization), "= { ... }" (copy-list-initialization),
+             "( ... )" (direct-initialization with parentheses), or
+             "{ ... }" (direct-list-initialization).  The "=" of a
+             copy-initialization is skipped below. */
+
           a_boolean
                 paren_flag = curr_token == tok_lparen;
+
           /* If the initial token is a paren, set the paren flag and consume
              the opening paren. */
           if (paren_flag) {
+            (void)get_token();
+          } else if (curr_token == tok_assign) {
+            /* Copy-initialization:  Skip the "=" that precedes the
+               initializer. */
             (void)get_token();
           }  /* if */
 
@@ -9386,8 +9399,16 @@ variable initializer.
                 decl_pos_block;
           a_boolean
                 incomplete_type_err = FALSE;
+
           init_decl_parse_state(&dps);
+
           dps.sym = symbol_for(vp);
+
+          /* A brace-enclosed initializer of an EDG-authored module that is
+             not preceded by a "=" directly follows the declarator, i.e., it
+             is a direct-list-initialization. */
+          dps.has_direct_initializer = curr_token == tok_lbrace &&
+                                       is_edg_authored(var_decl);
 
           /* Convert the name linkage back to an id linkage. */
           /* FIXME: Is this right/should this be extracted? */
