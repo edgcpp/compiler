@@ -14,3 +14,11 @@ struct Widget {
 };
 Widget::Widget(int v) : value(v) {}
 export Widget widget{1};
+
+/* An object of a class with a non-trivial destructor has a constant
+   initializer, but its destruction needs run-time code as well. */
+struct Tracked {
+  int value;
+  constexpr ~Tracked() {}
+};
+export const Tracked tracked{1};

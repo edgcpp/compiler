@@ -9382,12 +9382,14 @@ variable initializer.
 
           a_boolean
                 paren_flag = curr_token == tok_lparen;
+          a_boolean
+                copy_initialization = curr_token == tok_assign;
 
           /* If the initial token is a paren, set the paren flag and consume
              the opening paren. */
           if (paren_flag) {
             (void)get_token();
-          } else if (curr_token == tok_assign) {
+          } else if (copy_initialization) {
             /* Copy-initialization:  Skip the "=" that precedes the
                initializer. */
             (void)get_token();
@@ -9404,11 +9406,12 @@ variable initializer.
 
           dps.sym = symbol_for(vp);
 
-          /* A brace-enclosed initializer of an EDG-authored module that is
-             not preceded by a "=" directly follows the declarator, i.e., it
-             is a direct-list-initialization. */
+          /* A brace-enclosed initializer of an EDG-authored module that
+             directly follows the declarator (i.e., that is not preceded by
+             a "=") is a direct-list-initialization. */
           dps.has_direct_initializer = curr_token == tok_lbrace &&
-                                       is_edg_authored(var_decl);
+                                        !copy_initialization &&
+                                        is_edg_authored(var_decl);
 
           /* Convert the name linkage back to an id linkage. */
           /* FIXME: Is this right/should this be extracted? */

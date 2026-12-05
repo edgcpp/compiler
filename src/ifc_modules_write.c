@@ -2156,15 +2156,16 @@ to an IFC token cache; otherwise, return FALSE.
 }  /* token_cache_is_writable_for_ifc */
 
 
-static a_boolean variable_has_runtime_initializer(a_variable_ptr vp)
+static a_boolean variable_is_dynamically_initialized(a_variable_ptr vp)
 /*
-Return TRUE if the given variable has a runtime initializer, i.e., an
-initializer that is not a constant initialization and therefore requires code
-to be executed (e.g., a call of a non-constexpr function or constructor).
+Return TRUE if the given variable has a dynamic initialization, i.e., run-time
+code is needed to initialize the variable (e.g., a call of a non-constexpr
+function or constructor) or, for an object with a non-trivial destructor, to
+destroy it.  The initial value of such a variable can still be a constant.
 */
 {
-  return vp->init_kind == initk_dynamic && initializer_constant(vp) == NULL;
-}  /* variable_has_runtime_initializer */
+  return vp->init_kind == initk_dynamic;
+}  /* variable_is_dynamically_initialized */
 
 
 an_ifc_decl_index an_ifc_il_map::find_or_enter_variable(a_variable_ptr vp)
@@ -2229,25 +2230,27 @@ state.  Return the declaration index of the variable declaration.
      initializer was scanned (see decl_inits.c) and are written as a token
      cache expression (mirroring field initializers) in the form used by the
      source declaration (see enter_variable_initializer_tokens).  The
-     initializer of a variable with a runtime initializer is not written:  An
-     importing translation unit cannot use it as a constant value, and
-     loading it there would make that translation unit define the variable
-     a second time.  A variable without a cached initializer (e.g., a
-     declaration without an initializer) has no initializer written.  A
-     cached initializer whose tokens cannot currently be represented in an
-     IFC token cache (e.g., a floating-point or string literal) is skipped:
-     the variable declaration itself is still written, which preserves its
-     visibility to importing translation units.  When an importing
-     translation unit can need the value in a constant expression, an error
-     is issued instead (writing such constant values needs IFC constant
-     records that do not exist yet).  A non-exported const variable has
-     internal linkage, so it cannot be named by an importer and its
-     initializer is simply not needed there. */
-  if (vp->has_explicit_initializer && !variable_has_runtime_initializer(vp)) {
+     initializer is not written when the variable is dynamically initialized,
+     even if its initial value is a constant (as for an object of a class
+     type with a non-trivial destructor):  Loading it makes an importing
+     translation unit create that dynamic initialization itself, so it would
+     initialize or destroy the object a second time.  It is also not written
+     for a variable without a cached initializer (e.g., a declaration
+     without an initializer), or when its tokens cannot currently be
+     represented in an IFC token cache (e.g., a floating-point or string
+     literal).  In every such case the variable declaration itself is still
+     written, which preserves its visibility to importing translation units.
+     When an importing translation unit can need the value in a constant
+     expression, an error is issued instead (writing such constant values
+     needs IFC constant records that do not exist yet).  A non-exported
+     const variable has internal linkage, so it cannot be named by an
+     importer and its initializer is simply not needed there. */
+  if (vp->has_explicit_initializer) {
     a_shared_token_cache
                 init_cache = get_variable_initializer_for_module_write(vp);
 
-    if (init_cache.ptr() == NULL ||
+    if (variable_is_dynamically_initialized(vp) ||
+        init_cache.ptr() == NULL ||
         !token_cache_is_writable_for_ifc(init_cache.ptr())) {
       if (needs_constant_value &&
           vp->source_corresp.name_linkage != nlk_internal) {
