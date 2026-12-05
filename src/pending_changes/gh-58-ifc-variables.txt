@@ -14,18 +14,19 @@ An import of module m previously produced errors for "counter" and
 EDG IFC module interface files and are imported like other exported entities.
 The initializer of a variable is written along with its declaration, in the
 form used by the source declaration, when its tokens can be represented in
-the module interface file.  An initializer that is not a constant
-initialization (e.g., a call of a non-constexpr function) is not written:  An
-importing translation unit cannot use it, and the variable is defined by the
-module itself.  Initializers containing floating-point or string literals
-are currently not representable (the IFC constant partition has no records
-for such constants, which also affects inline function bodies), so such
-variables are written without their initializer (their declaration remains
-visible to importers).  Since the value of an exported constexpr variable,
-or of an exported const variable of integral or enumeration type with a
-constant initializer, can be needed by an importing translation unit in a
-constant expression, an error is issued when the initializer of such a
-variable cannot be written.  Array and pointer-to-member variable types and
-the thread_local property of an exported variable are now also written.
-Variable templates and static data members are not yet covered by this
-change.
+the module interface file.  The initializer of a dynamically initialized
+variable is not written:  An importing translation unit cannot use a runtime
+initializer, and loading one (or that of an object with a non-trivial
+destructor, which is dynamically initialized even when its initial value is
+a constant) would make it initialize or destroy the object itself.
+Initializers containing floating-point or string literals are currently not
+representable (the IFC constant partition has no records for such
+constants, which also affects inline function bodies), so such variables are
+written without their initializer (their declaration remains visible to
+importers).  Since the value of an exported constexpr variable, or of an
+exported const variable of integral or enumeration type with a constant
+initializer, can be needed by an importing translation unit in a constant
+expression, an error is issued when the initializer of such a variable cannot
+be written.  Array and pointer-to-member variable types and the thread_local
+property of an exported variable are now also written.  Variable templates
+and static data members are not yet covered by this change.
