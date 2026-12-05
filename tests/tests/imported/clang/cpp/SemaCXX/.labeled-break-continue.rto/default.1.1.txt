@@ -115,4 +115,12 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
         continue a; // expected-error {{'continue' label does not name an enclosing loop}}
         ^
 
-eccp: front end returned an exit status of 139
+"Test_name.c", line 50: error: expected a ";"
+        continue a; // expected-error {{'continue' label does not name an enclosing loop}}
+                 ^
+
+"Test_name.c", line 47: warning: label "a" was declared but never referenced
+    a: while (true) {
+    ^
+
+16 errors detected in the compilation of "Test_name.c".
