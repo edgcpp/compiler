@@ -550,7 +550,6 @@ clang/c/Sema/init-randomized-struct.sft.c:fn:-DTEST_NUMBER=1 --c:FAIL:
 clang/c/Sema/initialize-noreturn.sft.c:fn:-DTEST_NUMBER=1 --c:FAIL:
 clang/c/Sema/inline-asm-validate-aarch64.sft.c:fn:-DTEST_NUMBER=1 -DVERIFY --c --target linux_aarch64:FAIL:
 clang/c/Sema/int-arith-convert.sft.c:fp:-DTEST_NUMBER=1 --c:FAIL:
-clang/c/Sema/labeled-break-continue.sft.c:fn:-DTEST_NUMBER=1 --c23:ABORT:
 clang/c/Sema/m68k-rtdcall.sft.c:fn:-DTEST_NUMBER=1 --c89:FAIL:
 clang/c/Sema/m68k-rtdcall.sft.c:fn:-DTEST_NUMBER=2 --c89:FAIL:
 clang/c/Sema/many-logical-ops.sft.c:s:-DTEST_NUMBER=1 --c:SKIPPED:we struggle to run this test without sometimes aborting, disabled for test stability
@@ -1281,7 +1280,6 @@ clang/cpp/SemaCXX/instantiate-template-fatal-error.sft.cpp:fn:-DTEST_NUMBER=1 --
 clang/cpp/SemaCXX/invalid-decl.sft.cpp:fn:-DTEST_NUMBER=1:FAIL:
 clang/cpp/SemaCXX/labeled-break-continue-constexpr.sft.cpp:fp:-DTEST_NUMBER=1 --c++23:FAIL:
 clang/cpp/SemaCXX/labeled-break-continue-constexpr.sft.cpp:fp:-DTEST_NUMBER=2 --c++23:FAIL:
-clang/cpp/SemaCXX/labeled-break-continue.sft.cpp:fn:-DTEST_NUMBER=1 --c++20:ABORT:
 clang/cpp/SemaCXX/lambda-capture-type-deduction.sft.cpp:fp:-DTEST_NUMBER=1 --c++23:FAIL:
 clang/cpp/SemaCXX/libstdcxx_atomic_ns_hack.sft.cpp:fn:-DTEST_NUMBER=1 --c++11:FAIL:
 clang/cpp/SemaCXX/libstdcxx_explicit_init_list_hack.sft.cpp:fp:-DTEST_NUMBER=1 --c++11 -D__GLIBCXX__=20100000L:FAIL:
@@ -1370,7 +1368,6 @@ clang/cpp/SemaCXX/switch-implicit-fallthrough-macro.sft.cpp:fp:-DTEST_NUMBER=10 
 clang/cpp/SemaCXX/switch-implicit-fallthrough-macro.sft.cpp:fp:-DTEST_NUMBER=13 fallthrough]]:FAIL:
 clang/cpp/SemaCXX/switch-implicit-fallthrough-macro.sft.cpp:fp:-DTEST_NUMBER=3 fallthrough]] -DUNCHOSEN=[[fallthrough]]:FAIL:
 clang/cpp/SemaCXX/switch-implicit-fallthrough-macro.sft.cpp:fp:-DTEST_NUMBER=7 fallthrough]]:FAIL:
-clang/cpp/SemaCXX/switch.sft.cpp:fn:-DTEST_NUMBER=1 --c++11:ABORT:
 clang/cpp/SemaCXX/template-ambiguous-overload.sft.cpp:fn:-DTEST_NUMBER=1:FAIL:
 clang/cpp/SemaCXX/trivially-relocatable-ptrauth.sft.cpp:fp:-DTEST_NUMBER=1 --c++26:FAIL:
 clang/cpp/SemaCXX/type-aware-class-scoped-mismatched-constraints.sft.cpp:s:-DTEST_NUMBER=1 --c++26 --exceptions --exceptions -DDEFAULT_DELETE=1:SKIPPED:
@@ -3830,7 +3827,6 @@ gnu/c/struct-alias-1.sft.c:lp:-DTEST_NUMBER=1:FAIL:
 gnu/c/struct-empty-3.sft.c:fn:-DTEST_NUMBER=1:FAIL:
 gnu/c/struct-semi-3.sft.c:fn:-DTEST_NUMBER=1:FAIL:
 gnu/c/struct-semi-4.sft.c:fp:-DTEST_NUMBER=1:FAIL:
-gnu/c/switch-5.sft.c:fn:-DTEST_NUMBER=1:ABORT:
 gnu/c/switch-7.sft.c:fn:-DTEST_NUMBER=1 --c23:FAIL:
 gnu/c/switch-9.sft.c:fp:-DTEST_NUMBER=1:FAIL:
 gnu/c/sync-fetch-bool.sft.c:fn:-DTEST_NUMBER=1 --c11:FAIL:
