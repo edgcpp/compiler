@@ -1,5 +1,48 @@
 Version 7.1
 
+12/5/26  [GH #663]
+std::is_pointer_interconvertible_with_class and [[no_unique_address]] or unions
+
+The __builtin_is_pointer_interconvertible_with_class (GNU modes) and
+__is_pointer_interconvertible_with_class (Microsoft modes) operations, used
+to implement std::is_pointer_interconvertible_with_class, returned true for
+any data member at offset zero.  An empty member with the [[no_unique_address]]
+attribute can share its address with the following member, so members that
+are not the first non-static data member gave true.  They now give false, as
+the standard requires and as g++ does.  For example, with --c++20 --g++
+--gnu_version=150000:
+
+  struct D {};
+  struct E {};
+  struct M { D d [[no_unique_address]]; E e [[no_unique_address]]; int f; };
+  static_assert(__builtin_is_pointer_interconvertible_with_class(&M::d));
+  static_assert(!__builtin_is_pointer_interconvertible_with_class(&M::e));
+                                                // Previously failed.
+  static_assert(!__builtin_is_pointer_interconvertible_with_class(&M::f));
+                                                // Previously failed.
+
+The result also depended on how it was computed for a union that is not a
+standard-layout class (e.g., because its members have different access): a
+constant pointer to member gave true, but a pointer to member evaluated in a
+constexpr function or known only at run time gave false.  In GNU modes, the
+result is now true in every case, as with g++, which treats any union as if
+it were standard-layout.  In Microsoft modes, it is now false in every case,
+since the class must be a standard-layout class.  For example, in the same
+mode:
+
+  union Z { int a; private: int b; public: int d; };
+  template <class S, class T> constexpr bool f(T S::*pm) {
+    return __builtin_is_pointer_interconvertible_with_class(pm);
+  }
+  static_assert(f(&Z::a));  // Previously failed.
+
+In GNU modes, the rules of g++ are followed in other respects as well: a
+member at offset zero gives true if a member of the same type is
+pointer-interconvertible with the object (e.g., a member of an anonymous
+struct in a union), and an unnamed bit-field before the first member gives
+false.
+
+
 12/4/26  [GH #371]
 C++26: Deprecate omitting the comma before a variadic ellipsis (P3176R1)
 
