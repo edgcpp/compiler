@@ -558,6 +558,25 @@ Front End Behaviors
          read are kept when possible, so that the reading of those files can
          resume without rereading.  Neither macro limits the size of source
          files or source lines.
+   * - | ``USE_SIMD_CHAR_SCANNING``
+       |
+     - | TRUE if the lexer uses SIMD instructions (SSE2 on x86, NEON on
+         AArch64) to skip over runs of characters that need no individual
+         attention, 16 bytes at a time: the characters of source lines of
+         files read in blocks, the text of block comments, and runs of
+         spaces.  TRUE by default when the host compiler targets one of
+         those instruction sets.  The scans read 16-byte blocks aligned on
+         16-byte boundaries, which can include a few bytes before and after
+         the text examined, so tools that check reads of uninitialized
+         memory may report them; this macro can then be set to FALSE.
+   * - | ``MULTIBYTE_SEQUENCES_BEGIN_WITH_HIGH_BIT_SET``
+       |
+     - | TRUE if ``char_may_begin_multibyte_sequence`` can be TRUE only for
+         characters whose high-order bit is set (as for UTF-8), which allows
+         block comments to be scanned with SIMD instructions in
+         configurations that support multibyte characters.  TRUE by default
+         when the UTF-8 version of ``char_may_begin_multibyte_sequence`` is
+         used.
 
 Development Aids
 ^^^^^^^^^^^^^^^^
