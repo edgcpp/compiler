@@ -1847,10 +1847,16 @@ types separated by commas (when single_type_required is FALSE).
         }  /* if */
       }  /* if */
     } else if (is_template_argument(flags)) {
-      /* A template argument may be followed by a comma or a greater-than. */
-      if (curr_token != tok_comma && curr_token != tok_gt &&
+      /* A template argument may be followed by a comma or a greater-than,
+         possibly after the ellipsis of a pack expansion (e.g.,
+         "f<T(Ts)...>()"). */
+      a_token_kind tok = curr_token;
+      if (tok == tok_ellipsis && variadic_templates_enabled) {
+        tok = next_token();
+      }  /* if */
+      if (tok != tok_comma && tok != tok_gt &&
           (!scope_stack_top().in_template_arg_list ||
-           curr_token != tok_shift_right)) {
+           tok != tok_shift_right)) {
         state.may_be_decl = FALSE;
       }  /* if */
     } else if (flags & DFS_IS_REFLECTION_OPND) {
