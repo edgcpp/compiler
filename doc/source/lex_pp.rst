@@ -543,6 +543,15 @@ characters of the window have been read, ``getc_curr_input_stream_unbuffered``
 reads the next block into it.  Otherwise, the characters are read one at a time
 with ``getc_source``.
 
+When ``USE_SIMD_CHAR_SCANNING`` is TRUE, ``read_logical_source_line`` calls
+``copy_source_line_chars`` to copy the characters of the window that need no
+individual attention (up to the next newline, question mark, null character, or
+line-terminating carriage return) in one step, using SIMD instructions to find
+the end of the run 16 bytes at a time.  It copies no characters beyond
+``curr_input_buffer_end``.  Likewise, ``scan_comment_chars`` and
+``skip_space_chars`` skip over the text of block comments and runs of spaces in
+``curr_source_line``.
+
 The windows form a pool of at most ``SOURCE_WINDOW_POOL_SIZE`` windows, which
 are allocated when first needed, and freed by ``lexical_cleanup``.  So the
 memory used to read the source is bounded, however large and however deeply

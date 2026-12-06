@@ -1,0 +1,31 @@
+//allowed_words: AArch
+[GH #646]
+SIMD scanning of source lines, block comments, and spaces
+
+The lexer now uses SIMD instructions (SSE2 on x86, NEON on AArch64) to skip
+over runs of characters that need no individual attention, 16 bytes at a
+time.  This is done in three places:  When a source line is read from a file
+that is read in blocks (see READ_SOURCE_FILES_IN_BLOCKS), the characters up
+to the next newline, question mark, null character, or line terminating
+carriage return are copied in one step.  The text of a block
+comment is scanned for the next asterisk, null character, or (when
+multibyte characters are enabled) character that may begin a multibyte
+character.  And runs of two or more spaces are skipped.  Preprocessing
+(e.g., with -E) executes about 11% fewer instructions, and compiling
+source files with many headers about 3% fewer.
+
+The new configuration macro USE_SIMD_CHAR_SCANNING controls this behavior.
+It is TRUE by default when the host compiler targets SSE2 or NEON.  The
+scans read 16-byte blocks aligned on 16-byte boundaries, which can include
+a few bytes before and after the text examined.  Such a block cannot cross a
+page boundary, so the reads are safe, and the scanning functions are
+excluded from AddressSanitizer checking.  Tools that check for reads of
+uninitialized memory may report them, in which case USE_SIMD_CHAR_SCANNING
+can be set to FALSE.
+
+Block comments are scanned this way only if the new configuration macro
+MULTIBYTE_SEQUENCES_BEGIN_WITH_HIGH_BIT_SET is TRUE or multibyte characters
+are not supported.  That macro indicates that
+char_may_begin_multibyte_sequence is TRUE only for characters whose
+high-order bit is set; it is TRUE by default when the UTF-8 version of
+char_may_begin_multibyte_sequence is used.
