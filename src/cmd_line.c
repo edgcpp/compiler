@@ -4161,6 +4161,28 @@ taking into account any compiler emulation and the version of the emulation.
 }  /* check_and_set_default_cpp_standard_version */
 
 
+static void set_rvalue_subobject_xvalue_flags(void)
+/*
+Set the flags that make a member of a class prvalue (Core issue 616) and an
+element of an array prvalue or xvalue (Core issue 1213) xvalues, in C++11
+and later modes.  GCC 9+ and Clang 4+ (Clang 7+ for Core issue 1213) also do
+that in C++11 mode, and earlier versions do not in any mode.  MSVC still
+yields an lvalue for an element.  This is called again in GNU C++ mode,
+since clang mode can be selected by default (DEFAULT_CLANG_COMPATIBILITY)
+only after the C++11 options are set.
+*/
+{
+  if (rvalue_references_enabled &&
+      (cpp14_mode || gpp_mode || clang_mode) &&
+      !gpp_version_is(<90000) && !clangcpp_version_is(<40000)) {
+    selection_from_prvalue_is_xvalue = TRUE;
+    if (!microsoft_mode && !clangcpp_version_is(<70000)) {
+      subscript_of_array_rvalue_is_xvalue = TRUE;
+    }  /* if */
+  }  /* if */
+}  /* set_rvalue_subobject_xvalue_flags */
+
+
 static void check_and_set_cpp11_mode_options(a_boolean value)
 /*
 Explicitly enable (when value is TRUE) or disable (when value is FALSE) any
@@ -4311,17 +4333,8 @@ default mode (e.g., exception handling).
   std_override_modifiers_enabled = value;
   constexpr_implies_const = value;
   register_is_deprecated = TRUE;
-  if (value && rvalue_references_enabled &&
-      (cpp14_mode || gpp_mode || clang_mode) &&
-      !gpp_version_is(<90000) && !clangcpp_version_is(<40000)) {
-    /* A field selection on a class prvalue is an xvalue (CWG 616).  GCC 9+
-       and Clang 4+ also do that in C++11 mode. */
-    selection_from_prvalue_is_xvalue = TRUE;
-    if (!microsoft_mode && !clangcpp_version_is(<70000)) {
-      /* Subscripting an array prvalue or xvalue is an xvalue (CWG 1213).
-         Clang adopted that in Clang 7; MSVC still yields an lvalue. */
-      subscript_of_array_rvalue_is_xvalue = TRUE;
-    }  /* if */
+  if (value) {
+    set_rvalue_subobject_xvalue_flags();
   }  /* if */
   if (cpp14_mode) {
     /* Features enabled in C++14 mode. */
@@ -5648,6 +5661,10 @@ before this routine is called.
 */
 {
   check_and_set_gnu_mode_options();
+  if (cpp11_mode) {
+    /* clang mode may have been selected by default just now. */
+    set_rvalue_subobject_xvalue_flags();
+  }  /* if */
   if (!option_kind_used[(int)optk_exception_handling]) {
     /* Enable exceptions by default in GNU C++ mode. */
     exceptions_enabled = TRUE;
