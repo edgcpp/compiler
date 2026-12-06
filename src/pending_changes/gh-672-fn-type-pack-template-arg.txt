@@ -1,0 +1,22 @@
+//allowed_words: stdexec
+[GH #672]
+Pack expansions of function types in explicit template arguments
+
+In the explicit template argument list of a function template, a function type
+followed by an ellipsis was treated as the pack expansion of a functional cast,
+and was then rejected with "type name is not allowed".  The disambiguation
+between a type-id and an expression accepted the type-id only if a comma or
+">" followed it.  It now also accepts the type-id if an ellipsis followed by a
+comma or ">" follows it.  For example:
+
+  struct W {};
+  template <class... T> constexpr int f() { return sizeof...(T); }
+  template <class... P> constexpr int g() {
+    return f<W(P)...>();  // Error: type name is not allowed (now accepted)
+  }
+  static_assert(g<char, long>() == 2, "");
+
+In GNU C++ modes, function templates that are never instantiated are not
+diagnosed when function prototype instantiations are deferred, so this mostly
+affected the C++-generating back end, which does not defer them (e.g., it
+rejected the examples of the stdexec library).
