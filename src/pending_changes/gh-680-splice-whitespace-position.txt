@@ -1,0 +1,18 @@
+[GH #680]
+Internal error for positions after a line splice followed by white space
+
+In C++23 modes and in GNU and Clang modes, a backslash followed by white space
+and a new-line is accepted as a line splice (P2223R2).  When such a splice was
+followed by a second line splice in the same logical line, the source position
+of a point in the logical line could be computed incorrectly once the position
+of a point after the second splice had been computed.  In configurations with
+CHECKING set to TRUE, the front end then failed with the internal error
+"conv_line_loc_to_source_pos: bad orig line modification"; in others, the
+column reported was off by two.  For example, with a space after the first
+backslash:
+
+  int a = 1;\
+  int b = 2;\
+  const char *s = "??=";  // Warning previously triggered an internal error.
+
+This is now fixed.
