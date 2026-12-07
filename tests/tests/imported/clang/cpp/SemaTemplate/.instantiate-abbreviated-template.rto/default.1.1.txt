@@ -63,6 +63,9 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
             argument types are: (char, int, int)
   using gf2 = decltype(G<int, char>::foo2('a', 1, 2)); // expected-error{{no matching function}}
                        ^
+"Test_name.c", line 31: note: candidate function template "G<T...>::foo2 [with T=<int, char>]" failed deduction
+      static void foo2(auto a, const C<decltype(a), T> auto &&... b);
+                  ^
 "Test_name.c", line 31: note: concept "C" not satisfied for "<int, auto, T>"
       static void foo2(auto a, const C<decltype(a), T> auto &&... b);
                                      ^
