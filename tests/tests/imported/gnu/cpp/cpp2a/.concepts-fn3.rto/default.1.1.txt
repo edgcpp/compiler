@@ -17,6 +17,15 @@ fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_d
             argument types are: (int, int, unsigned int)
     f2(1, 2, 3u); // { dg-error "" }
     ^
+"Test_name.c", line 18: note: substituting "<int, int, unsigned int>" for function template "f2" failed constraints
+  void f2(all_integral auto... args) { }
+       ^
+"Test_name.c", line 18: note: concept "all_integral" not satisfied for "<unsigned int>"
+  void f2(all_integral auto... args) { }
+          ^
+"Test_name.c", line 15: note: atomic constraint evaluates to false
+  concept all_integral = (integral<Ts> && ...);
+                                       ^
 "Test_name.c", line 15: note: concept "integral" not satisfied for "<unsigned int>"
   concept all_integral = (integral<Ts> && ...);
                           ^
@@ -55,6 +64,15 @@ fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_d
             object type is: S<void>
     s.f2(1, 2, 3u); // { dg-error "no matching function" }
       ^
+"Test_name.c", line 27: note: substituting "<int, int, unsigned int>" for function template "S<T>::f2 [with T=void]" failed constraints
+    void f2(all_integral auto... args) { }
+         ^
+"Test_name.c", line 27: note: concept "all_integral" not satisfied for "<unsigned int>"
+    void f2(all_integral auto... args) { }
+            ^
+"Test_name.c", line 15: note: atomic constraint evaluates to false
+  concept all_integral = (integral<Ts> && ...);
+                                       ^
 "Test_name.c", line 15: note: concept "integral" not satisfied for "<unsigned int>"
   concept all_integral = (integral<Ts> && ...);
                           ^

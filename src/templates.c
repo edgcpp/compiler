@@ -11718,6 +11718,10 @@ is added to the substitution state.
   a_source_position     diag_pos = error_position;
   a_ctws_state          ctws_state;
   a_subst_pairs_array   subst_pairs;
+  a_diag_list_ptr       saved_discardable_constraint_diag_list =
+                                             discardable_constraint_diag_list;
+  a_boolean             saved_constraint_notes_omitted =
+                                                     constraint_notes_omitted;
 
   scope_pushed = !(scope_is(&scope_stack_top(), sck_function_access) &&
                    scope_stack_top().is_rescan &&
@@ -11754,8 +11758,24 @@ is added to the substitution state.
      class template argument deduction through a type template template
      parameter. */
   update_template_param_symbols(params, args);
+  /* Unless diagnose is TRUE, the notes describing a SFINAE-like failure are
+     discarded. */
+  discardable_constraint_diag_list = diagnose ? (a_diag_list_ptr)NULL
+                                              : &diag_list;
+  constraint_notes_omitted = FALSE;
   if (!constraint_satisfied_full(constraint, subst_pairs, &diag_list,
                                  CTWS_NO_OPTIONS, &ctws_state, &fatal)) {
+    discardable_constraint_diag_list = saved_discardable_constraint_diag_list;
+    if (fatal && !clang_mode && constraint_notes_omitted) {
+      /* The notes are needed for the error, but those describing some cached
+         failures were omitted.  Check the constraint again, with all the
+         notes. */
+      a_boolean  fatal_again = FALSE;
+      discard_more_info_list(&diag_list);
+      (void)constraint_satisfied_full(constraint, subst_pairs, &diag_list,
+                                      CTWS_NO_OPTIONS, &ctws_state,
+                                      &fatal_again);
+    }  /* if */
     if (!is_empty_diag_list(&diag_list)) {
       if (diagnose || (fatal && !clang_mode)) {
         a_diag_list        lead_note;
@@ -11773,6 +11793,8 @@ is added to the substitution state.
     }  /* if */
     result = FALSE;
   }  /* if */
+  discardable_constraint_diag_list = saved_discardable_constraint_diag_list;
+  constraint_notes_omitted = saved_constraint_notes_omitted;
   free_list_of_variadic_param_info(ctws_state.variadic_param_info);
   restore_default_template_params(params, FALSE);
   if (scope_pushed) {
@@ -11852,13 +11874,15 @@ type; otherwise, parent_type is NULL.
 }  /* template_param_constraint_satisfied */
 
 
-a_boolean check_template_constraints(a_symbol_ptr        template_sym,
-                                     a_template_arg_ptr  args,
-                                     a_boolean           diagnose)
+static a_boolean check_uncached_template_constraints(
+                                             a_symbol_ptr        template_sym,
+                                             a_template_arg_ptr  args,
+                                             a_boolean           diagnose)
 /*
 Return TRUE if the constraints on the template described by tssp are satisfied
 by the given template arguments.  Otherwise, return FALSE and, if diagnose is
-TRUE, issue a diagnostic explaining the failure.
+TRUE, issue a diagnostic explaining the failure.  Unlike
+check_template_constraints, this does not use the cache of results.
 */
 {
   a_boolean              result = TRUE;
@@ -11929,6 +11953,195 @@ TRUE, issue a diagnostic explaining the failure.
                                        args, diagnose,
                                        /*is_trailing_requires_clause=*/TRUE)) {
       result = FALSE;
+    }  /* if */
+  }  /* if */
+  return result;
+}  /* check_uncached_template_constraints */
+
+
+struct a_template_constraint_test {
+  /* A structure that describes a check of the constraints of a function
+     template for a given template argument list. */
+  a_symbol_ptr	template_sym;
+			/* The function template. */
+  a_template_arg_ptr
+		template_arg_list;
+			/* The template arguments. */
+};
+
+
+static inline a_boolean operator==(a_template_constraint_test  tct1,
+                                   a_template_constraint_test  tct2)
+/*
+Return TRUE if the given constraint checks are equivalent.
+*/
+{
+  a_boolean  result;
+
+  if (tct1.template_sym != tct2.template_sym) {
+    result = FALSE;
+  } else if (tct1.template_arg_list == tct2.template_arg_list) {
+    result = TRUE;
+  } else if (tct1.template_arg_list == NULL ||
+             tct2.template_arg_list == NULL) {
+    result = FALSE;
+  } else {
+    /* The pack expansion placeholders are compared too (ETA_IS_VARIADIC), so
+       that lists that divide the same arguments differently among packs are
+       not equivalent. */
+    result = equiv_template_arg_lists(
+                               tct1.template_arg_list, tct2.template_arg_list,
+                               (ETA_EXACT_MATCH_REQUIRED |
+                                ETA_EXACT_DECLTYPE_EXPR_MATCH_REQUIRED |
+                                ETA_IS_VARIADIC));
+  }  /* if */
+  return result;
+}  /* operator== */
+
+
+static inline a_boolean operator!=(a_template_constraint_test  tct1,
+                                   a_template_constraint_test  tct2)
+/*
+Return TRUE if the given constraint checks are not equivalent.
+*/
+{
+  return !(tct1 == tct2);
+}  /* operator!= */
+
+
+static inline uintptr_t hash_ptr(a_template_constraint_test  tct)
+/*
+Return a hash value for a constraint check description.
+*/
+{
+  uintptr_t  result = 17*31 + hash_ptr((void*)tct.template_sym);
+  result = result*31 +
+           (uintptr_t)hash_template_arg_list(tct.template_arg_list);
+  return result;
+}  /* hash_ptr */
+
+
+enum class a_template_constraint_result {
+  /* An enumeration describing the result of a previous check of the
+     constraints of a function template. */
+  none,			/* This represents the null (default) value. */
+  not_satisfied,	/* The constraints are not satisfied. */
+  satisfied		/* The constraints are satisfied. */
+};
+
+
+using a_template_constraint_cache = Ptr_map<a_template_constraint_test,
+                                            a_template_constraint_result>;
+			/* The type of a map that caches the results of checks
+			   of the constraints of function templates. */
+
+STATIC_THREAD a_template_constraint_cache
+		*template_constraint_cache;
+			/* A map from checks of the constraints of function
+			   templates that issued no diagnostics to their
+			   results. */
+
+
+static inline unsigned long diagnostic_count(
+                                       const a_diagnostic_counter  &counter)
+/*
+Return the number of diagnostics of any severity recorded in counter.
+*/
+{
+  return counter.remarks + counter.warnings + counter.all_error_types();
+}  /* diagnostic_count */
+
+
+static unsigned long all_diagnostics_count(void)
+/*
+Return the number of diagnostics encountered so far, including those that were
+suppressed or not reported again.
+*/
+{
+  return diagnostic_count(diagnostic_counters.total) +
+         diagnostic_count(diagnostic_counters.suppressed) +
+         diagnostic_count(diagnostic_counters.repeated);
+}  /* all_diagnostics_count */
+
+
+static a_boolean is_cacheable_constraint_test(a_symbol_ptr        template_sym,
+                                              a_template_arg_ptr  args)
+/*
+Return TRUE if the result of checking the constraints of template_sym for the
+template argument list args should be cached, i.e., if template_sym is a
+function template that has constraints and args can be compared.
+*/
+{
+  a_boolean  result = FALSE;
+
+  if (symbol_is(template_sym, sk_function_template) && args != NULL) {
+    a_template_symbol_supplement_ptr
+                         tssp = template_sym->variant.template_info;
+    a_template_decl_ptr  tdp = templ_decl_of(template_sym);
+    result = tssp->has_template_param_constraint ||
+             (tdp != NULL if_microsoft_extensions(&& !tdp->is_generic) &&
+              tdp->constraint.requires_clause != NULL) ||
+             tssp->variant.function.routine->trailing_requires_clause != NULL;
+    for (a_template_arg_ptr tap = args; result && tap != NULL;
+         tap = tap->next) {
+      if (tap->is_array_bound_of_unknown_type) {
+        /* Such an argument cannot be compared. */
+        result = FALSE;
+      }  /* if */
+    }  /* for */
+  }  /* if */
+  return result;
+}  /* is_cacheable_constraint_test */
+
+
+a_boolean check_template_constraints(a_symbol_ptr        template_sym,
+                                     a_template_arg_ptr  args,
+                                     a_boolean           diagnose)
+/*
+Return TRUE if the constraints on the template described by tssp are satisfied
+by the given template arguments.  Otherwise, return FALSE and, if diagnose is
+TRUE, issue a diagnostic explaining the failure.  For a constrained function
+template, the result is cached: by [temp.constr.atomic], a program in which it
+would change for the same template arguments is ill-formed, no diagnostic
+required.
+*/
+{
+  a_boolean  result;
+
+  if (!is_cacheable_constraint_test(template_sym, args)) {
+    result = check_uncached_template_constraints(template_sym, args,
+                                                 diagnose);
+  } else {
+    a_template_constraint_test  test = { template_sym, args };
+    uintptr_t                   hash = hash_ptr(test);
+    a_template_constraint_result
+                                cached_result =
+                          template_constraint_cache->get_with_hash(test, hash);
+    an_ovl_res_stack            *ovl_stack = ovl_res_stack();
+    if (cached_result == a_template_constraint_result::satisfied) {
+      result = TRUE;
+    } else if (cached_result == a_template_constraint_result::not_satisfied &&
+               !diagnose &&
+               (ovl_stack == NULL || ovl_stack->is_empty() ||
+                !ovl_stack->top()->emit_note_diagnostics)) {
+      /* The notes describing the failure would be discarded, so the cached
+         result can be used. */
+      result = FALSE;
+    } else {
+      unsigned long  diags_before = all_diagnostics_count();
+      result = check_uncached_template_constraints(template_sym, args,
+                                                   diagnose);
+      if (cached_result == a_template_constraint_result::none &&
+          all_diagnostics_count() == diags_before) {
+        /* Cache the result (unless the check produced a diagnostic, which
+           might have to be produced again). */
+        test.template_arg_list = copy_template_arg_list(args);
+        template_constraint_cache->map_with_hash(
+                         test,
+                         result ? a_template_constraint_result::satisfied :
+                                  a_template_constraint_result::not_satisfied,
+                         hash);
+      }  /* if */
     }  /* if */
   }  /* if */
   return result;
@@ -46740,6 +46953,8 @@ void templates_init(void)
 Initializations for template.
 */
 {
+  template_constraint_cache =
+                       new_fe<a_template_constraint_cache>(/*mask_width=*/10u);
   curr_default_args = NULL;
   defer_instantiations = 0;
   deferred_instantiations.clear();
