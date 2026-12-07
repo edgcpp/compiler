@@ -2630,6 +2630,12 @@ Release the storage stack pointed to by sss for reuse.
     sss->large_blocks = NULL;
   }  /* if */
   if (first_block != NULL) {
+    /* The stack need not have been rewound to its first block (e.g., when an
+       evaluation is abandoned): Find the first block, so that all the blocks
+       of the stack are freed. */
+    while (*(a_byte**)first_block != NULL) {
+      first_block = *(a_byte**)first_block;
+    }  /* while */
     if (free_stack_blocks != NULL) {
       /* Some blocks are already on the "free blocks" list.  Append those free
          blocks to those about to be freed. */
@@ -2690,8 +2696,13 @@ Add a block of storage (to parcel out) to the given storage stack.
   *(a_byte**)(sss->curr_block+2*ptr_size) = sss->top; /*lint !e679*/
   next_block = *(a_byte**)(sss->curr_block+ptr_size);
   if (next_block == NULL) {
-    /* The current block is the last block: Allocate a new one. */
+    /* The current block is the last block: Allocate a new one, and link it
+       after the current block, so that it is reused (rather than another
+       block allocated) when the stack grows again after it has been rewound
+       to the current block or an earlier one. */
+    a_byte  *prev_block = sss->curr_block;
     alloc_constexpr_stack_block(sss);
+    *(a_byte**)(prev_block+ptr_size) = sss->curr_block;
   } else {
     /* Reuse a previously-allocated block. */
     sss->curr_block = next_block;
@@ -3365,6 +3376,9 @@ result of calls to std::is_constant_evaluated().
   ips->is_variable_initializer = FALSE;
   ips->allow_reinterpret_cast = FALSE;
   ips->static_storage_ready = FALSE;
+  /* The first block of the static storage stack gets a null link to a
+     previous block from this (see release_constexpr_stack). */
+  ips->static_storage.curr_block = NULL;
   ips->side_effects_disabled = !relaxed_constexpr_allowed();
   ips->suspend_diag_list = FALSE;
   ips->input_error = FALSE;
