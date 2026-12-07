@@ -9117,10 +9117,13 @@ macro_line_loc_to_source_pos should be used when speed is critical.
         }  /* if */
       } else if (adj_loc_in_line == olmp->line_loc ||
                  (olmp->kind == olm_splice_whitespace &&
-                  last_splice_olmp != NULL &&
-                  olmp->line_loc == last_splice_olmp->line_loc)) {
-        /* This position matches the position in the current entry, so
-           the position we have is right. */
+                  olmp->line_loc == start_of_curr_phys_line)) {
+        /* This position matches the position in the current entry, or the
+           entry is for a white-space character following the "\" of the
+           line splice just processed (which is not represented in the
+           line), so the position we have is right.  (last_splice_olmp
+           cannot be used to identify that splice: it may designate a
+           splice further to the right, recorded by an earlier call.) */
       } else if (olmp->kind == olm_null) {
         /* Null (zero) character in source line. */
         /* Adjust for the fact that the escape sequence is bigger than the
