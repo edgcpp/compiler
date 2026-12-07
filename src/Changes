@@ -1,5 +1,27 @@
 Version 7.1
 
+12/6/26  [GH #674]
+Source position of a statement that follows an invalid break or return
+
+When a statement was diagnosed and nothing was added to the IL for it, the
+source position recorded for the start of that statement remained set and
+was used for the next statement in the block.  The position was read from a
+local variable of a call that had already returned, so a front end built with
+AddressSanitizer reported a stack-use-after-return and aborted.  This
+happened after a "break" that is not in a loop or switch and after a "return"
+in a handler of a function try block of a constructor.  For example:
+
+  void f(int x) {
+    break;       // Error: not in a loop or switch.
+    x = 1;       // Previously given the position of the "break".
+  }
+
+Similarly, in C modes with GNU extensions, when such a "break" was preceded
+by __extension__, the next statement was given the position of that keyword.
+
+This is now fixed.
+
+
 12/5/26  [GH #663]
 std::is_pointer_interconvertible_with_class and [[no_unique_address]] or unions
 
