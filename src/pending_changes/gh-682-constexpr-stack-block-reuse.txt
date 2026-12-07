@@ -1,0 +1,13 @@
+[GH #682]
+Constant evaluation reuses storage stack blocks
+
+The storage stack used for constant evaluation consists of 64 KB blocks.
+When the stack had grown and was then rewound (e.g., when a deeply recursive
+function returned), the blocks it no longer used were not reused when the
+stack grew again: a new block was allocated each time, and the old ones were
+kept until the end of the translation unit.  So an evaluation that repeatedly
+made the stack grow and shrink (e.g., a loop calling a deeply recursive
+function) used 64 KB more memory each time the stack grew.  Also, when an
+evaluation was abandoned, only the last block of its stack was freed for
+reuse.  Now the blocks are reused, and all the blocks of a stack are freed
+for reuse when the evaluation ends.
