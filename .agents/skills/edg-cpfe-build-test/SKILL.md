@@ -9,7 +9,8 @@ description: >-
 
 # EDG cpfe build and test
 
-Prefer Docker. Put `dev_tools/bin` on `PATH` (direnv / [HACKING.md](../../../HACKING.md)).
+Prefer Docker. Put `dev_tools/bin` on `PATH` (direnv /
+[HACKING.md](../../../HACKING.md)).
 Project root = directory containing `src/cfe.c` and `dev_tools/`.
 
 ## Build
@@ -27,7 +28,8 @@ edg-exec --wdir build/gcc -- ninja cpfe-cp   # C++ → C++ from IL
 - Changing which macros a build uses (`cmake/macro-conf/*.cmakedef`,
   `EDG_MACRO_CONF`, new presets): skill **edg-cmakedef-build-config**.
 - Clang: preset `linux-clang-debug` → `build/clang`.
-- Shell in container (cwd → `/edg/workspace`): `edg-exec` or `edg-docker-shell`.
+- Shell in container (cwd → `/edg/workspace`): `edg-exec` or
+  `edg-docker-shell`.
 - If `src/defines.h` is swapped for reproduction, one binary may not build;
   that can be expected. Prefer CMake presets from `CMakePresets.json` when
   possible ([BUILD.md](../../../BUILD.md)).
@@ -44,7 +46,8 @@ edg-docker-test --dry-run rma
 - **`--non-interactive`**: do not launch AcknowlEDG (required for unattended
   agent runs).
 - Filters: one edgy-style argument (comma-separated OK).
-- Postures: `day`, `night`, `quick-c-fe`, `extensive`, or `--posture=@file.json`.
+- Postures: `day`, `night`, `quick-c-fe`, `extensive`, or
+  `--posture=@file.json`.
 - Results: `tests/runs/<timestamp>/<config>/` (e.g. `changes.elog`,
   `executed.elist`). Empty / no unexpected diffs means a clean match.
 - `edg-docker-test` is for the standard front-end change workflow, where the
@@ -56,7 +59,29 @@ edg-docker-test --dry-run rma
   `edg-docker-test`; set it inside an `edg-exec` command string (see
   **edg-agent-temp-files**).
 
-First-test walkthrough: [dev_annex/tutorials/FIRST_TEST.md](../../../dev_annex/tutorials/FIRST_TEST.md).
+First-test walkthrough:
+[FIRST_TEST.md](../../../dev_annex/tutorials/FIRST_TEST.md).
+
+### Platform tests (`host_envir.c`)
+
+`tests/platform/` holds pass/fail CTest tests of the host interface
+(`src/host_envir.c`), linked against cpfe's objects (`cpfe-objs`). They are
+not edgy tests. Run them after changing `host_envir.c` / `host_util.h`:
+
+```bash
+edg-exec --wdir build/gcc -- ninja host_envir_test
+edg-exec --wdir build/gcc -- ctest -L host_envir --output-on-failure
+```
+
+- One process per case; the driver is `bin/host_envir_test <case>` (or
+  `--list`), run in `build/gcc/tests/platform/scratch/<case>/`.
+- Add a case to the driver's table **and** `HOST_ENVIR_CASES` in
+  `tests/platform/CMakeLists.txt` (`host_envir.registry_in_sync` checks).
+- `known_issue`-labeled cases are `WILL_FAIL` on the hosts with the defect;
+  fixing the defect means removing them from `HOST_ENVIR_KNOWN_ISSUES`.
+- CI: every job in `strict-build-check.yml` (Windows/macOS release, Linux
+  GCC/Clang debug and release, i686 release) and the `ci-toolchain.yml`
+  build jobs. `-DEDG_BUILD_PLATFORM_TESTS=OFF` skips them.
 
 ## Recording expected output
 

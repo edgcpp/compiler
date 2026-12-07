@@ -89,16 +89,22 @@ jobs:
           EDG_BASE: ${{ github.workspace }}/bases/docker/dev-env/${{ env.CI_BASE }}
         run: cmake --build "${CI_BUILD_DIR}"
 
+      # The host interface (host_envir.c) platform tests in tests/platform.
+      - name: Run host_envir platform tests
+        run: ctest --test-dir "${CI_BUILD_DIR}" -L host_envir --output-on-failure
+
       # Runtime layout only: environment.sh / eccp need bin/, lib/, and the
       # per-target lib_linux_* / lib_win* dirs (eccp rewrites ECCP_LIBDIR to
       # lib_<target>). lib_src is build-only and omitted. The .gcno files
-      # let the test legs produce coverage reports.
+      # let the test legs produce coverage reports. The platform test driver
+      # is not needed by the test legs (and is not built by the hash job).
       - name: Upload build products
         uses: actions/upload-artifact@v7
         with:
           name: build-${{ env.CI_PRESET }}
           path: |
             ${{ env.CI_BUILD_DIR }}/bin
+            !${{ env.CI_BUILD_DIR }}/bin/host_envir_test
             ${{ env.CI_BUILD_DIR }}/lib
             ${{ env.CI_BUILD_DIR }}/lib_linux_*
             ${{ env.CI_BUILD_DIR }}/lib_win*
@@ -146,12 +152,15 @@ jobs:
       # products would change even though no code did. GCC warns about
       # redefining __LINE__ even with -Wno-builtin-macro-redefined, so this
       # build's warnings are turned off (-w); the build job still shows them.
+      # The platform tests are not built, since the build job does not upload
+      # their driver.
       - name: Configure ${{ env.CI_PRESET }} (uninstrumented)
         env:
           EDG_BASE: ${{ github.workspace }}/bases/docker/dev-env/${{ env.CI_BASE }}
         run: >-
           cmake --preset "${CI_PRESET}" -DCMAKE_BUILD_TYPE=Release
           -DCMAKE_CXX_FLAGS_RELEASE=-O0 -DEDG_BUILD_IDENTIFIER=ci
+          -DEDG_BUILD_PLATFORM_TESTS=OFF
           "-DCMAKE_CXX_FLAGS=-D__LINE__=0 -w
           -fmacro-prefix-map=$(pwd -P)=."
 
