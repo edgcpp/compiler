@@ -26960,10 +26960,14 @@ Return TRUE if the given constraint tests are equivalent.
   } else if (ct1.template_arg_list == NULL || ct2.template_arg_list == NULL) {
     result = FALSE;
   } else {
+    /* The pack expansion placeholders are compared too (ETA_IS_VARIADIC), so
+       that lists that divide the same arguments differently among packs are
+       not equivalent. */
     result = equiv_template_arg_lists(
                                  ct1.template_arg_list, ct2.template_arg_list,
                                  (ETA_EXACT_MATCH_REQUIRED |
-                                  ETA_EXACT_DECLTYPE_EXPR_MATCH_REQUIRED));
+                                  ETA_EXACT_DECLTYPE_EXPR_MATCH_REQUIRED |
+                                  ETA_IS_VARIADIC));
   }  /* if */
   return result;
 }  /* operator== */
@@ -27034,7 +27038,8 @@ options is a set of substitution options.  ctws_state is a substitution state
 block pointer.
 */
 {
-  a_boolean            result = FALSE, do_not_cache_result = FALSE;
+  a_boolean            result = FALSE, do_not_cache_result = FALSE,
+                       omit_notes = FALSE;
   a_diagnostic_ptr     prev_diags = NULL;
   a_template_ptr       templ = constraint->variant.concept_id.concept_template;
   a_symbol_ptr         sym = symbol_for(templ);
@@ -27046,21 +27051,36 @@ block pointer.
   a_test_constraint_result
                        cached_result;
 
-  /* First check for a cached result. */
+  /* First check for a cached result.  A failure that is not subject to SFINAE
+     is cached as eval_failed, but is otherwise treated like any other
+     negative result. */
   cached_result = constraint_satisfaction_cache->get_with_hash(test, hash);
-  if (cached_result == a_test_constraint_result::not_satisfied &&
+  if ((cached_result == a_test_constraint_result::not_satisfied ||
+       cached_result == a_test_constraint_result::eval_failed) &&
       diag_list != NULL) {
-    /* Do not use a negative cached result if the caller has passed in a
-       diagnostics list. */
-    prev_diags = diag_list->tail;
-    cached_result = a_test_constraint_result::none;
-    do_not_cache_result = TRUE;
+    an_ovl_res_stack  *ovl_stack = ovl_res_stack();
+    if (cached_result == a_test_constraint_result::not_satisfied &&
+        diag_list == discardable_constraint_diag_list &&
+        (ovl_stack == NULL || ovl_stack->is_empty() ||
+         !ovl_stack->top()->emit_note_diagnostics)) {
+      /* The notes describing the failure would be discarded, so the cached
+         result can be used without them. */
+      omit_notes = TRUE;
+      constraint_notes_omitted = TRUE;
+    } else {
+      /* Do not use a negative cached result if the caller has passed in a
+         diagnostics list. */
+      prev_diags = diag_list->tail;
+      cached_result = a_test_constraint_result::none;
+      do_not_cache_result = TRUE;
+    }  /* if */
   }  /* if */
   switch (cached_result) {
     case a_test_constraint_result::satisfied:
       result = TRUE;
       break;
     case a_test_constraint_result::not_satisfied:
+    case a_test_constraint_result::eval_failed:
       result = FALSE;
       break;
     case a_test_constraint_result::none:
@@ -27082,8 +27102,9 @@ block pointer.
           discard_more_info_list(&concept_diag_list);
         }  /* if */
         if (!do_not_cache_result && in_file_scope(constraint)) {
-          cached_result = result ? a_test_constraint_result::satisfied
-                                 : a_test_constraint_result::not_satisfied;
+          cached_result = result ? a_test_constraint_result::satisfied :
+                          *p_fatal ? a_test_constraint_result::eval_failed :
+                                     a_test_constraint_result::not_satisfied;
           test.template_arg_list = copy_template_arg_list(args);
           (void)constraint_satisfaction_cache->map_or_replace_with_hash(
                                                     test, cached_result, hash);
@@ -27093,7 +27114,7 @@ block pointer.
     default:
       unexpected_condition();
   }  /* switch */
-  if (!result && !*p_fatal && diag_list != NULL) {
+  if (!result && !*p_fatal && diag_list != NULL && !omit_notes) {
     an_ovl_res_descr_ptr descr = ovl_res_descr();
     if (descr.has_value()) {
       /* A caller will add a note if needed. */
@@ -27109,6 +27130,24 @@ block pointer.
   }  /* if */
   return result;
 }  /* is_concept_satisfied */
+
+
+static void insert_bottom_up_note(a_diag_list_ptr       new_note,
+                                  an_ovl_res_descr_ptr  descr,
+                                  a_diagnostic_ptr      anchor,
+                                  a_boolean             anchor_is_curr)
+/*
+Insert the note in new_note into the notes of descr (which is in its note
+processing pass) ahead of the notes recorded by the check that new_note
+summarizes.  anchor is the last note of descr before that check (or NULL if
+there was none), and anchor_is_curr is TRUE if anchor was then
+descr->curr_diagnostic, in which case new_note follows any introductory note
+that the check recorded.
+*/
+{
+  splice_diag_list(new_note, &descr->notes,
+                   anchor_is_curr ? descr->curr_diagnostic : anchor);
+}  /* insert_bottom_up_note */
 
 
 a_boolean is_substituted_concept_satisfied(
@@ -27138,7 +27177,15 @@ block pointer.
   an_owned_template_arg_list
                        new_args;
   an_ovl_res_descr_ptr descr;
+  a_boolean            notes_pass = FALSE, anchor_is_curr = FALSE;
+  a_diagnostic_ptr     notes_anchor = NULL;
 
+  descr = ovl_res_descr();
+  if (descr.has_value() && descr->emit_note_diagnostics) {
+    notes_pass = TRUE;
+    notes_anchor = descr->notes.tail;
+    anchor_is_curr = (notes_anchor == descr->curr_diagnostic);
+  }  /* if */
   /* Substitute the template argument list of the concept, and then check
      the satisfaction of the concept's constraint expression with that
      substituted argument list. */
@@ -27170,7 +27217,6 @@ block pointer.
     /* The concept-id is already fully non-dependent. */
     new_args = copy_template_arg_list(old_args);
   }  /* if */
-  descr = ovl_res_descr();
   if (copy_error) {
     if (diag_list != NULL) {
       /* Substitution errors during parameter mappings are not SFINAE-like if
@@ -27188,10 +27234,8 @@ block pointer.
                                copy_template_arg_list(
                                                subst_pairs.front_elem().args),
                                diag_list);
-      if (descr.has_value() && descr->emit_note_diagnostics) {
-        splice_diag_list(diag_list, &descr->notes,
-                         descr->curr_diagnostic != NULL ?
-                                  descr->curr_diagnostic : descr->notes.tail);
+      if (notes_pass) {
+        insert_bottom_up_note(diag_list, descr, notes_anchor, anchor_is_curr);
         clear_diag_list(diag_list);
       }  /* if */
     }  /* if */
@@ -27199,17 +27243,13 @@ block pointer.
   } else {
     result = is_concept_satisfied(constraint, new_args.raw(), diag_list,
                                   options, ctws_state, p_fatal);
-    if (!result) {
-      if (descr.has_value() && descr->emit_note_diagnostics) {
-        a_diag_list  new_note = { NULL, NULL }, *notes = &descr->notes;
-        more_info_sym_tap_diagnostic(ec_concept_not_satisfied,
-                                     &constraint->position, sym,
-                                     copy_template_arg_list(new_args.raw()),
-                                     &new_note);
-        splice_diag_list(&new_note, notes, 
-                         descr->curr_diagnostic != NULL ?
-                                        descr->curr_diagnostic : notes->tail);
-      }  /* if */
+    if (!result && notes_pass) {
+      a_diag_list  new_note = { NULL, NULL };
+      more_info_sym_tap_diagnostic(ec_concept_not_satisfied,
+                                   &constraint->position, sym,
+                                   copy_template_arg_list(new_args.raw()),
+                                   &new_note);
+      insert_bottom_up_note(&new_note, descr, notes_anchor, anchor_is_curr);
     }  /* if */
   }  /* if */
   return result;
@@ -27270,22 +27310,10 @@ p_fatal and p_copy_error are NULL by default.
                                        diag_list, options,
                                        ctws_state, p_fatal, &copy_error);
     if (!result && !*p_fatal) {
-      /* Evaluate the right side of the disjunction.  This is an independent
-         evaluation that should have its own notes sequence if needed. */
-      an_ovl_res_descr_ptr descr = ovl_res_descr();
-      a_boolean            notes_pass = FALSE;
-      a_diagnostic_ptr     saved_curr_diagnostic = NULL;
-      if (descr.has_value() && descr->emit_note_diagnostics) {
-        notes_pass = TRUE;
-        saved_curr_diagnostic = descr->curr_diagnostic;
-        descr->curr_diagnostic = descr->notes.tail;
-      }  /* if */
+      /* Evaluate the right side of the disjunction. */
       result = constraint_satisfied_full(opnds->next, subst_pairs,
                                          diag_list, options,
                                          ctws_state, p_fatal, &copy_error);
-      if (notes_pass) {
-        ovl_res_descr()->curr_diagnostic = saved_curr_diagnostic;
-      }  /* if */
     }  /* if */
   } else {
     /* An atomic constraint.  First perform substitution (or reuse a cached
@@ -27299,11 +27327,26 @@ p_fatal and p_copy_error are NULL by default.
     a_boolean           notes_pass = FALSE;
     a_template_arg_ptr  template_arg_list = NULL;
     a_diag_list         interpret_diag_list = { NULL, NULL };
+    a_diag_list         saved_notes = { NULL, NULL },
+                        nested_notes = { NULL, NULL };
+    a_diagnostic_ptr    saved_curr_diagnostic = NULL;
+    a_boolean           saved_constraint_failure = FALSE;
     if (ovl_stack != NULL && !ovl_stack->is_empty() &&
         ovl_stack->top()->emit_note_diagnostics) {
       /* Overload resolution failed and we are repeating constraint checking
-         to collect diagnostic notes. */
+         to collect diagnostic notes.  The notes produced while substituting
+         and evaluating this atomic constraint (e.g., for the concept-ids in
+         a fold expression) detail its failure, so collect them separately,
+         in order, and without an introductory note, to place them after the
+         note for this constraint. */
+      an_ovl_res_descr_ptr ovl_descr = ovl_stack->top();
       notes_pass = TRUE;
+      saved_notes = ovl_descr->notes;
+      saved_curr_diagnostic = ovl_descr->curr_diagnostic;
+      saved_constraint_failure = ovl_descr->constraint_failure;
+      clear_diag_list(&ovl_descr->notes);
+      ovl_descr->curr_diagnostic = NULL;
+      ovl_descr->constraint_failure = TRUE;
     }  /* if */
     if (!subst_pairs.is_empty()) {
       template_arg_list = subst_pairs.front_elem().args;
@@ -27368,6 +27411,14 @@ p_fatal and p_copy_error are NULL by default.
         cached_result = constraint_satisfaction_cache
                                                   ->get_with_hash(test, hash);
         constraint_result = cached_result;
+        if (cached_result == a_test_constraint_result::eval_failed) {
+          /* A failed evaluation is not subject to SFINAE.  Evaluate the
+             constraint again rather than use the cached result, so that the
+             failure is treated as fatal and the interpreter's notes explaining
+             it are recorded. */
+          cached_result = a_test_constraint_result::none;
+          constraint_result = a_test_constraint_result::none;
+        }  /* if */
       }  /* if */
       if (constraint_result == a_test_constraint_result::pending) {
         /* This constraint appears to depend on itself. */
@@ -27475,6 +27526,13 @@ p_fatal and p_copy_error are NULL by default.
     } else {
       constraint_result = a_test_constraint_result::subst_failed;
     }  /* if */
+    if (notes_pass) {
+      an_ovl_res_descr_ptr ovl_descr = ovl_stack->top();
+      nested_notes = ovl_descr->notes;
+      ovl_descr->notes = saved_notes;
+      ovl_descr->curr_diagnostic = saved_curr_diagnostic;
+      ovl_descr->constraint_failure = saved_constraint_failure;
+    }  /* if */
     switch (constraint_result) {
       case a_test_constraint_result::pending:
         pos_error(ec_circular_constraint, &constraint->position);
@@ -27518,21 +27576,27 @@ p_fatal and p_copy_error are NULL by default.
       a_diag_list          *notes = &ovl_descr->notes;
       if (!ovl_descr->constraint_failure) {
         /* This is the first constraint failure reported for the current
-           candidate.  Record an introductory note. */
+           candidate.  Record an introductory note ahead of the other notes
+           for the candidate. */
         a_symbol_ptr  cand = ovl_descr->curr_candidate;
+        a_diag_list   intro_note = { NULL, NULL };
         more_info_sym_tap_diagnostic(ec_candidate_constraints_failed,
                                      &cand->decl_position, cand,
                                      copy_template_arg_list(
                                                ovl_descr->curr_template_args),
-                                     notes);
+                                     &intro_note);
+        splice_diag_list(&intro_note, notes, ovl_descr->curr_diagnostic);
+        ovl_descr->curr_diagnostic = intro_note.tail;
         ovl_descr->constraint_failure = TRUE;
       }  /* if */
-      /* Additional "bottom-up" notes (i.e., notes indicating which concepts
-         led to the constraint failure, if any) should be spliced before the
-         constraint failure notes about to be appended to diag_list. */
-      ovl_descr->curr_diagnostic = notes->tail;
       splice_diag_list(diag_list, notes, notes->tail);
       clear_diag_list(diag_list);
+      if (!is_empty_diag_list(&nested_notes)) {
+        splice_diag_list(&nested_notes, notes, notes->tail);
+      }  /* if */
+    } else if (!is_empty_diag_list(&nested_notes)) {
+      /* The constraint is satisfied, so these notes explain no failure. */
+      discard_more_info_list(&nested_notes);
     }  /* if */
     release_local_constant(&cp);
   }  /* if */
@@ -27704,7 +27768,17 @@ non-NULL (it's NULL by default), update *diag_list accordingly.
                       params = sym->variant.template_info->cache->decl_info->
                                                                     parameters;
   a_boolean           saved_in_concept_rescan;
+  an_ovl_res_descr_ptr
+                      descr = ovl_res_descr();
+  a_boolean           notes_pass = FALSE, anchor_is_curr = FALSE;
+  a_diagnostic_ptr    notes_anchor = NULL;
 
+  if (descr.has_value() && descr->emit_note_diagnostics &&
+      !subst_pairs.is_empty()) {
+    notes_pass = TRUE;
+    notes_anchor = descr->notes.tail;
+    anchor_is_curr = (notes_anchor == descr->curr_diagnostic);
+  }  /* if */
   push_instantiation_scope_for_rescan(sym);
   /* Record that we're rescanning a concept.  This limits the substitution
      to the concept parameters, instead of picking up enclosing template
@@ -27732,22 +27806,16 @@ non-NULL (it's NULL by default), update *diag_list accordingly.
     /* Evaluate the constraint. */
     result = constraint_satisfied(expr, new_args, params, diag_list);
   }  /* if */
-  if (!result) {
-    an_ovl_res_descr_ptr descr = ovl_res_descr();
-    if (descr.has_value() && descr->emit_note_diagnostics &&
-        !subst_pairs.is_empty()) {
-      /* Overload resolution failed and we are repeating constraint checking
-         to collect diagnostic notes. */
-      a_diag_list  new_note = { NULL, NULL }, *notes = &descr->notes;
-      more_info_sym_tap_diagnostic(ec_concept_not_satisfied,
-                                   &constraint->position, sym,
-                                   copy_template_arg_list(
-                                           copy_error ? first_arg : new_args),
-                                   &new_note);
-      splice_diag_list(&new_note, notes, 
-                       descr->curr_diagnostic != NULL ?
-                                        descr->curr_diagnostic : notes->tail);
-    }  /* if */
+  if (!result && notes_pass) {
+    /* Overload resolution failed and we are repeating constraint checking
+       to collect diagnostic notes. */
+    a_diag_list  new_note = { NULL, NULL };
+    more_info_sym_tap_diagnostic(ec_concept_not_satisfied,
+                                 &constraint->position, sym,
+                                 copy_template_arg_list(
+                                         copy_error ? first_arg : new_args),
+                                 &new_note);
+    insert_bottom_up_note(&new_note, descr, notes_anchor, anchor_is_curr);
   }  /* if */
   scope_stack_top().in_concept_rescan = saved_in_concept_rescan;
   pop_instantiation_scope_for_rescan();
