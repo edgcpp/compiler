@@ -30,6 +30,9 @@ fe_only -DTEST_NUMBER=2 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
 "Test_name.c", line 49: error: no instance of function template "PR45699::f1a" matches the argument list
       f1a();
       ^
+"Test_name.c", line 34: note: candidate function template "PR45699::f1a" failed deduction
+    template<class ...Ts> void f1a() requires C<Ts>; // expected-error {{requires clause contains unexpanded parameter pack 'Ts'}}
+                               ^
 "Test_name.c", line 34: note: substitution of arguments "<>" for concept-id failed
     template<class ...Ts> void f1a() requires C<Ts>; // expected-error {{requires clause contains unexpanded parameter pack 'Ts'}}
                                               ^
@@ -37,6 +40,9 @@ fe_only -DTEST_NUMBER=2 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
 "Test_name.c", line 50: error: no instance of function template "PR45699::f1b" matches the argument list
       f1b(); // FIXME: Bad error recovery. expected-error {{undeclared identifier}}
       ^
+"Test_name.c", line 35: note: candidate function template "PR45699::f1b" failed deduction
+    template<class ...Ts> requires C<Ts> void f1b(); // expected-error {{requires clause contains unexpanded parameter pack 'Ts'}}
+                                              ^
 "Test_name.c", line 35: note: substitution of arguments "<>" for concept-id failed
     template<class ...Ts> requires C<Ts> void f1b(); // expected-error {{requires clause contains unexpanded parameter pack 'Ts'}}
                                    ^
@@ -44,6 +50,9 @@ fe_only -DTEST_NUMBER=2 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
 "Test_name.c", line 53: error: no instance of function template "PR45699::f3a" matches the argument list
       f3a();
       ^
+"Test_name.c", line 38: note: candidate function template "PR45699::f3a" failed deduction
+    template<class ...Ts> void f3a() requires C<Ts...>; // expected-error {{pack expansion used as argument for non-pack parameter of concept}}
+                               ^
 "Test_name.c", line 38: note: substitution of arguments "<>" for concept-id failed
     template<class ...Ts> void f3a() requires C<Ts...>; // expected-error {{pack expansion used as argument for non-pack parameter of concept}}
                                               ^
@@ -51,6 +60,9 @@ fe_only -DTEST_NUMBER=2 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
 "Test_name.c", line 54: error: no instance of function template "PR45699::f3b" matches the argument list
       f3b(); // FIXME: Bad error recovery. expected-error {{undeclared identifier}}
       ^
+"Test_name.c", line 39: note: candidate function template "PR45699::f3b" failed deduction
+    template<class ...Ts> requires C<Ts...> void f3b(); // expected-error {{pack expansion used as argument for non-pack parameter of concept}}
+                                                 ^
 "Test_name.c", line 39: note: substitution of arguments "<>" for concept-id failed
     template<class ...Ts> requires C<Ts...> void f3b(); // expected-error {{pack expansion used as argument for non-pack parameter of concept}}
                                    ^
@@ -103,6 +115,9 @@ fe_only -DTEST_NUMBER=2 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
             object type is: lambda [](U)->auto
       ([]<typename ...T, C<T> U>(U u){}(0), // expected-error {{type constraint contains unexpanded parameter pack 'T'}}
        ^
+"Test_name.c", line 104: note: candidate function template "lambda [](U)->auto" failed deduction
+      ([]<typename ...T, C<T> U>(U u){}(0), // expected-error {{type constraint contains unexpanded parameter pack 'T'}}
+         ^
 "Test_name.c", line 104: note: concept "PackInTypeConstraint::C" not satisfied for "<int, T>"
       ([]<typename ...T, C<T> U>(U u){}(0), // expected-error {{type constraint contains unexpanded parameter pack 'T'}}
                          ^
@@ -120,6 +135,9 @@ fe_only -DTEST_NUMBER=2 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
             object type is: lambda [](PackInTypeConstraint::C<...> auto)->auto
       ([]<typename ...T>(C<T> auto){}(1), // expected-error {{type constraint contains unexpanded parameter pack 'T'}}
        ^
+"Test_name.c", line 117: note: candidate function template "lambda [](PackInTypeConstraint::C<...> auto)->auto" failed deduction
+      ([]<typename ...T>(C<T> auto){}(1), // expected-error {{type constraint contains unexpanded parameter pack 'T'}}
+                        ^
 "Test_name.c", line 117: note: concept "PackInTypeConstraint::C" not satisfied for "<int, T>"
       ([]<typename ...T>(C<T> auto){}(1), // expected-error {{type constraint contains unexpanded parameter pack 'T'}}
                          ^
@@ -693,6 +711,9 @@ fe_only -DTEST_NUMBER=2 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
             argument types are: (int)
   static_assert(f(0));
                 ^
+"Test_name.c", line 1260: note: candidate function template "GH61824::f" failed deduction
+  constexpr bool f(C auto) { // #GH61824_f
+                 ^
 "Test_name.c", line 1260: note: concept "GH61824::C" not satisfied for "<int>"
   constexpr bool f(C auto) { // #GH61824_f
                    ^

@@ -6141,12 +6141,16 @@ in a new-expression).
           if (notes != NULL) {
             if (!ovl_stack->top()->constraint_failure) {
               /* Ideally, we'd want to know why the substitution failed.
-                 For now, we just leave it at this. */
+                 For now, we just leave it at this.  The note precedes any
+                 notes for this candidate that detail the failure. */
+              a_diag_list  new_note = { NULL, NULL };
               more_info_sym_tap_diagnostic(
                                      ec_candidate_expl_templ_arg_subst_failed,
                                      &function_symbol->decl_position,
                                      function_symbol, template_arg_list,
-                                     notes);
+                                     &new_note);
+              splice_diag_list(&new_note, notes,
+                               ovl_stack->top()->curr_diagnostic);
             }  /* if */
           }  /* if */
           goto reject_function;
@@ -6630,9 +6634,14 @@ next_argument:
 #endif /* DEBUG */
       if (notes != NULL) {
         if (!ovl_stack->top()->constraint_failure) {
+          /* The note precedes any notes for this candidate that detail the
+             failure. */
+          a_diag_list  new_note = { NULL, NULL };
           more_info_sym_diagnostic(ec_deduction_failed,
                                    &function_symbol->decl_position,
-                                   function_symbol, notes);
+                                   function_symbol, &new_note);
+          splice_diag_list(&new_note, notes,
+                           ovl_stack->top()->curr_diagnostic);
         }  /* if */
       }  /* if */
       goto reject_function;

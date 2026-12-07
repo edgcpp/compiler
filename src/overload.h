@@ -578,7 +578,11 @@ struct an_ovl_resolution_descr {
   a_diagnostic_ptr
                 curr_diagnostic = NULL;
                         /* A pointer into notes (or NULL) to indicate where
-                           bottom-up notes should be spliced in. */
+                           notes that come first among those for
+                           curr_candidate are spliced in: the last note
+                           before those for curr_candidate or, once it is
+                           recorded, the introductory note for the
+                           constraint failure of curr_candidate. */
 private:
   Ptr_set<a_symbol_ptr>
                 *noted_candidates = NULL;

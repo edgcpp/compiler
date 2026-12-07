@@ -7775,6 +7775,9 @@ insert_after is NULL.
     check_assertion(src->tail != NULL);
     src->tail->next = dst->head;
     dst->head = src->head;
+    if (dst->tail == NULL) {
+      dst->tail = src->tail;
+    }  /* if */
   }  /* if */
 }  /* splice_diag_list */
 
