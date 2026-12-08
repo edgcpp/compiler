@@ -1,0 +1,19 @@
+[GH #668]
+Constexpr temporary with non-trivial destructor
+
+Previously a temporary object that was brace-initialized with a constexpr
+constructor could be turned into a constant, in which case its destructor was
+never run, resulting in incorrect code at runtime.  Now temporary objects with
+non-trivial destructors are never converted to constants, and their destructors
+are run correctly.  For example, with --c++11:
+
+  void do_work();
+  struct A {
+    constexpr A() : i(1) { }
+    ~A() { do_work(); }
+    int i;
+  };
+  void f(A);
+  void g() {
+    f({});  // Previously, A::~A() was never called
+  }

@@ -26358,6 +26358,7 @@ void value_initialization(a_type_ptr            dest_type,
                           a_dynamic_init_ptr    *p_dip,
                           a_constant_ptr        *p_constant,
                           an_init_state         *is,
+                          a_boolean             fold_to_constant,
                           a_boolean             *error_detected)
 /*
 Perform semantic analysis and, if generate_il is TRUE, create IL for the value-
@@ -26366,13 +26367,14 @@ Value-initialization comes up with an initializer of "{}" or "()".  The result,
 if any, is returned as either a constant (*is_constant is set to TRUE, and
 *p_constant is set to a pointer to the unshared allocated constant) or a
 dynamic init entry (*is_constant is set to FALSE, and *p_dip is set to a
-pointer to the allocated dynamic init entry).  The dynamic init, if any, is not
-marked as a cast; the caller must do that if that's necessary.  If ctor_called
-is non-NULL and a default constructor is called to perform the value-
-initialization, a pointer to it is returned in *ctor_called.  Some cases can
-cause errors, which are reported at the source position given by pos.
-With a non-NULL is, is->partial_initializer is returned TRUE if a constant
-result only partially initializes the entity.
+pointer to the allocated dynamic init entry).  When fold_to_constant is FALSE,
+a dynamic init entry is always returned, never a constant.  The dynamic init,
+if any, is not marked as a cast; the caller must do that if that's necessary.
+If ctor_called is non-NULL and a default constructor is called to perform the
+value-initialization, a pointer to it is returned in *ctor_called.  Some cases
+can cause errors, which are reported at the source position given by pos.  With
+a non-NULL is, is->partial_initializer is returned TRUE if a constant result
+only partially initializes the entity.
 
 If error_detected is non-NULL, no diagnostics are issued (for a non-NULL is,
 is->no_diagnostics must be TRUE also in that case), and *error_detected is
@@ -26536,7 +26538,7 @@ TRUE, the result *p_dip and *p_constant are not constructed.
                                            /*fold_constexpr=*/fold_ctor_call,
                                            /*check_constexpr=*/FALSE,
                                            pos);
-        if (fold_ctor_call &&
+        if (fold_to_constant && fold_ctor_call &&
             (folded_con = constant_value_of_dynamic_init(dip)) != NULL &&
             folded_con->is_result_of_constexpr_call) {
           /* The constructor is declared constexpr and the construction has
@@ -27949,7 +27951,7 @@ will be an lvalue instead of the usual prvalue.
         value_initialization(dest_type, !is_direct_init, generate_il,
                              &icp->variant.braced.start_pos,
                              &ctor_called, &is_constant, &dip, &constant, is,
-                             p_error_detected);
+                             /*fold_to_constant=*/FALSE, p_error_detected);
         if (error_detected) {
           arg_match_err = TRUE;
         } else if (arg_match != NULL) {
@@ -28290,7 +28292,7 @@ will be an lvalue instead of the usual prvalue.
       value_initialization(dest_type, !is_direct_init, generate_il,
                            &icp->variant.braced.start_pos,
                            (a_routine **)NULL, &is_constant, &dip, &constant,
-                           is, p_error_detected);
+                           is, /*fold_to_constant=*/FALSE, p_error_detected);
       if (arg_match != NULL) {
         if (error_detected) {
           arg_match_err = TRUE;
@@ -28405,14 +28407,22 @@ will be an lvalue instead of the usual prvalue.
       force_operand_to_constant_if_possible(&operand);
     }  /* if */
   }  /* if */
+  /* The destructor for the dynamic init must be set before checking to see if
+     this can be converted to a constant. */
+  if (generate_il && result != NULL && dip != NULL && dest_type_is_class &&
+      fill_in_dtor) {
+    add_dtor_to_dynamic_init(dip, dest_type, dest_type, start_position);
+  }  /* if */
   if (dip != NULL && dip->kind == (a_dynamic_init_kind)dik_constant &&
       !(is != NULL && is->force_dynamic_init) &&
-      !is_array_type(dip->variant.constant.ptr->type)) {
+      !is_array_type(dip->variant.constant.ptr->type) &&
+      (dip->destructor == NULL || (is != NULL && is->static_lifetime_init))) {
     /* Initializer processing produced a dynamic initializer that was folded
        to a constant.  Retrieve the constant.  (This is more than just an
        optimization because in some cases it can turn a dynamic initialization
        into a static initialization.)  Don't do this for constants of array
-       type since those cannot be assigned. */
+       type since those cannot be assigned, or when a local object has a
+       non-trivial destructor which must be called. */
     constant = dip->variant.constant.ptr;
     dip = NULL;
   }  /* if */
@@ -28449,13 +28459,16 @@ will be an lvalue instead of the usual prvalue.
         set_dynamic_init_constant(dip, constant);
       }  /* if */
       constant = NULL;
+      /* The call to add_dtor_to_dynamic_init above was skipped because dip was
+         NULL.  Now that there is a dynamic init, call it here to register any
+         necessary destructor. */
+      if (dest_type_is_class && fill_in_dtor) {
+        add_dtor_to_dynamic_init(dip, dest_type, dest_type, start_position);
+      }  /* if */
     }  /* if */
     if (dip != NULL) {
       /* We have a dynamic init entry.  Make an operand for it. */
       an_expr_node_ptr expr;
-      if (dest_type_is_class && fill_in_dtor) {
-        add_dtor_to_dynamic_init(dip, dest_type, dest_type, start_position);
-      }  /* if */
       if (preserved_temp_init != NULL &&
           (check_assertion(preserved_temp_init->kind ==
                            (an_expr_node_kind)enk_temp_init),
