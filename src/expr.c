@@ -45341,6 +45341,13 @@ repeat_switch:
               goto handle_nullptr;
             }  /* if */
           }  /* if */
+          if (type_traits_helpers_enabled && next_token() == tok_lparen &&
+              check_type_transform_name() != tok_error) {
+            /* The name of a type transform intrinsic (e.g.,
+               __remove_pointer), which has now been promoted to a keyword:
+               This is the start of a functional-notation type conversion. */
+            goto type_start;
+          }  /* if */
 #if MICROSOFT_EXTENSIONS_ALLOWED
           if (microsoft_mode && cli_or_cx_enabled &&
               hdr == safe_cast_symbol_header) {

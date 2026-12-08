@@ -1311,6 +1311,15 @@ and associated routines.
     } else if (curr_token == tok_microsoft_w64) {
       is_start = TRUE;
 #endif /* MICROSOFT_EXTENSIONS_ALLOWED */
+    } else if (type_traits_helpers_enabled &&
+               curr_token == tok_identifier &&
+               locator_for_curr_id.symbol_header != NULL &&
+               is_intrinsic_type_transform_token() &&
+               next_token() == tok_lparen) {
+      /* The name of a type transform intrinsic, e.g., __remove_pointer.
+         It is promoted to a keyword only when the decl-specifiers are
+         scanned, so recognize it here. */
+      is_start = TRUE;
     } else if (curr_token == tok_identifier &&
                ((locator_for_curr_id.is_error &&
                  locator_for_curr_id.is_template_id) ||
