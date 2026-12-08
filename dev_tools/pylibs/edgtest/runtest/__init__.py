@@ -643,7 +643,8 @@ TEST_STATUS_SEVERITY = {
   'RUNTIME ABORT': 3,
   'SKIPPED': 4,
   'REQUIREMENTS NOT MET': 4,
-  'MISSING COMMAND': 4
+  'MISSING COMMAND': 4,
+  'DELETED': 4,
 }
 
 def is_status_change_regressive(old_status: str, new_status: str) -> bool:
@@ -1164,16 +1165,19 @@ class RtTarContents:
 
 def finalize_rt_tar(contents: RtTarContents,
                     cases: List[Dict[str, Any]],
-                    dest_path: Path,
-                    *,
+                    dest_path: Path, *,
                     path: str,
-                    remark: str = '') -> None:
+                    remark: str = '',
+                    deleted: bool = False) -> None:
   '''Compute combined_diff_hash and pack contents into dest_path.
 
   path should be relative to top_dir's parent (including the top directory
   name as the first component). remark is the test-level remark shared across
   cases. combined_diff_hash is derived from the per-command and optional
   per-case matches diff_hash values.
+
+  Deleted tests retain their previous output and include their original
+  source as source.txt; deleted marks those artifacts for review providers.
 
   Callers that need to keep an asyncio event loop responsive should run this
   via ``edgutil.async_to_thread``.
@@ -1197,6 +1201,8 @@ def finalize_rt_tar(contents: RtTarContents,
     'cases': cases,
     'combined_diff_hash': _compute_combined_diff_hash(diff_hashes)
   }
+  if deleted:
+    metadata['deleted'] = True
   contents.pack(metadata, dest_path)
 
 class RunTestOutputLinkError(ValueError):

@@ -343,12 +343,21 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
       return editor.kind === 'test' && editor.slug === reviewSectionSlug.value
     })
   })
-  const canRerecord = hasTestEditor
+  const displayedTestDeleted = computed(() => {
+    const info = testStatuses.value[testStatusSelection.value]
+      ?.statuses[displayedTestName.value]
+    return info?.groups.some((group) => {
+      return group.lines.some((line) => line.status === 'DELETED')
+    }) ?? false
+  })
+  const canRerecord = computed(() => {
+    return hasTestEditor.value && !displayedTestDeleted.value
+  })
 
   // We approximate canShowCurrentDiff with hasTestEditor because, in the
   // AcknowlEDG stack today, the only way to have a meaningful current diff
   // is to have an editor.  This may change in the future.
-  const canShowCurrentDiff = hasTestEditor
+  const canShowCurrentDiff = canRerecord
 
   // The view mode outlives the editor (and the section), so fall back to the
   // plain diff when the current diff view is no longer available.
@@ -616,6 +625,9 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
             </div>
             {{ displayedTestName }}
           </div>
+          <p v-if="displayedTestDeleted" role="note">
+            Deleted test. Source and Raw Output show the previous contents.
+          </p>
           <div class="view-mode-selector">
             <app-button
                 :pressed="outputViewModeTarget === 'test.src.show-diff'"

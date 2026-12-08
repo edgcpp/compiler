@@ -359,8 +359,9 @@ async def simulate_test(test_fs: edgtest.TestFileSystem, config_run_dir: Path,
 
   relative_test_path = test_path.relative_to(test_fs.tests_dir)
   patched_test_file = patched_tests_dir.joinpath(relative_test_path)
+  deleted = not patched_test_file.exists()
   test_descript = edgtest.runtest.load_single_description(
-    patched_test_file
+    test_path if deleted else patched_test_file
   )
   rt_file_path = config_run_dir.joinpath(relative_test_path).with_suffix(
     edgtest.runtest.RUN_TEST_OUTPUT_SUFFIX
@@ -369,7 +370,7 @@ async def simulate_test(test_fs: edgtest.TestFileSystem, config_run_dir: Path,
 
   test_recordings = test_fs.get_recordings_dir(test_path)
   patched_test_recordings = test_fs.get_recordings_dir(
-    patched_test_file
+    test_path if deleted else patched_test_file
   )
   # A parent or child can have cases and commands absent from the root.
   # Count all applicable prefixes on both sides so those changes are shown.
@@ -388,6 +389,7 @@ async def simulate_test(test_fs: edgtest.TestFileSystem, config_run_dir: Path,
       get_num_cases(test_recordings, recording_prefixes),
       get_num_cases(patched_test_recordings, recording_prefixes),
       len(test_options),
+      1 if deleted else 0,
     ]
   )
 
@@ -400,6 +402,10 @@ async def simulate_test(test_fs: edgtest.TestFileSystem, config_run_dir: Path,
     tmp_dir = Path(tmp_dir_name)
     rt_metadata_cases = []
     rt_contents = edgtest.runtest.RtTarContents()
+    if deleted:
+      # Keep the original source in the artifact so it remains reviewable
+      # even after the test has been removed from the checkout.
+      rt_contents.add_file(test_path, 'source.txt')
 
     for idx, (mode, options) in enumerate(test_options, start = 1):
       case_dir = tmp_dir / str(idx)
@@ -428,7 +434,7 @@ async def simulate_test(test_fs: edgtest.TestFileSystem, config_run_dir: Path,
           command_number
         )
         new_rec = test_fs.find_recording(
-          patched_test_file,
+          test_path if deleted else patched_test_file,
           config,
           idx,
           command_number
@@ -443,6 +449,12 @@ async def simulate_test(test_fs: edgtest.TestFileSystem, config_run_dir: Path,
           command_str = edgtest.exec.read_output_command_line(new_rec)
           edgtest.runtest.copy_recording_for_diff(new_rec, output_txt)
           body_for_diff = output_txt
+
+        if deleted:
+          # The diff shows the removal, while Raw Output retains the old
+          # recording. Its diff hash also separates differing prior outputs.
+          body_for_diff = cmd_dir / 'deleted-output.txt'
+          body_for_diff.touch()
 
         change_diff_path = cmd_dir / 'change.diff'
         output_cmp_result, diff_hash = (
@@ -475,7 +487,11 @@ async def simulate_test(test_fs: edgtest.TestFileSystem, config_run_dir: Path,
         })
 
       old_matches = test_fs.find_matches(test_path, config, idx)
-      new_matches = test_fs.find_matches(patched_test_file, config, idx)
+      new_matches = test_fs.find_matches(
+        test_path if deleted else patched_test_file,
+        config,
+        idx
+      )
       if old_matches is not None or new_matches is not None:
         matches_dir = case_dir / 'matches'
         matches_dir.mkdir()
@@ -486,9 +502,13 @@ async def simulate_test(test_fs: edgtest.TestFileSystem, config_run_dir: Path,
           shutil.copyfile(new_matches, matches_txt)
 
         matches_change_diff = matches_dir / 'change.diff'
+        matches_for_diff = matches_txt
+        if deleted:
+          matches_for_diff = matches_dir / 'deleted-matches.txt'
+          matches_for_diff.touch()
         matches_diff_hash = await edgtest.runtest.write_content_diff(
           old_matches,
-          matches_txt,
+          matches_for_diff,
           matches_change_diff,
           env = os.environ,
           skip_expected_command_line = False
@@ -527,7 +547,9 @@ async def simulate_test(test_fs: edgtest.TestFileSystem, config_run_dir: Path,
       # Add the output comparison string as edgy does (e.g. a new test has no
       # previous output).
       case_comparison = edgtest.exec.aggregate_output_comparison(comparisons)
-      if case_comparison == edgtest.exec.OutputComparison.MISMATCH:
+      if deleted:
+        new_status = 'DELETED'
+      elif case_comparison == edgtest.exec.OutputComparison.MISMATCH:
         new_status = f"{new_status}--OUTPUT MISMATCH"
       elif case_comparison == edgtest.exec.OutputComparison.PREV_MISSING:
         new_status = f"{new_status}--NO PREVIOUS OUTPUT"
@@ -545,7 +567,11 @@ async def simulate_test(test_fs: edgtest.TestFileSystem, config_run_dir: Path,
       rt_metadata_cases.append(case_entry)
 
       # Make test status lines (for the tests whose status changed).
-      if old_status != new_status:
+      if deleted:
+        test_status_lines.append(
+          f"- {relative_test_path.as_posix()} {test_details}DELETED:\n"
+        )
+      elif old_status != new_status:
         if old_status != 'PASS':
           test_status_lines.append(
             f"- {relative_test_path.as_posix()} {test_details}{old_status}:\n"
@@ -563,7 +589,8 @@ async def simulate_test(test_fs: edgtest.TestFileSystem, config_run_dir: Path,
         rt_metadata_cases,
         rt_file_path,
         path = relative_test_path.as_posix(),
-        remark = ''
+        remark = '',
+        deleted = deleted
       )
 
   return test_status_lines
@@ -716,11 +743,12 @@ async def simulate_testing(loop: asyncio.AbstractEventLoop,
                            patched_tests_dir: Path,
                            diff_files: List[DiffFileDescr],
                            test_change_state: TestChangeState) -> None:
-  # Deleted sources can still be selected by recording or expectation changes.
-  # Only surviving sources have a test description to simulate.
+  # A deleted test still has an original source to present in the review.
   tests = [
     path for path in test_change_state.tests
-    if (patched_tests_dir / path.relative_to(test_fs.tests_dir)).is_file()
+    if path.is_file() or (
+      patched_tests_dir / path.relative_to(test_fs.tests_dir)
+    ).is_file()
   ]
   # A changed ancestor can affect descendants with no files in the patch.
   configs = set(test_change_state.configs)

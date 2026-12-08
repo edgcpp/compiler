@@ -1,13 +1,66 @@
 === child/ ===
 
 === child/changes.elist ===
+suite/a.sft.cpp
 suite/b.sft.cpp
 
 === child/changes.elog ===
+- suite/a.sft.cpp cp:-DTEST_NUMBER=1:DELETED:
 - suite/b.sft.cpp cp:-DTEST_NUMBER=1:FAIL:
 + suite/b.sft.cpp cp:-DTEST_NUMBER=1:FAIL--OUTPUT MISMATCH:
 
 === child/suite/ ===
+
+=== child/suite/a.sft.rt.tar/ ===
+
+=== child/suite/a.sft.rt.tar/cases/1/1/change.diff ===
+--- Expected Output
++++ Observed Output
+@@ -1 +0,0 @@
+-parent A
+
+=== child/suite/a.sft.rt.tar/cases/1/1/output.txt ===
+parent A
+
+=== child/suite/a.sft.rt.tar/cases/1/matches/change.diff ===
+--- Expected Output
++++ Observed Output
+@@ -1 +0,0 @@
+-root matches
+
+=== child/suite/a.sft.rt.tar/cases/1/matches/output.txt ===
+root matches
+
+=== child/suite/a.sft.rt.tar/metadata.json ===
+{
+  "cases": [
+    {
+      "commands": [
+        {
+          "command": "cpfe -DTEST_NUMBER=1 Test_name.c",
+          "diff_hash": "56a3357e386c0c32fc918da9c7ee72848cb674f1123071abf1267814f251fd8b"
+        }
+      ],
+      "matches": {
+        "diff_hash": "3b450df44cb9bc97cf00e2d44f38d4f5332a2722af01f383add38ef2367b67de"
+      },
+      "status": {
+        "result": "DELETED",
+        "type": "cp",
+        "variant": "-DTEST_NUMBER=1"
+      }
+    }
+  ],
+  "combined_diff_hash": "3ff7f8038e53ab8368f4aabdab85cba155a9a0d6b8b4d07835586bad99d7bba3",
+  "deleted": true,
+  "path": "suite/a.sft.cpp",
+  "remark": "",
+  "version": 4
+}
+
+=== child/suite/a.sft.rt.tar/source.txt ===
+//type:cp
+int a;
 
 === child/suite/b.sft.rt.tar/ ===
 
@@ -47,13 +100,66 @@ new B
 === parent/ ===
 
 === parent/changes.elist ===
+suite/a.sft.cpp
 suite/b.sft.cpp
 
 === parent/changes.elog ===
+- suite/a.sft.cpp cp:-DTEST_NUMBER=1:DELETED:
 - suite/b.sft.cpp cp:-DTEST_NUMBER=1:FAIL:
 + suite/b.sft.cpp cp:-DTEST_NUMBER=1:FAIL--OUTPUT MISMATCH:
 
 === parent/suite/ ===
+
+=== parent/suite/a.sft.rt.tar/ ===
+
+=== parent/suite/a.sft.rt.tar/cases/1/1/change.diff ===
+--- Expected Output
++++ Observed Output
+@@ -1 +0,0 @@
+-parent A
+
+=== parent/suite/a.sft.rt.tar/cases/1/1/output.txt ===
+parent A
+
+=== parent/suite/a.sft.rt.tar/cases/1/matches/change.diff ===
+--- Expected Output
++++ Observed Output
+@@ -1 +0,0 @@
+-root matches
+
+=== parent/suite/a.sft.rt.tar/cases/1/matches/output.txt ===
+root matches
+
+=== parent/suite/a.sft.rt.tar/metadata.json ===
+{
+  "cases": [
+    {
+      "commands": [
+        {
+          "command": "cpfe -DTEST_NUMBER=1 Test_name.c",
+          "diff_hash": "56a3357e386c0c32fc918da9c7ee72848cb674f1123071abf1267814f251fd8b"
+        }
+      ],
+      "matches": {
+        "diff_hash": "3b450df44cb9bc97cf00e2d44f38d4f5332a2722af01f383add38ef2367b67de"
+      },
+      "status": {
+        "result": "DELETED",
+        "type": "cp",
+        "variant": "-DTEST_NUMBER=1"
+      }
+    }
+  ],
+  "combined_diff_hash": "3ff7f8038e53ab8368f4aabdab85cba155a9a0d6b8b4d07835586bad99d7bba3",
+  "deleted": true,
+  "path": "suite/a.sft.cpp",
+  "remark": "",
+  "version": 4
+}
+
+=== parent/suite/a.sft.rt.tar/source.txt ===
+//type:cp
+int a;
 
 === parent/suite/b.sft.rt.tar/ ===
 
@@ -109,13 +215,66 @@ int b;
 === root/ ===
 
 === root/changes.elist ===
+suite/a.sft.cpp
 suite/b.sft.cpp
 
 === root/changes.elog ===
+- suite/a.sft.cpp cp:-DTEST_NUMBER=1:DELETED:
 - suite/b.sft.cpp cp:-DTEST_NUMBER=1:FAIL:
 + suite/b.sft.cpp cp:-DTEST_NUMBER=1:FAIL--OUTPUT MISMATCH:
 
 === root/suite/ ===
+
+=== root/suite/a.sft.rt.tar/ ===
+
+=== root/suite/a.sft.rt.tar/cases/1/1/change.diff ===
+--- Expected Output
++++ Observed Output
+@@ -1 +0,0 @@
+-A
+
+=== root/suite/a.sft.rt.tar/cases/1/1/output.txt ===
+A
+
+=== root/suite/a.sft.rt.tar/cases/1/matches/change.diff ===
+--- Expected Output
++++ Observed Output
+@@ -1 +0,0 @@
+-root matches
+
+=== root/suite/a.sft.rt.tar/cases/1/matches/output.txt ===
+root matches
+
+=== root/suite/a.sft.rt.tar/metadata.json ===
+{
+  "cases": [
+    {
+      "commands": [
+        {
+          "command": "cpfe -DTEST_NUMBER=1 Test_name.c",
+          "diff_hash": "a2d7107670dd25568a32f14f5bdf9a5009edf9fbceb997c5ac1f18821078208d"
+        }
+      ],
+      "matches": {
+        "diff_hash": "3b450df44cb9bc97cf00e2d44f38d4f5332a2722af01f383add38ef2367b67de"
+      },
+      "status": {
+        "result": "DELETED",
+        "type": "cp",
+        "variant": "-DTEST_NUMBER=1"
+      }
+    }
+  ],
+  "combined_diff_hash": "81ccd05c2fd18130ae9a5ef255a0aa29ac0378dc7be74d8ee5ba4b465351f226",
+  "deleted": true,
+  "path": "suite/a.sft.cpp",
+  "remark": "",
+  "version": 4
+}
+
+=== root/suite/a.sft.rt.tar/source.txt ===
+//type:cp
+int a;
 
 === root/suite/b.sft.rt.tar/ ===
 

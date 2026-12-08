@@ -5,6 +5,10 @@ and benchmark deltas when paired with the `edgy-review`, `edg-bench-review`,
 and `edg-acknowledg-cli` tools (even when working with results on one or more
 remote hosts).
 
+Rematerialized reviews keep deleted tests in Test - Changes with a `DELETED`
+status. Source and Raw Output show the test's previous contents, and the diff
+shows removal of its recorded output.
+
 ![Screenshot of Web Client Reviewing Results](client.png)
 
 The service is composed of a VueJS web client (which when built reduces down to

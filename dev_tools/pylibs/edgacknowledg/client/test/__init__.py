@@ -239,6 +239,15 @@ async def run_test_source_handler(channel: Channel,
 
     return test_home.joinpath('tests', *test_id_parts)
 
+  def deleted_test_archive(test_id: str) -> Optional[ConfinedPath]:
+    for changes_file in changes_files.values():
+      rt_path = _rt_path_for(changes_file.parent, test_id)
+      if rt_path.exists():
+        with _run_test_output(rt_path.path, max_rt_entries,
+                              max_rt_member_bytes) as output:
+          return rt_path if output.metadata.get('deleted') is True else None
+    return None
+
   # Only a reviewer's request is answered: one naming none is the
   # server's, e.g. its error for a reply it refused, and answering it would
   # only bounce back and forth.
@@ -495,6 +504,23 @@ async def run_test_source_handler(channel: Channel,
             **shown
           }
         elif request_tag == RequestTags.TEST_SHOW_CURR_DIFF:
+          with _run_test_output(rt_file_path.path, max_rt_entries,
+                                max_rt_member_bytes) as rt_output:
+            deleted = rt_output.metadata.get('deleted') is True
+          if deleted:
+            await channel.send(message(
+              request_tag,
+              value = {
+                'reviewer_id': reviewer_id,
+                'client_response': {
+                  'id': configured_test_id,
+                  'content': (
+                    'Deleted test. Raw Output shows previous output.\n'
+                  )
+                }
+              }
+            ))
+            return
           rep_config = changes_file_path.parent.name
           group_configs = request_value.get('configs') or [rep_config]
 
@@ -617,7 +643,26 @@ async def run_test_source_handler(channel: Channel,
           path_to_show = test_path
 
         reply_fields: Dict[str, Any]
-        if path_to_show is None or not path_to_show.exists():
+        archived_source = (
+          deleted_test_archive(test_id)
+          if request_value.get('assoc_file') is None else None
+        )
+        if archived_source is not None:
+          # A deletion's Source view shows the source saved with the run,
+          # independently of what now exists in the checkout.
+          with _run_test_output(archived_source.path, max_rt_entries,
+                                max_rt_member_bytes) as rt_output:
+            with rt_output.open_text_member('source.txt') as handle:
+              if is_ranged:
+                assert range_line is not None and range_context is not None
+                reply_fields = slice_source_range(
+                  handle,
+                  range_line,
+                  range_context
+                )
+              else:
+                reply_fields = display_text(handle)
+        elif path_to_show is None or not path_to_show.exists():
           reply_fields = { 'content': None }
         elif path_to_show.suffix == '.ifc':
           result = await context.run_command('ifc-dump', str(path_to_show))

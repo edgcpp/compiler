@@ -30,7 +30,7 @@ from playwright.sync_api import expect, sync_playwright
 SERVICE = Path(__file__).resolve().parents[1]
 REPO = SERVICE.parents[2]
 TITLE = 'AcknowlEDG browser smoke test'
-TESTS = ['first.sft.cpp', 'second.sft.cpp']
+TESTS = ['first.sft.cpp', 'second.sft.cpp', 'deleted.sft.cpp']
 
 
 def free_port() -> int:
@@ -55,25 +55,32 @@ def synthesize_results(home: Path) -> Path:
   (config / 'smoke').mkdir(parents = True)
   statuses = ''
   for name in TESTS:
-    (suite / name).write_text(
-      f"int {name.split('.')[0]};\n",
-      encoding = 'utf-8'
+    deleted = name == 'deleted.sft.cpp'
+    source = f"int {name.split('.')[0]};\n"
+    if not deleted:
+      (suite / name).write_text(source, encoding = 'utf-8')
+    statuses += (
+      f"- smoke/{name} cp:default:DELETED:\n" if deleted else
+      f"+ smoke/{name} cp:default:PASS--OUTPUT MISMATCH:\n"
     )
-    statuses += f"+ smoke/{name} cp:default:PASS--OUTPUT MISMATCH:\n"
     output = f"synthetic output for {name}\n"
     previous = f"previous output for {name}\n"
     diff = ''.join(difflib.unified_diff(
       previous.splitlines(keepends = True),
-      output.splitlines(keepends = True),
+      [] if deleted else output.splitlines(keepends = True),
       fromfile = 'expected',
       tofile = 'observed'
     ))
     metadata = {'cases': [{'commands': [{'command': 'synthetic compiler'}]}]}
     members = {
       'metadata.json': json.dumps(metadata),
-      'cases/1/1/output.txt': output,
+      'cases/1/1/output.txt': previous if deleted else output,
       'cases/1/1/change.diff': diff,
     }
+    if deleted:
+      metadata['deleted'] = True
+      members['metadata.json'] = json.dumps(metadata)
+      members['source.txt'] = source
     artifact = config / 'smoke' / name.replace('.cpp', '.rt.tar.gz')
     with tarfile.open(artifact, 'w:gz') as tar:
       for member, text in members.items():
@@ -231,6 +238,25 @@ def run(output: Path) -> None:
       expect(content).to_contain_text('int first;')
       page.get_by_role('button', name = 'Current Diff', exact = True).click()
       expect(content).to_contain_text(f"synthetic output for {TESTS[0]}")
+
+      print('Reviewing a deleted test', flush = True)
+      sidebar.get_by_text('smoke/deleted.sft.cpp', exact = True).click()
+      expect(sidebar.locator('.test-status-container').filter(
+        has_text = 'smoke/deleted.sft.cpp'
+      )).to_contain_text('DELETED')
+      expect(content).to_contain_text('Deleted test.')
+      expect(page.get_by_role(
+        'button', name = 'Current Diff', exact = True
+      )).to_have_count(0)
+      expect(page.get_by_role(
+        'button', name = 'Update recording', exact = True
+      )).to_have_count(0)
+      page.get_by_role('button', name = 'Source', exact = True).click()
+      expect(content).to_contain_text('int deleted;')
+      page.get_by_role('button', name = 'Raw Output', exact = True).click()
+      expect(content).to_contain_text('previous output for deleted.sft.cpp')
+      sidebar.get_by_text(f"smoke/{TESTS[0]}", exact = True).click()
+      page.get_by_role('button', name = 'Static Diff', exact = True).click()
 
       print('Navigating tests and status lists', flush = True)
       page.get_by_role('button', name = 'Next test', exact = True).click()

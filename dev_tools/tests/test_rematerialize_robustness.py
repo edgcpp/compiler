@@ -5,6 +5,8 @@
 
 '''Large inputs, archive streaming, and provider integration checks.'''
 
+import shutil
+
 from pathlib import Path
 from typing import Any
 
@@ -191,3 +193,77 @@ def test_review_discovers_changed_tests_and_their_archives(
     with run.archive(config) as output:
       expected.append(output.path.relative_to(run.path).as_posix())
   assert found == sorted(expected)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('case', [
+  'delete-test-source-only',
+  'delete-test-with-recordings-and-expectations',
+  'delete-test-without-recordings',
+])
+async def test_deleted_test_remains_reviewable(
+                          rematerializer: Rematerializer, case: str) -> None:
+  run = rematerializer.run_case(
+    Path(__file__).with_name('rematerialize_cases') / case
+  )
+  expected_source = (run.test_home / 'tests/suite/a.sft.cpp').read_text()
+  # Exercise review after the checkout no longer contains the old test.
+  shutil.rmtree(run.test_home / 'tests')
+  context = SandboxContext(run.path.parent.parent)
+  handler = test_provider.TestSourceHandler(
+    'Test - Changes',
+    'changes',
+    context,
+    context.subpath(run.test_home),
+    context.subpath(run.path)
+  )
+
+  async def request(tag: str, **fields: Any) -> dict[str, Any]:
+    channel = FakeChannel(message(
+      tag,
+      value = {'reviewer_id': 'r', **fields}
+    ))
+    await handler.handle_request(channel)  # type: ignore[arg-type]
+    [reply] = channel.sent
+    assert reply['t'] == tag
+    return reply['v']['client_response']
+
+  response = await request(RequestTags.TEST_LIST_STATUSES)
+  groups = response['statuses'][0]['statuses']['suite/a.sft.cpp']['groups']
+  assert sorted(config for group in groups for config in group['configs']) == [
+    'child', 'parent', 'root',
+  ]
+  assert all(
+    line['status'] == 'DELETED' and line['qualifier'] == '-'
+    for group in groups for line in group['lines']
+  )
+  if case == 'delete-test-with-recordings-and-expectations':
+    assert sorted(group['configs'] for group in groups) == [
+      ['child', 'parent'],
+      ['root'],
+    ]
+
+  response = await request(
+    RequestTags.TEST_SHOW_SOURCE,
+    id = 'suite/a.sft.cpp'
+  )
+  assert response['content'] == expected_source
+  response = await request(
+    RequestTags.TEST_SHOW_SOURCE,
+    id = 'suite/a.sft.cpp',
+    line = 2,
+    context = 0
+  )
+  assert 'int a;' in response['content']
+
+  for config in ('root', 'parent', 'child'):
+    test_id = f"({config}) suite/a.sft.cpp"
+    assert 'suite/a.sft.cpp' in run.changed_tests(config)
+    response = await request(RequestTags.TEST_SHOW_RAW_OUTPUT, id = test_id)
+    with run.archive(config) as output:
+      assert response['content'] == ''.join(output.combined_raw_output())
+    if case == 'delete-test-with-recordings-and-expectations':
+      expected_output = 'A\n' if config == 'root' else 'parent A\n'
+      assert run.output(config) == expected_output
+    response = await request(RequestTags.TEST_SHOW_CURR_DIFF, id = test_id)
+    assert response['content'].startswith('Deleted test.')

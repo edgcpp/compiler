@@ -66,7 +66,8 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
     if (qualifier.indexOf('FAIL') !== -1 ||
         qualifier.indexOf('ABORT') !== -1 ||
         qualifier.indexOf('BADC') !== -1 ||
-        qualifier.indexOf('CATASTROPHE') !== -1) {
+        qualifier.indexOf('CATASTROPHE') !== -1 ||
+        qualifier === 'DELETED') {
       return 'red-badge'
     }
     return null

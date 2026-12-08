@@ -1,0 +1,129 @@
+=== child/ ===
+
+=== child/changes.elist ===
+suite/a.sft.cpp
+
+=== child/changes.elog ===
+- suite/a.sft.cpp cp:-DTEST_NUMBER=1:DELETED:
+
+=== child/suite/ ===
+
+=== child/suite/a.sft.rt.tar/ ===
+
+=== child/suite/a.sft.rt.tar/cases/1/1/output.txt ===
+
+=== child/suite/a.sft.rt.tar/metadata.json ===
+{
+  "cases": [
+    {
+      "commands": [
+        {
+          "command": "",
+          "diff_hash": null
+        }
+      ],
+      "status": {
+        "result": "DELETED",
+        "type": "cp",
+        "variant": "-DTEST_NUMBER=1"
+      }
+    }
+  ],
+  "combined_diff_hash": null,
+  "deleted": true,
+  "path": "suite/a.sft.cpp",
+  "remark": "",
+  "version": 4
+}
+
+=== child/suite/a.sft.rt.tar/source.txt ===
+//type:cp
+int a;
+
+=== parent/ ===
+
+=== parent/changes.elist ===
+suite/a.sft.cpp
+
+=== parent/changes.elog ===
+- suite/a.sft.cpp cp:-DTEST_NUMBER=1:DELETED:
+
+=== parent/suite/ ===
+
+=== parent/suite/a.sft.rt.tar/ ===
+
+=== parent/suite/a.sft.rt.tar/cases/1/1/output.txt ===
+
+=== parent/suite/a.sft.rt.tar/metadata.json ===
+{
+  "cases": [
+    {
+      "commands": [
+        {
+          "command": "",
+          "diff_hash": null
+        }
+      ],
+      "status": {
+        "result": "DELETED",
+        "type": "cp",
+        "variant": "-DTEST_NUMBER=1"
+      }
+    }
+  ],
+  "combined_diff_hash": null,
+  "deleted": true,
+  "path": "suite/a.sft.cpp",
+  "remark": "",
+  "version": 4
+}
+
+=== parent/suite/a.sft.rt.tar/source.txt ===
+//type:cp
+int a;
+
+=== patched-tests/ ===
+
+=== patched-tests/suite/ ===
+
+=== root/ ===
+
+=== root/changes.elist ===
+suite/a.sft.cpp
+
+=== root/changes.elog ===
+- suite/a.sft.cpp cp:-DTEST_NUMBER=1:DELETED:
+
+=== root/suite/ ===
+
+=== root/suite/a.sft.rt.tar/ ===
+
+=== root/suite/a.sft.rt.tar/cases/1/1/output.txt ===
+
+=== root/suite/a.sft.rt.tar/metadata.json ===
+{
+  "cases": [
+    {
+      "commands": [
+        {
+          "command": "",
+          "diff_hash": null
+        }
+      ],
+      "status": {
+        "result": "DELETED",
+        "type": "cp",
+        "variant": "-DTEST_NUMBER=1"
+      }
+    }
+  ],
+  "combined_diff_hash": null,
+  "deleted": true,
+  "path": "suite/a.sft.cpp",
+  "remark": "",
+  "version": 4
+}
+
+=== root/suite/a.sft.rt.tar/source.txt ===
+//type:cp
+int a;

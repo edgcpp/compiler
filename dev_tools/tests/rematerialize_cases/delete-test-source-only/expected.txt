@@ -1,10 +1,100 @@
 === child/ ===
 
+=== child/changes.elist ===
+suite/a.sft.cpp
+
 === child/changes.elog ===
+- suite/a.sft.cpp cp:-DTEST_NUMBER=1:DELETED:
+
+=== child/suite/ ===
+
+=== child/suite/a.sft.rt.tar/ ===
+
+=== child/suite/a.sft.rt.tar/cases/1/1/change.diff ===
+--- Expected Output
++++ Observed Output
+@@ -1 +0,0 @@
+-A
+
+=== child/suite/a.sft.rt.tar/cases/1/1/output.txt ===
+A
+
+=== child/suite/a.sft.rt.tar/metadata.json ===
+{
+  "cases": [
+    {
+      "commands": [
+        {
+          "command": "cpfe -DTEST_NUMBER=1 Test_name.c",
+          "diff_hash": "a2d7107670dd25568a32f14f5bdf9a5009edf9fbceb997c5ac1f18821078208d"
+        }
+      ],
+      "status": {
+        "result": "DELETED",
+        "type": "cp",
+        "variant": "-DTEST_NUMBER=1"
+      }
+    }
+  ],
+  "combined_diff_hash": "b3a7b921984573fd3e8a0e3ea5aca97b06fea1d12af3fc35c4838f2ac46884be",
+  "deleted": true,
+  "path": "suite/a.sft.cpp",
+  "remark": "",
+  "version": 4
+}
+
+=== child/suite/a.sft.rt.tar/source.txt ===
+//type:cp
+int a;
 
 === parent/ ===
 
+=== parent/changes.elist ===
+suite/a.sft.cpp
+
 === parent/changes.elog ===
+- suite/a.sft.cpp cp:-DTEST_NUMBER=1:DELETED:
+
+=== parent/suite/ ===
+
+=== parent/suite/a.sft.rt.tar/ ===
+
+=== parent/suite/a.sft.rt.tar/cases/1/1/change.diff ===
+--- Expected Output
++++ Observed Output
+@@ -1 +0,0 @@
+-A
+
+=== parent/suite/a.sft.rt.tar/cases/1/1/output.txt ===
+A
+
+=== parent/suite/a.sft.rt.tar/metadata.json ===
+{
+  "cases": [
+    {
+      "commands": [
+        {
+          "command": "cpfe -DTEST_NUMBER=1 Test_name.c",
+          "diff_hash": "a2d7107670dd25568a32f14f5bdf9a5009edf9fbceb997c5ac1f18821078208d"
+        }
+      ],
+      "status": {
+        "result": "DELETED",
+        "type": "cp",
+        "variant": "-DTEST_NUMBER=1"
+      }
+    }
+  ],
+  "combined_diff_hash": "b3a7b921984573fd3e8a0e3ea5aca97b06fea1d12af3fc35c4838f2ac46884be",
+  "deleted": true,
+  "path": "suite/a.sft.cpp",
+  "remark": "",
+  "version": 4
+}
+
+=== parent/suite/a.sft.rt.tar/source.txt ===
+//type:cp
+int a;
 
 === patched-tests/ ===
 
@@ -18,4 +108,49 @@ A
 
 === root/ ===
 
+=== root/changes.elist ===
+suite/a.sft.cpp
+
 === root/changes.elog ===
+- suite/a.sft.cpp cp:-DTEST_NUMBER=1:DELETED:
+
+=== root/suite/ ===
+
+=== root/suite/a.sft.rt.tar/ ===
+
+=== root/suite/a.sft.rt.tar/cases/1/1/change.diff ===
+--- Expected Output
++++ Observed Output
+@@ -1 +0,0 @@
+-A
+
+=== root/suite/a.sft.rt.tar/cases/1/1/output.txt ===
+A
+
+=== root/suite/a.sft.rt.tar/metadata.json ===
+{
+  "cases": [
+    {
+      "commands": [
+        {
+          "command": "cpfe -DTEST_NUMBER=1 Test_name.c",
+          "diff_hash": "a2d7107670dd25568a32f14f5bdf9a5009edf9fbceb997c5ac1f18821078208d"
+        }
+      ],
+      "status": {
+        "result": "DELETED",
+        "type": "cp",
+        "variant": "-DTEST_NUMBER=1"
+      }
+    }
+  ],
+  "combined_diff_hash": "b3a7b921984573fd3e8a0e3ea5aca97b06fea1d12af3fc35c4838f2ac46884be",
+  "deleted": true,
+  "path": "suite/a.sft.cpp",
+  "remark": "",
+  "version": 4
+}
+
+=== root/suite/a.sft.rt.tar/source.txt ===
+//type:cp
+int a;
