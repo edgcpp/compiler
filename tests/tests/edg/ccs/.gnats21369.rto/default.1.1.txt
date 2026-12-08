@@ -1,4 +1,4 @@
-cpfe -DTEST_NUMBER=1 --c++11 Test_name.c
+cpfe -DTEST_NUMBER=1 --c++11 --gnu=80000 Test_name.c
 "Test_name.c", line 9: warning: returning reference to local temporary
     explicit operator const int&() { return int{}; }
                                             ^
