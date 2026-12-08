@@ -3644,9 +3644,11 @@ when the declaration is a friend declaration within a class.
         kind == (a_symbol_kind)sk_function_template ||
         kind == (a_symbol_kind)sk_overloaded_function) {
       /* Okay to use other_decl. */
-    } else if (from_inline_namespace) {
-      /* An inline namespace member can be defined or redeclared using
-         a projection symbol. */
+    } else if (from_inline_namespace &&
+               (symbol_is(fund_other_decl, sk_variable) ||
+                is_function_or_template_symbol(fund_other_decl))) {
+      /* An inline namespace member variable or function can be defined or
+         redeclared using a projection symbol. */
     } else {
       if (!C_mode() && kind == (a_symbol_kind)sk_namespace_projection) {
         if (symbol_is(fund_other_decl, sk_routine) ||
@@ -6694,8 +6696,17 @@ function.
                    is_symbol_from_inline_namespace_of_scope(
                                        sym_for_inline_ns_check,
                                       parent_namespace->variant.assoc_scope)) {
-          /* A symbol found via an inline namespace -- this is okay. */
-          err = FALSE;
+          /* A symbol found via an inline namespace. */
+          if (symbol_is(sym_for_inline_ns_check, sk_variable) ||
+              is_function_or_template_symbol(sym_for_inline_ns_check)) {
+            /* This is okay. */
+            err = FALSE;
+          } else {
+            /* A type (or other entity) cannot be redeclared as a variable
+               or function. */
+            pos_sy_error(ec_not_compatible_with_previous_decl,
+                         &locator->source_position, sym_for_inline_ns_check);
+          }  /* if */
         } else if (nsp != NULL) {
           /* Namespace scope. */
           pos_stsy_error(ec_not_an_actual_member, &locator->source_position,
