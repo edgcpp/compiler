@@ -1,0 +1,18 @@
+[GH #690]
+Multiple translation units and concepts declared in an enclosing scope
+
+When translation units were compiled together, the concept named in a
+constraint of a template in a namespace was compared with its counterpart in
+the other translation unit before the two concepts had been matched, if the
+concept was declared in an enclosing scope.  For a type-constraint, an
+identical declaration in the other translation unit was then reported as
+incompatible.  For a requires-clause, and for a constrained partial
+specialization, the two templates were not matched, so differences between
+their definitions were not diagnosed.  For example, with
+--c++20 and the same two lines in both translation units:
+
+  template <class T> concept C = true;
+  namespace m { template <C T> struct S; }  // Previously an error in the
+                                            // second translation unit.
+
+This is now fixed.

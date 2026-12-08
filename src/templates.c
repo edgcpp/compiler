@@ -23607,12 +23607,18 @@ old_list can match zero or more parameters from new_list.
              either. */
           err = !(new_constraint == NULL && old_constraint == NULL);
         } else {
-          /* Compare the concept template and its arguments. */
+          /* Compare the concept template and its arguments.  When
+             comparing across translation units, the correspondence of the
+             concept may not have been established yet (e.g., if it is
+             declared in an enclosing namespace), so use
+             corresponding_templates if same_entities fails. */
+          a_template_ptr  new_concept, old_concept;
           check_assertion(new_constraint->kind == enk_concept_id &&
                           old_constraint->kind == enk_concept_id);
-          err = !same_entities(
-                       new_constraint->variant.concept_id.concept_template,
-                       old_constraint->variant.concept_id.concept_template) ||
+          new_concept = new_constraint->variant.concept_id.concept_template;
+          old_concept = old_constraint->variant.concept_id.concept_template;
+          err = !(same_entities(new_concept, old_concept) ||
+                  corresponding_templates(new_concept, old_concept)) ||
                 !equiv_template_arg_lists(
                                       new_constraint->variant.concept_id.args,
                                       old_constraint->variant.concept_id.args,
