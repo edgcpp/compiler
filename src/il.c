@@ -8591,8 +8591,14 @@ are done.
         }
         break;
       case enk_concept_id:
-        eq = same_entities(node1->variant.concept_id.concept_template,
-                           node2->variant.concept_id.concept_template) &&
+        /* When comparing across translation units, the correspondence of
+           the concept may not have been established yet, so use
+           corresponding_templates if same_entities fails. */
+        eq = (same_entities(node1->variant.concept_id.concept_template,
+                            node2->variant.concept_id.concept_template) ||
+              corresponding_templates(
+                               node1->variant.concept_id.concept_template,
+                               node2->variant.concept_id.concept_template)) &&
              equiv_template_arg_lists(node1->variant.concept_id.args,
                                       node2->variant.concept_id.args,
                                       (ETA_IS_NONREAL_MEMBER |

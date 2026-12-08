@@ -1,0 +1,31 @@
+fe_only -DTEST_NUMBER=1 --c++20 --multi_trans_unit Test_name.c tu-2.C
+"tu-2.C", line 10: error: declaration is incompatible with template parameter "T" (declared at line 22 of "Test_name.c")
+    template <D T> struct W;
+                ^
+          detected during compilation of secondary translation unit "tu-2.C"
+
+"tu-2.C", line 5: error: declaration of member "m::R<T>::a" is incompatible with a declaration in another translation unit
+            the other declaration is at line 15 of "Test_name.c"
+    template <class T> requires C<T> struct R { long a; };
+                                                     ^
+          detected during compilation of secondary translation unit "tu-2.C"
+
+"tu-2.C", line 6: error: declaration of member "m::S<T>::a" is incompatible with a declaration in another translation unit
+            the other declaration is at line 16 of "Test_name.c"
+    template <C T> struct S { long a; };
+                                   ^
+          detected during compilation of secondary translation unit "tu-2.C"
+
+"tu-2.C", line 8: error: declaration of member "m::P<T *>::a" is incompatible with a declaration in another translation unit
+            the other declaration is at line 18 of "Test_name.c"
+    template <C T> struct P<T*> { long a; };
+                                       ^
+          detected during compilation of secondary translation unit "tu-2.C"
+
+"tu-2.C", line 9: error: declaration of member "m::P<T &>::a" is incompatible with a declaration in another translation unit
+            the other declaration is at line 19 of "Test_name.c"
+    template <class T> requires C<T> struct P<T&> { long a; };
+                                                         ^
+          detected during compilation of secondary translation unit "tu-2.C"
+
+5 errors detected in the compilation of "Test_name.c".
