@@ -28461,6 +28461,12 @@ will be an lvalue instead of the usual prvalue.
         set_dynamic_init_constant(dip, constant);
       }  /* if */
       constant = NULL;
+      /* The call to add_dtor_to_dynamic_init above was skipped because dip was
+         NULL.  Now that there is a dynamic init, call it here to register any
+         necessary destructor. */
+      if (dest_type_is_class && fill_in_dtor) {
+        add_dtor_to_dynamic_init(dip, dest_type, dest_type, start_position);
+      }  /* if */
     }  /* if */
     if (dip != NULL) {
       /* We have a dynamic init entry.  Make an operand for it. */
