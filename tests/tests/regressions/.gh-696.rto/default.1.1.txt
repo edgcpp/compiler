@@ -1,0 +1,42 @@
+fe_only -DTEST_NUMBER=1 --c++11 Test_name.c
+"Test_name.c", line 21: error: identifier "blah" is undefined
+  blah foo::bar;                  // Error: blah undefined; incompatible.
+  ^
+
+"Test_name.c", line 21: error: declaration is incompatible with class "foo::v1::bar" (declared at line 9)
+  blah foo::bar;                  // Error: blah undefined; incompatible.
+            ^
+
+"Test_name.c", line 22: error: declaration is incompatible with class "foo::v1::bar" (declared at line 9)
+  int foo::bar;                   // Error: incompatible with class.
+           ^
+
+"Test_name.c", line 23: error: declaration is incompatible with enum "foo::v1::en" (declared at line 10)
+  int foo::en;                    // Error: incompatible with enum.
+           ^
+
+"Test_name.c", line 24: error: declaration is incompatible with type "foo::v1::td" (declared at line 11)
+  int foo::td;                    // Error: incompatible with typedef.
+           ^
+
+"Test_name.c", line 25: error: declaration is incompatible with class "foo::v1::bar" (declared at line 9)
+  void foo::bar() {}              // Error: incompatible with class.
+            ^
+
+"Test_name.c", line 26: error: declaration is incompatible with enum "foo::v1::en" (declared at line 10)
+  void foo::en() {}               // Error: incompatible with enum.
+            ^
+
+"Test_name.c", line 29: error: identifier "consteval" is undefined
+  consteval foo::bar func() { return {}; }
+  ^
+
+"Test_name.c", line 29: error: declaration is incompatible with class "foo::v1::bar" (declared at line 9)
+  consteval foo::bar func() { return {}; }
+                 ^
+
+"Test_name.c", line 29: error: expected a ";"
+  consteval foo::bar func() { return {}; }
+                     ^
+
+10 errors detected in the compilation of "Test_name.c".
