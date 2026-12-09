@@ -71,7 +71,7 @@ jobs:
   windows-msvc:
     name: Windows MSVC x64
     runs-on: windows-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
     env:
       EDG_SOFTFLOAT_INCLUDE_PATH: ${{ github.workspace }}/softfloat/include
       EDG_SOFTFLOAT_LIB_PATH: ${{ github.workspace }}/softfloat/lib/softfloat.lib
