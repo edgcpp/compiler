@@ -1,7 +1,11 @@
 fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_diagnostics --c++17 Test_name.c
-"Test_name.c", line 12: error: std::tuple_size<"A1">::value is not a valid integral constant-expression
+"Test_name.c", line 12: error: there are more elements than there are binding names
   void f1() { auto [ x ] = a1; }	// { dg-error "only 1 name provided" }
                    ^
+
+"Test_name.c", line 12: warning: structured binding "x" was declared but never referenced
+  void f1() { auto [ x ] = a1; }	// { dg-error "only 1 name provided" }
+                     ^
 
 "Test_name.c", line 16: error: cannot instantiate "std::tuple_element" for <0, "A2">
   void f2() { auto [ x ] = a2; }	// { dg-error "only 1 name provided" }
