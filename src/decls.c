@@ -18982,9 +18982,11 @@ a_boolean is_tuple_like_type(a_type_ptr     tp,
 /*
 If the given type is a tuple-like type, return TRUE and set n_elements to the
 number of elements in the tuple.  Set *p_err to TRUE if n_elements cannot be
-determined (and return FALSE in that case).  A type T is tuple-like if the
-expression "std::tuple_size<T>::value" is a valid integral constant expression.
-The value of that expression is the number of elements in the tuple.
+determined (and return FALSE in that case).  A type T is tuple-like if
+"std::tuple_size<T>" is a complete class type with a member named "value"
+(Core issue 2386).  The expression "std::tuple_size<T>::value" must then be a
+valid integral constant expression, and its value is the number of elements
+in the tuple.
 */
 {
   a_boolean           result = FALSE, err = FALSE;
@@ -19014,7 +19016,9 @@ The value of that expression is the number of elements in the tuple.
      size value. */
   value_sym = look_up_name_string_in_class("value", ts_inst, IDL_NO_OPTIONS);
   if (value_sym == NULL) {
-    cp = NULL;
+    /* Without a member named "value", the type is not tuple-like, and a
+       structured binding uses the data members instead (Core issue 2386). */
+    goto done;
   } else if (symbol_is(value_sym, sk_constant)) {
     cp = value_sym->variant.constant;
   } else if (symbol_is(value_sym, sk_variable)) {

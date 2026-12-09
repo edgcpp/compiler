@@ -7,9 +7,9 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
   void no_tuple_size_2() { auto [x, y] = A(); } // ok, bind elementwise
                                  ^
 
-"Test_name.c", line 17: error: std::tuple_size<"Bad1">::value is not a valid integral constant-expression
+"Test_name.c", line 17: warning: structured binding "x" was declared but never referenced
   void no_tuple_size_3() { auto [x, y] = Bad1(); } // ok, omitting value is valid after DR2386
-                                ^
+                                 ^
 
 "Test_name.c", line 21: error: std::tuple_size<"Bad2">::value is not a valid integral constant-expression
   void no_tuple_size_4() { auto [x, y] = Bad2(); } // expected-error {{cannot bind this type; 'std::tuple_size<Bad2>::value' is not a valid integral constant expression}}
@@ -136,4 +136,4 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
   constexpr C c = C();
               ^
 
-28 errors detected in the compilation of "Test_name.c".
+27 errors detected in the compilation of "Test_name.c".
