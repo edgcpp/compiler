@@ -1,0 +1,31 @@
+fe_only -DTEST_NUMBER=1 --c++20 --gnu_version 150300 Test_name.c
+"Test_name.c", line 16: error: nonstandard form for taking the address of a member function
+    void k() { auto pm = __builtin_addressof(m); }
+                                             ^
+
+"Test_name.c", line 20: error: cannot determine which instance of overloaded function "h" is intended
+    (void)__builtin_addressof(h);
+          ^
+
+"Test_name.c", line 21: error: cannot deduce "auto" type
+    auto q = __builtin_addressof(h);
+    ^
+
+"Test_name.c", line 28: error: nonstandard form for taking the address of a member function
+    void (A::*pm1)(int) = __builtin_addressof(A::m);
+                                              ^
+
+"Test_name.c", line 29: error: nonstandard form for taking the address of a member function
+    void (A::*pm2)(int) = __builtin_addressof(A::n);
+                                              ^
+
+"Test_name.c", line 30: error: nonstandard form for taking the address of a member function
+    void (A::*pm3)(int) = __builtin_addressof(A::t<int>);
+                                              ^
+
+"Test_name.c", line 33: error: nonstandard form for taking the address of a member function
+  template <class T> void (T::*hm())(int) { return __builtin_addressof(T::m); }
+                                                                       ^
+          detected during instantiation of "void (T::*hm<T>())(int) [with T=A]" at line 34
+
+7 errors detected in the compilation of "Test_name.c".

@@ -1,0 +1,21 @@
+[GH #724]
+__builtin_addressof of an unresolved function name
+
+Previously, __builtin_addressof applied to a template-id naming a function
+template specialization, or to the name of a set of overloaded functions,
+caused an internal error.  For example, with --c++20 --g++
+--gnu_version=150000:
+
+  template <class T> void f(T) {}
+  void g(int) {}
+  void g(double) {}
+  void (*p)(int) = __builtin_addressof(f<int>);  // Previously an internal
+                                                 // error, now okay.
+  void (*q)(int) = __builtin_addressof(g);       // Likewise.
+
+A template-id that designates a single specialization now gives the address of
+that function, as for "&".  As for std::addressof, an overload set is an error,
+and so is the name of a nonstatic member function, which previously also caused
+an internal error.  GNU and Microsoft mode (but not clang) are more permissive,
+as GCC and Microsoft C++ are: there an overload set is resolved by the
+destination type, as for "&" (with an error if there is none).
