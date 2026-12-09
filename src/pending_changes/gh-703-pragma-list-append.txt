@@ -1,0 +1,13 @@
+[GH #703]
+Quadratic time adding pragmas to a function scope
+
+Adding a pragma to the pragma list of a function or block scope walked the
+whole list to find its end, because the recorded end of the list was used
+only for namespace, class, and file scopes.  So compiling a function with
+many pragmas took time quadratic in their number.  This was most noticeable
+in builds with EXPENSIVE_CHECKING, which bind a checking pragma to every
+declaration and statement (and in which each new pragma was also verified by
+a search from the start of its list, which is now done only occasionally).
+For example, such a build of the front end took over a minute on a function
+with tens of thousands of declarations and statements, and now takes about
+ten seconds.

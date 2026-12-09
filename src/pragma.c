@@ -37,6 +37,15 @@ pointer the caller may alter the list pointed to by the current pointer.
 #define curr_list_of_curr_construct_pragmas()		         	      \
   (&scope_stack[depth_scope_stack].curr_construct_pragmas)
 
+#if EXPENSIVE_CHECKING
+
+STATIC_THREAD unsigned long
+		num_entity_pragmas_validated;
+			/* The number of pragmas bound to an entity whose
+			   placement in the IL add_pragma_to_il has
+			   verified. */
+
+#endif /* EXPENSIVE_CHECKING */
 #if DEBUG
 
 void db_pragma_list(a_pragma_ptr pp)
@@ -862,12 +871,26 @@ there is additional processing to be done.
           scope_for_function_local =
                         scope_stack[depth_template_declaration_scope].il_scope;
         }  /* if */
-        do {
-          npp = find_assoc_pragma(entity_ptr, entity_kind,
-                                  scope_for_function_local,
-                                  npp);
-        } while (pp != npp && npp->next != NULL);
-        check_assertion(pp == npp);
+        check_assertion(is_last_pragma_of_assoc_list(
+                                                 pp, entity_ptr, entity_kind,
+                                                 scope_for_function_local));
+        num_entity_pragmas_validated++;
+        if ((num_entity_pragmas_validated &
+             (num_entity_pragmas_validated - 1)) == 0) {
+          /* find_assoc_pragma searches the list from its start, so doing
+             this for every pragma would take time quadratic in the length
+             of the list (and debug builds add a checking pragma to every
+             declaration and statement).  To avoid that growth we only
+             check the 1st, 2nd, 4th, etc. pragmas, which amortizes to
+             linear complexity (at the risk of not catching every broken
+             list). */
+          do {
+            npp = find_assoc_pragma(entity_ptr, entity_kind,
+                                    scope_for_function_local,
+                                    npp);
+          } while (pp != npp && npp->next != NULL);
+          check_assertion(pp == npp);
+        }  /* if */
         if (tu_pushed) {
           pop_translation_unit_stack();
         }  /* if */
