@@ -1,0 +1,47 @@
+fe_only -DTEST_NUMBER=3 --ms_c++20 --microsoft_version 1950 Test_name.c
+"Test_name.c", line 19: error: nonstandard form for taking the address of a member function
+    void k() { auto pm = __builtin_addressof(m); }
+                                             ^
+
+"Test_name.c", line 23: error: cannot determine which instance of overloaded function "h" is intended
+    (void)__builtin_addressof(h);
+          ^
+
+"Test_name.c", line 24: error: cannot deduce "auto" type
+    auto q = __builtin_addressof(h);
+    ^
+
+"Test_name.c", line 31: error: nonstandard form for taking the address of a member function
+    void (A::*pm1)(int) = __builtin_addressof(A::m);
+                                              ^
+
+"Test_name.c", line 32: error: nonstandard form for taking the address of a member function
+    void (A::*pm2)(int) = __builtin_addressof(A::n);
+                                              ^
+
+"Test_name.c", line 33: error: nonstandard form for taking the address of a member function
+    void (A::*pm3)(int) = __builtin_addressof(A::t<int>);
+                                              ^
+
+"Test_name.c", line 42: error: expression must be an lvalue or a function designator
+  template <class T> struct B1 { using U = decltype(__builtin_addressof(&h)); };
+                                                                        ^
+
+"Test_name.c", line 44: error: expression must be an lvalue or a function designator
+  struct B2 { using U = decltype(__builtin_addressof(&f<int>)); };
+                                                     ^
+
+"Test_name.c", line 46: error: expression must be an lvalue or a function designator
+  template <class T> int *gp() { return __builtin_addressof(pv()); }
+                                                            ^
+
+"Test_name.c", line 53: error: nonstandard form for taking the address of a member function
+  void (A::*px)(double) = __builtin_addressof(A::x);
+                          ^
+
+"Test_name.c", line 36: error: nonstandard form for taking the address of a member function
+  template <class T> void (T::*hm())(int) { return __builtin_addressof(T::m); }
+                                                                       ^
+          detected during instantiation of "void (T::*hm<T>())(int) [with T=A]" at line 37
+
+11 errors detected in the compilation of "Test_name.c".
