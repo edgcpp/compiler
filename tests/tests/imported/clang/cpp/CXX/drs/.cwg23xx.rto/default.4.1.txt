@@ -78,9 +78,9 @@ fe_only -DTEST_NUMBER=4 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
   C e[1];
   ^
 
-"Test_name.c", line 443: error: std::tuple_size<"cwg2386::Bad1">::value is not a valid integral constant-expression
+"Test_name.c", line 443: warning: structured binding "x" was declared but never referenced
   void no_value() { auto [x, y] = Bad1(); }
-                         ^
+                          ^
 
 "Test_name.c", line 444: error: "std::tuple_element" not defined
   void wrong_value() { auto [x, y] = Bad2(); }
@@ -102,4 +102,4 @@ fe_only -DTEST_NUMBER=4 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
   const A a;
           ^
 
-17 errors detected in the compilation of "Test_name.c".
+16 errors detected in the compilation of "Test_name.c".
