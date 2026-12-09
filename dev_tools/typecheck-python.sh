@@ -81,6 +81,10 @@ pushd bin/ > /dev/null
   check_types ifc-qt
 popd > /dev/null
 
+pushd boost/ > /dev/null
+  check_types_strict edg-gxx
+popd > /dev/null
+
 pushd pylibs/ > /dev/null
   pushd edgacknowledg/ > /dev/null
     check_types_strict __init__.py
