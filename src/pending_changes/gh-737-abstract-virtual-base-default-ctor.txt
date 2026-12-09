@@ -1,0 +1,21 @@
+[GH #737]
+Default constructors of classes that inherit abstractness
+
+The front end could incorrectly delete a default constructor when a class
+inherited a pure virtual function and had a virtual base with no usable
+default constructor.  The default constructor deletion check now takes
+inherited abstractness into account, as required by core issue 1658.
+Microsoft mode checks base constructors during the early direct-base scan.
+It skips virtual bases with an indirect inheritance path and skips all
+virtual bases if the class is already known to be abstract.  GNU C++11 mode
+follows GCC and checks virtual bases whether abstractness is inherited or
+declared in the class itself.
+
+  class A {
+    A();
+    virtual void f() = 0;
+  };
+  struct B : virtual A {};
+  struct C : B {
+    C() {}  // Previously a spurious error about B's constructor.
+  };

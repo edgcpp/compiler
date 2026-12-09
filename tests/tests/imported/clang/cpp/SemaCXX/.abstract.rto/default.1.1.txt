@@ -179,10 +179,6 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
       foo(C(99)); // expected-error {{allocating an object of abstract class type 'C'}}
           ^
 
-"Test_name.c", line 301: error: the default constructor of "pr16659::B" cannot be referenced -- it is a deleted function
-      C() : A(37) {}
-                  ^
-
 "Test_name.c", line 314: error: function "pr16659::Z::operator=(const pr16659::Z &)" (declared implicitly) cannot be referenced -- it is a deleted function
     void f(Z &a, const Z &b) { a = b; } // expected-error {{copy assignment operator is implicitly deleted}}
                                  ^
@@ -258,4 +254,4 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
     void yet_another(S) {} // expected-error{{parameter type 'S' is an abstract class}}
                      ^
 
-51 errors detected in the compilation of "Test_name.c".
+50 errors detected in the compilation of "Test_name.c".
