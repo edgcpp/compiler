@@ -23649,6 +23649,24 @@ for C++/CLI.
 
 #endif /* MICROSOFT_EXTENSIONS_ALLOWED */
 
+static a_boolean base_default_constructor_is_unusable(a_type_ptr  base_type,
+                                                      a_type_ptr  class_type)
+/*
+Return TRUE if class_type cannot use the default constructor of base_type.
+*/
+{
+  a_boolean  error_detected, err;
+
+  (void)select_default_constructor_full(base_type, &pos_curr_token, class_type,
+                                        /*declarative_context=*/TRUE,
+                                        /*evaluated=*/TRUE,
+                                        /*check_access=*/TRUE,
+                                        /*no_explicit=*/FALSE,
+                                        &error_detected, &err);
+  return error_detected;
+}  /* base_default_constructor_is_unusable */
+
+
 static void check_suppressed_default_ctor(
                                a_type_ptr                          class_type,
                                a_boolean                           check_bases,
@@ -23658,8 +23676,9 @@ Check whether the generated default constructor for class_type should be
 suppressed.  In Microsoft mode, this may mean (if microsoft_version < 1900)
 that it shouldn't be declared at all.  In C++11 mode (and in Microsoft mode
 with microsoft_version >= 1900), it means that the generated default
-constructor should be deleted.  If check_bases is TRUE, include the base
-classes in the suppression determination.
+constructor should be deleted.  If check_bases is TRUE, include the direct
+base classes in the suppression determination.  In C++11 and later modes,
+virtual bases are checked after inherited abstractness has been determined.
 */
 {
   if (cpp11_mode || microsoft_mode) {
@@ -23796,24 +23815,57 @@ classes in the suppression determination.
            bcp != NULL;
            bcp = bcp->next_direct) {
         if (!(bcp->is_virtual &&
-              (abstract ||
-                virtual_base_class_is_indirect(bcp, class_type)))) {
-          a_boolean  error_detected, err;
-          (void)select_default_constructor_full(
-                                    bcp->type, &pos_curr_token, class_type,
-                                    /*declarative_context=*/TRUE,
-                                    /*evaluated=*/TRUE, /*check_access=*/TRUE,
-                                    /*no_explicit=*/FALSE, &error_detected,
-                                    &err);
-          if (error_detected) {
-            gsfd->suppress_default_ctor = TRUE;
-            break;
-          }  /* if */
+              (cpp11_mode || abstract ||
+               virtual_base_class_is_indirect(bcp, class_type))) &&
+            base_default_constructor_is_unusable(bcp->type, class_type)) {
+          gsfd->suppress_default_ctor = TRUE;
+          break;
         }  /* if */
       }  /* for */
     }  /* if */
   }  /* if */
 }  /* check_suppressed_default_ctor */
+
+
+static void check_virtual_bases_of_defaulted_default_ctor(
+                                                        a_type_ptr  class_type)
+/*
+Complete the deletion check for an implicit or in-class defaulted default
+constructor once the abstractness of class_type is known.  The C++14 defect
+resolution excludes virtual bases of abstract classes from this check.  MSVC
+still checks those bases, as does GCC in C++11 mode.
+*/
+{
+  a_routine_ptr     rp;
+  a_base_class_ptr  bcp;
+
+  if (cpp11_mode &&
+      class_type->variant.class_struct_union.any_virtual_base_classes &&
+      (!class_type->variant.class_struct_union.abstract || microsoft_mode ||
+       (gpp_mode && !clang_mode && !cpp14_mode))) {
+    for (rp = class_type_supp(class_type)->assoc_scope->routines;
+         rp != NULL;
+         rp = rp->next) {
+      if (!rp->is_deleted && !rp->is_inheriting_ctor &&
+          !rp->defined_outside_of_parent &&
+          (rp->compiler_generated || rp->is_defaulted) &&
+          is_default_constructor(rp, /*is_declarative_context=*/TRUE)) {
+        for (bcp = base_classes_of(class_type); bcp != NULL; bcp = bcp->next) {
+          if (bcp->is_virtual &&
+              base_default_constructor_is_unusable(bcp->type, class_type)) {
+            if (rp->compiler_generated) {
+              mark_special_member_suppressed(symbol_for(rp));
+            } else {
+              rp->is_deleted = TRUE;
+              rp->defined = TRUE;
+            }  /* if */
+            break;
+          }  /* if */
+        }  /* for */
+      }  /* if */
+    }  /* for */
+  }  /* if */
+}  /* check_virtual_bases_of_defaulted_default_ctor */
 
 
 static a_boolean check_if_default_ctor_needed(
@@ -33274,6 +33326,11 @@ wrap_up_class_definition.
        class is abstract as a consequence of inheriting a pure virtual member
        function, and (b) in C++/CLI if all the interfaces are implemented. */
     wrapup_overrides(class_state);
+    if (!class_type->variant.class_struct_union
+                            .is_ms_instantiated_nonreal_class &&
+        !is_template_dependent_context()) {
+      check_virtual_bases_of_defaulted_default_ctor(class_type);
+    }  /* if */
     if (!class_state->is_nonreal_instantiation) {
       /* Issue warnings/remarks if the class has an operator new but no
          operator delete, etc.  We don't do this for prototype instantiations
