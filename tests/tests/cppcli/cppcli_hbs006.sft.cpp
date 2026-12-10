@@ -1,0 +1,21 @@
+/* Created on 02/07/11. */
+/* GNATS entry EDGcpfe/11309. */
+//options_all:--cppcli
+//type:fp
+bool pass = false;
+ref class B {
+public:
+	void f(int) { pass = true;}
+};
+
+ref class D : public B {
+public:
+	void f(D^){}
+};
+
+int main()
+{
+	D d;
+	d.f(1);
+	return !pass;
+}

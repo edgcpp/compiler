@@ -1,0 +1,11 @@
+//type:fp
+//options_all:--cppcli
+// Overloading on handles
+ref class A {
+public:
+ int operator *() { return 1; };
+};
+int main() {
+ A ^h = nullptr;
+ int i = *h;
+}
