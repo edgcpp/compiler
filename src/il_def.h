@@ -9500,7 +9500,8 @@ typedef struct a_typeref_type_supplement {
 			   use has been encountered. */
   a_type_ptr	operator_type_arg;
 			/* The type that originally appeared as the argument
-			   to the operator. */
+			   to the operator, or the written type recorded by a
+			   cast or collapsed-reference typeref. */
   int32_t	min_template_arguments;
 			/* The minimum number of template arguments used to
 			   refer to this instance in the source (using
@@ -9771,6 +9772,17 @@ enum a_typeref_kind : a_byte {
                            the type as written. */
   trk_pack_index,       /* A typeref representing a C++26 pack-index-specifier
                            (T...[N]). */
+  trk_collapsed_lvalue_reference,
+  trk_collapsed_rvalue_reference,
+                        /* A type written with & or && on a
+                           type that already denotes a reference.  The
+                           underlying type is the collapsed reference and
+                           operator_type_arg records the written base type.
+                           These typerefs do not represent type operators. */
+  trk_reference_cast_type,
+                        /* A lexical typeref on a reference-cast expression.
+                           The underlying type is the expression type and
+                           operator_type_arg is the written destination. */
 };
 
 /*

@@ -4651,19 +4651,64 @@ and type is the specified type.
 }  /* record_typed_operator_position_in_expr_rescan_info */
 
 
-void record_cast_position_in_expr_rescan_info(
-                                             an_expr_node_ptr  expr,
-                                             a_source_position *start_position,
-                                             a_source_position *type_position,
-                                             a_type_ptr        cast_type)
+#if CREATE_LEXICAL_TYPEREFS
+
+static void preserve_reference_cast_type(an_expr_node_ptr   expr,
+                                         a_cast_source_form source_form,
+                                         a_type_ptr         cast_type)
 /*
-Record the source position of a cast in the rescan information
-associated with that cast, allocating the rescan info if needed.
-expr is the cast expression; start_position is the source position
-of the start of the cast; type_position is the source position of the
-type within the cast; and cast_type is the type cast to.
+Retain the written destination of an explicit reference cast in expr
+when cast_type records its spelling.  source_form identifies the cast
+as written.
 */
 {
+  if (source_form != csf_none && is_cast_operation_node(expr) &&
+      !expr->compiler_generated && expr->variant.operation.is_reference_cast &&
+      type_is(cast_type, tk_typeref)) {
+    /* A glvalue carries the spelling in type.  A cast whose result has
+       already been read retains it with the original glvalue type. */
+    a_type_ptr *type_slot =
+                is_glvalue_node(expr) ? &expr->type : &expr->orig_lvalue_type;
+    a_type_ptr  type = skip_cast_type_typeref(*type_slot);
+    if (type != NULL) {
+      a_type_ptr spelling = alloc_type(tk_typeref);
+      spelling->variant.typeref.kind = trk_reference_cast_type;
+      spelling->variant.typeref.type = type;
+      spelling->variant.typeref.extra_info->operator_type_arg = cast_type;
+      if (type_is(type, tk_typeref)) {
+        spelling->variant.typeref.is_dependent =
+                                           type->variant.typeref.is_dependent;
+        spelling->variant.typeref.is_nonreal =
+                                             type->variant.typeref.is_nonreal;
+        spelling->variant.typeref.is_prototype_instantiation =
+                            type->variant.typeref.is_prototype_instantiation;
+      }  /* if */
+      *type_slot = spelling;
+    }  /* if */
+  }  /* if */
+}  /* preserve_reference_cast_type */
+
+#endif /* CREATE_LEXICAL_TYPEREFS */
+
+
+void record_cast_info(an_expr_node_ptr   expr,
+                      a_cast_source_form source_form,
+                      a_source_position  *start_position,
+                      a_source_position  *type_position,
+                      a_type_ptr         cast_type)
+/*
+Record the cast's source positions and destination type in its rescan
+information when needed.  expr is the cast expression, source_form is its
+written form, and start_position and type_position locate the cast and
+its destination type.  For an explicit reference cast, also retain
+cast_type as written when lexical typerefs are enabled.
+*/
+{
+#if CREATE_LEXICAL_TYPEREFS
+  preserve_reference_cast_type(expr, source_form, cast_type);
+#else /* !CREATE_LEXICAL_TYPEREFS */
+  (void)source_form;
+#endif /* CREATE_LEXICAL_TYPEREFS */
   if (expr_stack->possible_rescan_context &&
       !is_error_node(expr)) {
     if (is_operation_node(expr) &&
@@ -4702,19 +4747,18 @@ type within the cast; and cast_type is the type cast to.
       }  /* if */
     }  /* if */
   }  /* if */
-}  /* record_cast_position_in_expr_rescan_info */
+}  /* record_cast_info */
 
 
-void record_cast_position_in_rescan_info(an_operand         *operand,
-                                         an_expr_node_ptr   orig_operand_expr,
-                                         a_cast_source_form source_form,
-                                         a_source_position  *start_position,
-                                         a_source_position  *type_position,
-                                         a_type_ptr         cast_type)
+void record_cast_operand_info(an_operand         *operand,
+                              an_expr_node_ptr   orig_operand_expr,
+                              a_cast_source_form source_form,
+                              a_source_position  *start_position,
+                              a_source_position  *type_position,
+                              a_type_ptr         cast_type)
 /*
-Record the source position of a cast in the rescan information
-associated with that cast, allocating the rescan info if needed.
-operand is the cast expression; source_form indicates its source form;
+Locate the cast in operand and record its rescan information and
+written reference type when needed.  source_form indicates its source form;
 start_position is the source position of the start of the cast;
 type_position is the source position of the type within the cast; and
 cast_type is the type cast to.  Do nothing if the operand is not
@@ -4725,16 +4769,22 @@ something, or when the original operand was not an expression (e.g.,
 it was a constant), it can be NULL.
 */
 {
-  if (expr_stack->possible_rescan_context) {
+  if (expr_stack->possible_rescan_context
+#if CREATE_LEXICAL_TYPEREFS
+      || (source_form != csf_none && type_is(cast_type, tk_typeref) &&
+          is_any_reference_type(cast_type))
+#endif /* CREATE_LEXICAL_TYPEREFS */
+      ) {
     an_expr_node_ptr expr = find_primary_cast_node(orig_operand_expr,
                                                    source_form,
                                                    operand);
     if (expr != NULL) {
-      record_cast_position_in_expr_rescan_info(expr, start_position,
-                                               type_position, cast_type);
+      record_cast_info(expr, source_form,
+                       start_position,
+                       type_position, cast_type);
     }  /* if */
   }  /* if */
-}  /* record_cast_position_in_rescan_info */
+}  /* record_cast_operand_info */
 
 
 void restore_operand_info_from_expr_rescan_info_entry(
@@ -5647,7 +5697,9 @@ dynamic init that underlies the cast, or NULL if there isn't one.
       orig_type = eriep->type;
     }  /* if */
   }  /* if */
-  /* Determine the result type for the cast. */
+  /* Substitute the semantic destination type.  The collapsed-reference
+     spelling wrapper is dropped by type substitution, so a rescanned cast
+     cannot inherit an unsubstituted spelling from the prototype. */
   check_assertion(eriep != NULL && eriep->type != NULL);
   *cast_type = do_type_substitution_for_rescan(orig_type, rcblock, eriep);
   if (actual_dip != NULL) *actual_dip = dip;
@@ -22405,7 +22457,12 @@ it might produce an error).
   check_assertion(is_glvalue_node(node) || is_error_node(node));
   /* Constant folding can be done only within the expression routines. */
   check_assertion(constant_case == NULL || expr_stack != NULL);
-  /* Determine the type for the node after conversion to a prvalue. */
+  /* Determine the prvalue type.  Save any cast spelling with the original
+     glvalue type, where it can still be used to reconstruct the cast. */
+#if CREATE_LEXICAL_TYPEREFS
+  a_type_ptr cast_type = is_cast_type_typeref(orig_type) ? orig_type : NULL;
+  orig_type = skip_cast_type_typeref(orig_type);
+#endif /* CREATE_LEXICAL_TYPEREFS */
   if (is_function_type(orig_type)) {
     /* Function designator (C) or function lvalue (C++): the conversion to
        prvalue adds a "pointer to". */
@@ -23078,6 +23135,12 @@ lvalue_adjust:
       node->orig_lvalue_type = orig_type;
     }  /* if */
   }  /* if */
+#if CREATE_LEXICAL_TYPEREFS
+  if (cast_type != NULL && node != NULL && is_cast_operation_node(node) &&
+      node->orig_lvalue_type == cast_type->variant.typeref.type) {
+    node->orig_lvalue_type = cast_type;
+  }  /* if */
+#endif /* CREATE_LEXICAL_TYPEREFS */
   release_local_constant(&result_con);
   return node;
 }  /* conv_glvalue_expr_to_prvalue */

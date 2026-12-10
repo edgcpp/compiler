@@ -22606,12 +22606,12 @@ indication in *rcblock).
 #endif /* CHECKING */
   set_operand_position(result, &start_position, &end_position,
                        &start_position);
-  record_cast_position_in_rescan_info(result,
-                                      (an_expr_node_ptr)NULL,
-                                      csf_dynamic_cast,
-                                      &start_position,
-                                      &type_position,
-                                      cast_type);
+  record_cast_operand_info(result,
+                           (an_expr_node_ptr)NULL,
+                           csf_dynamic_cast,
+                           &start_position,
+                           &type_position,
+                           cast_type);
   rule_out_expr_kinds(ROEK_CONSTANT, result);
   db_exit();
 }  /* scan_dynamic_cast_operator */
@@ -28952,10 +28952,10 @@ indication in *rcblock).
              const_cast; mark it accordingly. */
           expr->variant.operation.is_const_cast = TRUE;
         }  /* if */
-        record_cast_position_in_expr_rescan_info(expr,
-                                                 &start_position,
-                                                 &type_position,
-                                                 cast_type);
+        record_cast_info(expr, csf_const_cast,
+                         &start_position,
+                         &type_position,
+                         cast_type);
       }  /* if */
     }
   }  /* if */
@@ -29292,10 +29292,10 @@ if it's not valid).
           expr->is_static_cast = TRUE;
         }  /* if */
       }  /* if */
-      record_cast_position_in_expr_rescan_info(expr,
-                                               start_position,
-                                               type_position,
-                                               type_cast_to);
+      record_cast_info(expr, source_form,
+                       start_position,
+                       type_position,
+                       type_cast_to);
     }  /* if */
 #if CHECKING
     if (cast_to_reference && !processed_as_udc) {
@@ -29792,10 +29792,10 @@ indication in *rcblock).
         }  /* if */
 #endif /* CHECKING */
       }  /* if */
-      record_cast_position_in_expr_rescan_info(expr,
-                                               &start_position,
-                                               &type_position,
-                                               type_cast_to);
+      record_cast_info(expr, csf_reinterpret_cast,
+                       &start_position,
+                       &type_position,
+                       type_cast_to);
     }  /* if */
   }  /* if */
   set_operand_position(result, &start_position, &end_position,
@@ -30360,12 +30360,12 @@ indication in *rcblock).  rescan_icp is not freed.
     dip->has_temporary_lifetime = FALSE;
     make_glvalue_expression_operand(expr, result);
   }  /* if */
-  record_cast_position_in_rescan_info(result,
-                                      (an_expr_node_ptr)NULL,
-                                      csf_old_style,
-                                      start_position,
-                                      type_position,
-                                      literal_type);
+  record_cast_operand_info(result,
+                           (an_expr_node_ptr)NULL,
+                           csf_old_style,
+                           start_position,
+                           type_position,
+                           literal_type);
   rule_out_expr_kinds(ROEK_INTEGRAL_CONSTANT, result);
 }  /* scan_compound_literal */
 
@@ -30538,12 +30538,12 @@ just an expression in parentheses.  Return the scanned expression in
                   csf_old_style, local_options, err,
                   &type_position, &start_position,
                   end_position_or_null(&end_position));
-          record_cast_position_in_rescan_info(result,
-                                              orig_operand_expression,
-                                              csf_old_style,
-                                              &start_position,
-                                              &type_position,
-                                              type_cast_to);
+          record_cast_operand_info(result,
+                                   orig_operand_expression,
+                                   csf_old_style,
+                                   &start_position,
+                                   &type_position,
+                                   type_cast_to);
         }  /* if */
       }  /* if */
       set_operand_position(result, &start_position, &end_position,
@@ -31748,12 +31748,12 @@ have_result:
     }  /* if */
   }  /* if */
   set_operand_position(result, start_position, &end_position, start_position);
-  record_cast_position_in_rescan_info(result,
-                                      orig_operand_expression,
-                                      csf_functional,
-                                      start_position,
-                                      &type_position,
-                                      type_cast_to);
+  record_cast_operand_info(result,
+                           orig_operand_expression,
+                           csf_functional,
+                           start_position,
+                           &type_position,
+                           type_cast_to);
   if (temp_init_node != NULL && temp_init_node->extra.rescan_info != NULL &&
       dip != NULL && dip->kind == (a_dynamic_init_kind)dik_constant) {
     /* An enk_temp_init node was created to represent this cast and it has
