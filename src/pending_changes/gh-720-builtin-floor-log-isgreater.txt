@@ -1,0 +1,43 @@
+//allowed_words: isgreater isgreaterequal isless islessequal
+//allowed_words: islessgreater isunordered
+[GH #720]
+GNU compatibility: floor, log, and comparison builtins in constant expressions
+
+Calls to the following builtins are now folded and can be used in constant
+expressions, as with GCC:
+
+  - __builtin_floor, __builtin_floorf, and __builtin_floorl;
+  - __builtin_isgreater, __builtin_isgreaterequal, __builtin_isless,
+    __builtin_islessequal, __builtin_islessgreater, and
+    __builtin_isunordered (also in Clang mode); and
+  - __builtin_log, __builtin_logf, and __builtin_logl (but not in Clang
+    mode, since Clang does not fold them).
+
+This also enables constant evaluation of libstdc++'s std::floor(float) and
+std::isgreater(float, float), which call these builtins.  For example, with
+--c++17 --gnu_version=120300:
+
+  constexpr float l = __builtin_logf(5.f);
+  constexpr float f = __builtin_floorf(2.5f);
+  constexpr bool g = __builtin_isgreater(2.0f, 1.0f);
+
+As with GCC, a logarithm is folded only for a finite positive argument, and
+a comparison only if at least one argument has a floating type (the other
+can have an integral type or, in Clang mode, as with Clang, an unscoped enum
+type).  The logarithm is computed with the host's math library (so it is not
+folded in configurations with USE_SOFTFLOAT set), and is folded only if the
+host computation has at least 24 more bits of precision than the type of the
+result (so that the folded value is the correctly-rounded result GCC
+computes).  On typical x86 hosts, that is the case only for __builtin_logf.
+
+As with ceil, a declaration of floor, floorf, floorl, log, logf, or logl
+(e.g., in <math.h>) is now recognized as the corresponding builtin, so that
+calls to it are also folded (e.g., std::floor(2.5), which libstdc++
+implements as a call to ::floor).  Declarations of ceilf and ceill are now
+recognized as well (only ceil was before).
+
+In addition, folding of __builtin_ceil (and now __builtin_floor) no longer
+produces incorrect values for arguments too large to be represented as a
+64-bit integer.  For example:
+
+  static_assert(__builtin_ceil(1e300) == 1e300);  // Previously failed.

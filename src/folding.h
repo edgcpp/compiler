@@ -259,6 +259,14 @@ extern void fold_builtin_operation_if_possible(
 extern a_boolean is_foldable_gnu_builtin_function(a_routine_ptr rp,
                                                   a_boolean     *pseudo_call);
 
+extern a_boolean eval_fp_comparison_builtin(a_builtin_function_kind  kind,
+                                            a_type_ptr               type_1,
+                                            void                     *value_1,
+                                            a_type_ptr               type_2,
+                                            void                     *value_2,
+                                            a_boolean                *result,
+                                            a_boolean                *fp_err);
+
 extern a_boolean fold_gnu_builtin_function_call_if_possible(
                                                   a_routine_ptr    rp,
                                                   an_expr_node_ptr args,
