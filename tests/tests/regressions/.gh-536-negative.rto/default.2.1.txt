@@ -1,0 +1,24 @@
+fe_only -DTEST_NUMBER=2 --c++17 --clang --clang_version=190100 -tused Test_name.c
+"Test_name.c", line 14: error: thread-local variable cannot be dynamically initialized
+  template<class T> __thread T dv = f();
+                               ^
+          detected during instantiation of "T dv [with T=int]" at line 16
+
+"Test_name.c", line 15: error: thread-local variable cannot be dynamically initialized
+  template<class T> __thread T ddv;
+                               ^
+          detected during instantiation of "T ddv [with T=N]" at line 16
+
+"Test_name.c", line 20: error: expression must have a constant value
+  constexpr int *q = &av<int>;  // error
+                     ^
+"Test_name.c", line 20: note: a pointer or reference to variable "av<int>" (declared at line 19) cannot be used as a constant
+  constexpr int *q = &av<int>;  // error
+                     ^
+
+"Test_name.c", line 28: error: thread-local variable cannot be dynamically initialized
+  template<class U> __thread N D<U>::m;
+                                     ^
+          detected during implicit definition of "N D<U>::m [with U=int]" at line 29
+
+4 errors detected in the compilation of "Test_name.c".
