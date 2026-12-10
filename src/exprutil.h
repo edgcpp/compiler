@@ -637,7 +637,7 @@ typedef struct an_expr_rescan_info_entry {
 			   information and all the extra flags.  Not used for
 			   the basic type/expression/constant values.  This
 			   must be the first field (relied upon by function
-			   record_cast_position_in_expr_rescan_info). */
+			   record_cast_info). */
   an_expression_kind
 		expression_kind;
 			/* Kind of expression we are in, e.g., template
@@ -2590,19 +2590,18 @@ extern void record_typed_operator_position_in_expr_rescan_info(
                                              a_source_position *type_position,
                                              a_type_ptr        cast_type);
 
-extern void record_cast_position_in_expr_rescan_info(
-                                             an_expr_node_ptr  expr,
-                                             a_source_position *start_position,
-                                             a_source_position *type_position,
-                                             a_type_ptr        cast_type);
+extern void record_cast_info(an_expr_node_ptr   expr,
+                             a_cast_source_form source_form,
+                             a_source_position  *start_position,
+                             a_source_position  *type_position,
+                             a_type_ptr         cast_type);
 
-extern
-void record_cast_position_in_rescan_info(an_operand         *operand,
-                                         an_expr_node_ptr   orig_operand_expr,
-                                         a_cast_source_form source_form,
-                                         a_source_position  *start_position,
-                                         a_source_position  *type_position,
-                                         a_type_ptr         cast_type);
+extern void record_cast_operand_info(an_operand         *operand,
+                                     an_expr_node_ptr   orig_operand_expr,
+                                     a_cast_source_form source_form,
+                                     a_source_position  *start_position,
+                                     a_source_position  *type_position,
+                                     a_type_ptr         cast_type);
 
 extern
 void restore_operand_info_from_expr_rescan_info_entry(
