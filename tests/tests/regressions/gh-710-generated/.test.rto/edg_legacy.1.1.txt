@@ -1,0 +1,22 @@
+fe_only -DTEST_NUMBER=1 --c++23 --multi_trans_unit Test_name.c tu-2.C tu-3.C
+"Test_name.c", line 16: error: no instance of constructor "A" matches the argument list
+            argument types are: (int *)
+  static_assert(same<decltype(A(&i)), C<int>>);
+                                ^
+
+"Test_name.c", line 16: error: cannot deduce class template arguments
+  static_assert(same<decltype(A(&i)), C<int>>);
+                              ^
+
+"tu-3.C", line 5: error: no instance of constructor "A" matches the argument list
+            argument types are: (long *)
+  static_assert(same<decltype(A(&l)), C<long>>);
+                                ^
+          detected during compilation of secondary translation unit "tu-3.C"
+
+"tu-3.C", line 5: error: cannot deduce class template arguments
+  static_assert(same<decltype(A(&l)), C<long>>);
+                              ^
+          detected during compilation of secondary translation unit "tu-3.C"
+
+4 errors detected in the compilation of "Test_name.c".

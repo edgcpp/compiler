@@ -7495,7 +7495,10 @@ redeclaration was detected).  Return TRUE otherwise.  Ill-formed guides
   a_type_ptr     new_type, rout_type;
   a_boolean      result = TRUE;
 
-  if (new_rp->compiler_generated || deduction_guide_redeclaration_allowed) {
+  if (is_generated_deduction_guide(new_rp) ||
+      deduction_guide_redeclaration_allowed) {
+    /* Generated guides, including the ones transformed from user-declared
+       guides (e.g., for an inherited constructor), are not declarations. */
     goto done;
   }  /* if */
   rout_type = deduction_guide_routine_type(new_guide);
@@ -7511,7 +7514,7 @@ redeclaration was detected).  Return TRUE otherwise.  Ill-formed guides
       a_routine_ptr  rp = func_sym_routine(sym);
       a_type_ptr     existing_rout_type = deduction_guide_routine_type(sym);
 
-      if (!rp->compiler_generated &&
+      if (!is_generated_deduction_guide(rp) &&
           deduction_guide_return_type_is_strictly_valid(existing_rout_type,
                                                         ct_sym) &&
           deduction_guides_are_redeclarations(new_guide, sym)) {
@@ -7530,7 +7533,7 @@ redeclaration was detected).  Return TRUE otherwise.  Ill-formed guides
     a_type_ptr     existing_rout_type =
                                    deduction_guide_routine_type(guide_set);
 
-    if (!rp->compiler_generated &&
+    if (!is_generated_deduction_guide(rp) &&
         deduction_guide_return_type_is_strictly_valid(existing_rout_type,
                                                       ct_sym) &&
         deduction_guides_are_redeclarations(new_guide, guide_set)) {

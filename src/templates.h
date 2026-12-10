@@ -1618,6 +1618,8 @@ extern a_symbol_ptr create_transformed_deduction_guide_for_alias_template(
                                                       a_symbol_ptr  alias_sym,
                                                       a_symbol_ptr  guide_sym);
 
+extern a_boolean is_generated_deduction_guide(a_routine_ptr  routine);
+
 extern void create_deduction_guides_for_template_template_param(
                                              a_symbol_ptr  tttp_sym,
                                              a_symbol_ptr  arg_sym,

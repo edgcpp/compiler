@@ -6654,6 +6654,97 @@ this procedure should not attempt to seek correspondences for parent entities.
 }  /* is_possible_template_corresp_sym */
 
 
+static a_symbol_ptr corresp_deduction_guide_set(a_template_ptr  class_templ,
+                                                a_symbol_ptr    sym,
+                                                a_boolean       parent_found)
+/*
+sym is an entry of the correspondence symbol list for class_templ.  If it is
+the class template that corresponds to class_templ in another translation
+unit, return its deduction guides (a single symbol or an overloaded function
+symbol).  Otherwise, or if it has no deduction guides, return NULL.  Each
+translation unit has its own guides, so the caller searches the guides of the
+corresponding class template of every other translation unit.  When
+parent_found is TRUE, this procedure should not attempt to seek
+correspondences for parent entities.
+*/
+{
+  a_symbol_ptr   guide_set = NULL;
+
+  if (is_possible_template_corresp_sym(sym, symbol_for(class_templ),
+                                       parent_found) &&
+      is_class_template_symbol(sym)) {
+    a_template_ptr class_templ_corresp = find_corresp_class_template(
+                                                             class_templ, sym);
+
+    if (class_templ_corresp != NULL) {
+      a_template_symbol_supplement_ptr tssp =
+                         template_supplement_for_template(class_templ_corresp);
+      guide_set = tssp->variant.class_template.deduction_guides;
+    }  /* if */
+  }  /* if */
+  return guide_set;
+}  /* corresp_deduction_guide_set */
+
+
+static a_boolean deduces_other_type(a_template_ptr  templ,
+                                    a_symbol_ptr    guide_sym)
+/*
+templ is a deduction guide template, and guide_sym is a deduction guide
+template of the corresponding class template in another translation unit
+that does not correspond to templ.  Return TRUE if they have equivalent
+template parameters, constraints, and parameter types, i.e., if they differ
+only in the type they deduce.
+*/
+{
+  a_symbol_ptr     templ_sym = symbol_for(templ);
+  a_template_symbol_supplement_ptr
+                   tssp = template_supplement_for_symbol(templ_sym),
+                   guide_tssp = template_supplement_for_symbol(guide_sym);
+  a_routine_ptr    routine = tssp->variant.function.routine,
+                   guide_routine = guide_tssp->variant.function.routine;
+  a_template_ptr   guide_templ = guide_tssp->il_template_entry;
+
+  return equiv_template_param_lists(templ_params_of(guide_sym),
+                                    templ_params_of(templ_sym),
+                                    /*issue_errors=*/FALSE,
+                                    ETP_NO_OPTIONS,
+                                    &templ_sym->decl_position, es_error) &&
+         equiv_requires_clauses(
+                guide_templ->template_decl->constraint.requires_clause,
+                templ->template_decl->constraint.requires_clause) &&
+         equiv_requires_clauses(routine->trailing_requires_clause,
+                                guide_routine->trailing_requires_clause) &&
+         param_types_are_compatible(routine->type, guide_routine->type,
+                                    TCF_REDECLARATION | TCF_SEEK_CORRESP |
+                                    TCF_EXACT_DECLTYPE_EXPR_MATCH_REQUIRED);
+}  /* deduces_other_type */
+
+
+static void warn_deduction_guide_differs(an_error_code  ec,
+                                         a_symbol_ptr   guide_sym,
+                                         a_routine_ptr  guide_routine,
+                                         a_symbol_ptr   other_guide_sym)
+/*
+Issue the warning ec that the deduction guide guide_sym has the same
+parameters as other_guide_sym, a deduction guide of the corresponding class
+template in another translation unit, but deduces a different type or differs
+in whether it is explicit.  guide_routine is the routine of guide_sym (for a
+guide template, the routine of its prototype instantiation).  Deduction guides
+are not entities, and guides in different translation units are not reachable
+from each other, so this is valid ([temp.deduct.guide]), but probably not
+intended.
+*/
+{
+  a_diagnostic_ptr  dp;
+
+  dp = pos_ty_start_diagnostic(es_warning, ec, &guide_sym->decl_position,
+                               guide_routine->type);
+  add_diag_info_with_pos_insert(dp, ec_corresp_decl_at,
+                                &other_guide_sym->decl_position);
+  end_diagnostic(dp);
+}  /* warn_deduction_guide_differs */
+
+
 static a_boolean is_template_corresp_conflict(a_symbol_ptr    *matching_sym,
                                               a_template_ptr  templ,
                                               a_boolean       parent_found)
@@ -6673,40 +6764,61 @@ returned.
     a_routine_ptr  routine = il_entry_for_symbol<a_template>(templ_sym)->
                                                prototype_instantiation.routine;
     a_template_ptr class_templ = routine->variant.class_template;
-    a_symbol_ptr   class_templ_sym = symbol_for(class_templ);
-    a_template_ptr class_templ_corresp = NULL;
+    a_symbol_ptr   other_guide_sym = NULL;
+    an_error_code  other_guide_ec =
+                              ec_deduction_guide_differs_in_other_trans_unit;
 
-    /* Find the corresponding class template. */
-    for (a_symbol_ptr sym = corresp_symbol_list(class_templ_sym); sym != NULL;
-         sym = sym->next) {
-      if (!is_possible_template_corresp_sym(sym, class_templ_sym,
-                                            parent_found)) {
-        continue;
-      }  /* if */
-      if (is_class_template_symbol(sym)) {
-         class_templ_corresp = find_corresp_class_template(class_templ, sym);
-         if (class_templ_corresp != NULL) {
-           break;
-         }  /* if */
-      }  /* if */
-    }  /* for */
-    /* If a corresponding class template was found, check for a corresponding
-       deduction guide. */
-    if (class_templ_corresp != NULL) {
-      a_template_symbol_supplement_ptr tssp =
-                         template_supplement_for_template(class_templ_corresp);
+    if (is_generated_deduction_guide(routine)) {
+      /* A generated guide does not correspond to anything. */
+    } else {
+      for (a_symbol_ptr sym = corresp_symbol_list(symbol_for(class_templ));
+           sym != NULL && *matching_sym == NULL; sym = sym->next) {
+        a_symbol_ptr  guide_set = corresp_deduction_guide_set(class_templ, sym,
+                                                              parent_found);
+        a_boolean     is_list = guide_set != NULL &&
+                                symbol_is(guide_set, sk_overloaded_function);
+        a_symbol_ptr  guide_sym =
+                      is_list ? guide_set->variant.overloaded_function.symbols
+                              : guide_set;
 
-      for (a_symbol_ptr sym = tssp->variant.class_template.deduction_guides;
-           sym != NULL; sym = sym->next) {
-        a_template_ptr candidate = find_corresp_function_template(templ, sym);
+        for (; guide_sym != NULL && *matching_sym == NULL;
+             guide_sym = is_list ? guide_sym->next : NULL) {
+          a_template_ptr candidate;
 
-        if (candidate == NULL) {
-          /* Continue searching for a match. */
-        } else {
-          *matching_sym = symbol_for(candidate);
-          break;
-        }  /* if */
+          if (!symbol_is(guide_sym, sk_function_template) ||
+              is_generated_deduction_guide(func_sym_routine(guide_sym))) {
+            /* Only a declared deduction guide template can correspond to
+               templ. */
+            continue;
+          }  /* if */
+          candidate = find_corresp_function_template(templ, guide_sym);
+          if (candidate == NULL) {
+            if (other_guide_sym == NULL &&
+                deduces_other_type(templ, guide_sym)) {
+              /* Remember this guide, which differs only in its deduced type,
+                 in case no corresponding guide is found. */
+              other_guide_sym = guide_sym;
+              other_guide_ec = ec_deduction_guide_differs_in_other_trans_unit;
+            }  /* if */
+          } else if (candidate->prototype_instantiation.routine->
+                                                     is_explicit_constructor !=
+                     routine->is_explicit_constructor) {
+            /* The guides differ in whether they are explicit, so they do not
+               correspond. */
+            if (other_guide_sym == NULL) {
+              other_guide_sym = guide_sym;
+              other_guide_ec =
+                       ec_deduction_guide_explicit_differs_in_other_trans_unit;
+            }  /* if */
+          } else {
+            *matching_sym = symbol_for(candidate);
+          }  /* if */
+        }  /* for */
       }  /* for */
+      if (*matching_sym == NULL && other_guide_sym != NULL) {
+        warn_deduction_guide_differs(other_guide_ec, templ_sym, routine,
+                                     other_guide_sym);
+      }  /* if */
     }  /* if */
   } else {
     a_boolean    class_template = is_class_template_symbol(templ_sym);
@@ -7011,6 +7123,81 @@ translation unit) on the list of symbols headed by syms.
 }  /* find_corresponding_routine_on_list */
 
 
+static a_symbol_ptr find_corresponding_deduction_guide(a_routine_ptr  routine)
+/*
+Look for a deduction guide corresponding to the given nontemplate deduction
+guide (but in another translation unit) among the deduction guides of the
+corresponding class template.  The symbol list for the name of the guide holds
+only the class template, not its deduction guides.
+*/
+{
+  a_template_ptr  class_templ = routine->variant.class_template;
+  a_type_ptr      type = skip_typerefs(routine->type);
+  a_symbol_ptr    corresp_sym = NULL, other_guide_sym = NULL;
+  an_error_code   other_guide_ec =
+                              ec_deduction_guide_differs_in_other_trans_unit;
+
+  for (a_symbol_ptr sym = corresp_symbol_list(symbol_for(class_templ));
+       sym != NULL && corresp_sym == NULL; sym = sym->next) {
+    a_symbol_ptr  guide_set = corresp_deduction_guide_set(
+                                                    class_templ, sym,
+                                                    /*parent_found=*/FALSE);
+    a_boolean     is_list = guide_set != NULL &&
+                            symbol_is(guide_set, sk_overloaded_function);
+    a_symbol_ptr  guide_sym =
+                      is_list ? guide_set->variant.overloaded_function.symbols
+                              : guide_set;
+
+    for (; guide_sym != NULL && corresp_sym == NULL;
+         guide_sym = is_list ? guide_sym->next : NULL) {
+      a_symbol_ptr   candidate_sym;
+      a_routine_ptr  candidate;
+      a_type_ptr     candidate_type;
+
+      if (symbol_is(guide_sym, sk_function_template) ||
+          is_generated_deduction_guide(guide_sym->variant.routine.ptr)) {
+        /* Only a declared nontemplate guide can correspond to routine. */
+        continue;
+      }  /* if */
+      candidate_sym = check_routine_sym_corresponds(guide_sym, routine);
+      if (candidate_sym == NULL) {
+        continue;
+      }  /* if */
+      candidate = candidate_sym->variant.routine.ptr;
+      candidate_type = skip_typerefs(candidate->type);
+      if (!f_types_are_compatible(type->variant.routine.return_type,
+                                  candidate_type->variant.routine.return_type,
+                                  TCF_SEEK_CORRESP | TCF_REDECLARATION)) {
+        /* The guides have equivalent parameters but deduce different types,
+           so they do not correspond. */
+        if (other_guide_sym == NULL) {
+          other_guide_sym = candidate_sym;
+          other_guide_ec = ec_deduction_guide_differs_in_other_trans_unit;
+        }  /* if */
+      } else if (candidate->is_explicit_constructor !=
+                 routine->is_explicit_constructor) {
+        /* The guides differ in whether they are explicit, so they do not
+           correspond. */
+        if (other_guide_sym == NULL) {
+          other_guide_sym = candidate_sym;
+          other_guide_ec =
+                       ec_deduction_guide_explicit_differs_in_other_trans_unit;
+        }  /* if */
+      } else {
+        corresp_sym = candidate_sym;
+      }  /* if */
+    }  /* for */
+  }  /* for */
+  if (corresp_sym == NULL && other_guide_sym != NULL) {
+    warn_deduction_guide_differs(
+                       other_guide_ec,
+                       (a_symbol_ptr)routine->source_corresp.assoc_info,
+                       routine, other_guide_sym);
+  }  /* if */
+  return corresp_sym;
+}  /* find_corresponding_deduction_guide */
+
+
 static void find_routine_correspondence(a_routine_ptr  routine)
 /*
 Look for the given routine in another translation unit and set the
@@ -7020,8 +7207,17 @@ translation unit correspondence pointer if one is found.
   a_symbol_ptr  routine_sym = (a_symbol_ptr)routine->source_corresp.assoc_info,
                 corresp_sym = NULL;
 
-  check_assertion(routine_sym != NULL);
-  if (may_have_correspondence(routine_sym)) {
+  check_assertion(routine_sym != NULL ||
+                  is_generated_deduction_guide(routine));
+  if (is_generated_deduction_guide(routine)) {
+    /* A guide generated for class template argument deduction does not
+       correspond to anything. */
+  } else if (!may_have_correspondence(routine_sym)) {
+    /* No correspondence is possible. */
+  } else if (special_kind_is(routine, sfk_deduction_guide) &&
+             !routine->is_template_function) {
+    corresp_sym = find_corresponding_deduction_guide(routine);
+  } else {
     corresp_sym = find_corresponding_routine_on_list(
                                 routine_sym, corresp_symbol_list(routine_sym));
     if (corresp_sym == NULL) {
