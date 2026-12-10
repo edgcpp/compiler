@@ -50,6 +50,9 @@ extern void prep_aggr_initializer(an_init_component_ptr        icp,
                                   a_boolean                    fill_in_dtor);
 
 #if MICROSOFT_EXTENSIONS_ALLOWED
+extern a_boolean current_init_needs_dynamic_imported_vtable(
+                                                       a_type_ptr  class_type);
+
 extern void aggr_init_cli_array(an_init_component_ptr  icp,
                                 a_type_ptr             hatype,
                                 an_init_state          *is,

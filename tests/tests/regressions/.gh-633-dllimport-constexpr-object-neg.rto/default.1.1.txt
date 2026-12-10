@@ -1,0 +1,18 @@
+fe_only -DTEST_NUMBER=1 --microsoft --ms_c++17 Test_name.c
+"Test_name.c", line 20: error: initializer result addresses a dllimport variable
+  constexpr Explicit explicit_object{};
+                                    ^
+
+"Test_name.c", line 21: error: initializer result addresses a dllimport variable
+  constexpr Implicit implicit_object{};
+                                    ^
+
+"Test_name.c", line 20: warning: variable "explicit_object" was declared but never referenced
+  constexpr Explicit explicit_object{};
+                     ^
+
+"Test_name.c", line 21: warning: variable "implicit_object" was declared but never referenced
+  constexpr Implicit implicit_object{};
+                     ^
+
+2 errors detected in the compilation of "Test_name.c".
