@@ -1,0 +1,52 @@
+cpfe -DTEST_NUMBER=1 --c++20 --gnu_version 150200 Test_name.c
+Generated file content for "Test_name.c":
+  # 1 "Test_name.c"
+  # 12
+  template < class T > struct C {
+    struct S { };
+    static int S;
+    using P = struct S *;
+    using R = T &&;
+  };
+
+
+
+  template< class T> concept HiddenPointer = requires (T * p) {
+     static_cast< struct C< int> ::S *>(p); };
+
+
+
+  template< class T> concept HiddenReference = requires (T & s) {
+     static_cast< struct C< int> ::S &>(s); };
+
+
+
+
+  template< class T> concept AliasPointer = requires (T * p) {
+     static_cast< typename C< int> ::P>(p); };
+
+
+
+  using S = struct C< int> ::S;
+  static_assert(HiddenPointer< void> );
+  static_assert(HiddenReference< S> );
+  static_assert(AliasPointer< void> );
+
+  template < auto > struct Use { };
+
+
+  template< class T> concept OmitAlias = requires (T & x) {
+     typename Use< sizeof((static_cast< int &>(x)))> ; };
+
+
+
+
+  using Later = C< int> ::R;
+  static_assert(OmitAlias< int> );
+
+
+  template< class T> concept PreserveAlias = requires (T & x) {
+     static_cast< typename C< int> ::R&>(x); };
+
+
+  static_assert(PreserveAlias< int> );

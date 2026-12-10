@@ -21076,6 +21076,10 @@ options is a set of substitution options.
              that preserves any incidental flags set on the operation, e.g.,
              compiler_generated. */
           expr_copy = copy_node(expr);
+#if CREATE_LEXICAL_TYPEREFS
+          /* The written destination can refer to the original scope. */
+          operation_type = skip_cast_type_typeref(operation_type);
+#endif /* CREATE_LEXICAL_TYPEREFS */
           set_node_operator(expr_copy, op, operation_type,
                             expr->is_lvalue, new_operand_1);
           copy_node_value_category(expr, expr_copy);
@@ -23466,6 +23470,16 @@ copied again.
   }  /* if */
   /* Copy the top node. */
   expr_copy = copy_node(expr);
+#if CREATE_LEXICAL_TYPEREFS
+  if ((options & (CE_COPYING_FROM_ONE_FUNC_TO_ANOTHER |
+                  CE_DOING_INLINING_OF_FUNCTION_CALL)) ||
+      (in_file_scope(expr_copy) && !in_file_scope(expr))) {
+    /* The written destination can refer to entities in the original scope. */
+    expr_copy->type = skip_cast_type_typeref(expr_copy->type);
+    expr_copy->orig_lvalue_type =
+                           skip_cast_type_typeref(expr_copy->orig_lvalue_type);
+  }  /* if */
+#endif /* CREATE_LEXICAL_TYPEREFS */
   if (options & (CE_COPYING_FOR_CONSTEXPR_FOLDING | CE_PRESERVE_RESCAN_INFO)) {
     expr_copy->extra.rescan_info = expr->extra.rescan_info;
     expr_copy->is_pack_expansion = expr->is_pack_expansion;
@@ -34194,7 +34208,7 @@ it can be used by back ends.
     ref_type->variant.pointer.is_handle = TRUE;
 #endif /* MICROSOFT_EXTENSIONS_ALLOWED */
   }  /* if */
-  ref_type->variant.pointer.type = dest_type;
+  ref_type->variant.pointer.type = skip_cast_type_typeref(dest_type);
 }  /* destination_type_for_reference_cast */
 
 

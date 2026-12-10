@@ -1308,12 +1308,12 @@ macro DEFAULT_RECORD_FORM_OF_NAME_REFERENCE.
 #endif /* DEFAULT_RECORD_FORM_OF_NAME_REFERENCE */
 
 /*
-Flag that is TRUE if typerefs should be created to record alternative
-template argument lists and name qualifiers (trk_template_arg_list and
-trk_name_qualifier, otherwise known as "lexical typerefs").  Ordinarily
-they are created when DEFAULT_RECORD_FORM_OF_NAME_REFERENCE is TRUE, but
-they can add significantly to the size and complexity of the IL; this
-option provides a way of suppressing them if they are not needed.
+Flag that is TRUE if lexical typerefs should be created to record
+alternative template argument lists, name qualifiers, and the spelling of
+collapsed references.  Ordinarily they are created when
+DEFAULT_RECORD_FORM_OF_NAME_REFERENCE is TRUE, but they can add
+significantly to the size and complexity of the IL.  This option provides
+a way of suppressing them if they are not needed.
 */
 #ifndef CREATE_LEXICAL_TYPEREFS
 #define CREATE_LEXICAL_TYPEREFS DEFAULT_RECORD_FORM_OF_NAME_REFERENCE

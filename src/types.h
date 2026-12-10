@@ -67,7 +67,26 @@ type.
 }  /* float16_kind */
 
 
-INLINE a_boolean is_lexical_typeref(a_type_ptr tp)
+INLINE a_boolean is_cast_type_typeref(a_type_ptr tp)
+/*
+Return TRUE if tp records the destination type of a reference cast.
+*/
+{
+  return tp != NULL && type_is(tp, tk_typeref) &&
+         is_typeref_kind(tp, trk_reference_cast_type);
+}  /* is_cast_type_typeref */
+
+
+INLINE a_type_ptr skip_cast_type_typeref(a_type_ptr tp)
+/*
+Return the type under a cast spelling typeref, or tp if there is none.
+*/
+{
+  return is_cast_type_typeref(tp) ? tp->variant.typeref.type : tp;
+}  /* skip_cast_type_typeref */
+
+
+INLINE a_boolean is_name_reference_typeref(a_type_ptr tp)
 /*
 Return TRUE if tp is a trk_template_arg_list or trk_name_qualifier typeref,
 FALSE otherwise.
@@ -85,14 +104,22 @@ FALSE otherwise.
     result = TRUE;
   }  /* if */
   return result;
+}  /* is_name_reference_typeref */
+
+
+INLINE a_boolean is_lexical_typeref(a_type_ptr tp)
+/*
+Return TRUE if tp records only the lexical form of a type as written.
+*/
+{
+  return tp != NULL &&
+         (is_cast_type_typeref(tp) || is_name_reference_typeref(tp));
 }  /* is_lexical_typeref */
 
 
 INLINE a_type_ptr skip_lexical_typerefs(a_type_ptr type_ptr)
 /*
-Strip any typeref entries that store information about the lexical form of the
-type as written in the source code (i.e., trk_template_arg_list and
-trk_name_qualifier).
+Strip any typeref entries that store information about a type as written.
 */
 {
 #if DEFAULT_RECORD_FORM_OF_NAME_REFERENCE
@@ -702,6 +729,17 @@ instance of an alias template).
 }  /* typeref_is_using_decl_alias */
 
 
+inline a_boolean type_has_collapsed_reference_spelling(a_type_ptr type)
+/*
+Return TRUE if type records the original spelling of a collapsed reference.
+*/
+{
+  return type_is(type, tk_typeref) &&
+         (is_typeref_kind(type, trk_collapsed_lvalue_reference) ||
+          is_typeref_kind(type, trk_collapsed_rvalue_reference));
+}  /* type_has_collapsed_reference_spelling */
+
+
 inline a_boolean typeref_is_type_operator(
                                          a_type_ptr tp,
                                          a_boolean  include_intrinsics = FALSE)
@@ -723,7 +761,10 @@ clang/GNU type-returning type builtin.
              !is_typeref_kind(tp, trk_is_alias) &&
              !is_typeref_kind(tp, trk_is_template_alias) &&
              !is_typeref_kind(tp, trk_template_arg_list) &&
-             !is_typeref_kind(tp, trk_name_qualifier);
+             !is_typeref_kind(tp, trk_name_qualifier) &&
+             !is_typeref_kind(tp, trk_reference_cast_type) &&
+             !is_typeref_kind(tp, trk_collapsed_lvalue_reference) &&
+             !is_typeref_kind(tp, trk_collapsed_rvalue_reference);
   } else {
     result = is_typeref_kind((tp), trk_is_decltype) ||
              is_typeref_kind((tp), trk_is_splice) ||
