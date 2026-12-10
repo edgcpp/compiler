@@ -2859,8 +2859,24 @@ Print a typedef declaration.
       /* Versions 4.1 and later of the GNU compilers issue an error for
          large vector sizes if the vector_size attribute appears before the
          typedef name but the corresponding alignment attribute appears
-         after the typedef name. */
-      octl.defer_vector_attribute = TRUE;
+         after the typedef name.  Defer the attribute only when this
+         typedef is itself the vector.  A pointer to, or an array of, a
+         vector type with no typedef name of its own must render
+         vector_size on that nested type; deferring it drops the
+         attribute. */
+      a_type_ptr  vtp = skip_typerefs_not_typedefs(
+                                                  type->variant.typeref.type);
+      /* An intrinsically-resolved member (for example,
+         std::remove_cv<T>::type) is a named typeref, so the call above
+         stops on it, but no typedef is generated for it.  Skip those
+         typerefs to reach the type that is actually rendered. */
+      while (type_is(vtp, tk_typeref) &&
+             vtp->variant.typeref.is_intrinsic_member) {
+        vtp = skip_typerefs_not_typedefs(vtp->variant.typeref.type);
+      }  /* while */
+      if (type_is(vtp, tk_vector)) {
+        octl.defer_vector_attribute = TRUE;
+      }  /* if */
 #endif /* GNU_VECTOR_TYPES_ALLOWED */
 #if GNU_EXTENSIONS_ALLOWED && C99_IL_EXTENSIONS_SUPPORTED
       /* A typedef for an 80-/128-bit complex type needs to be modified before
@@ -2881,14 +2897,11 @@ Print a typedef declaration.
 #if GNU_EXTENSIONS_ALLOWED
       /* Emit any attributes associated with the typedef. */
 #if GNU_VECTOR_TYPES_ALLOWED
-      { a_type_ptr  vtp = skip_typerefs_not_typedefs(
-                                                  type->variant.typeref.type);
-        octl.defer_vector_attribute = FALSE;
-        if (vtp->kind == (a_type_kind)tk_vector) {
-          /* Put out the vector size attribute that was deferred. */
-          form_vector_type_attribute(vtp, &need_leading_space, &octl);
-        }  /* if */
-      }
+      octl.defer_vector_attribute = FALSE;
+      if (type_is(vtp, tk_vector)) {
+        /* Put out the vector size attribute that was deferred. */
+        form_vector_type_attribute(vtp, &need_leading_space, &octl);
+      }  /* if */
 #endif /* GNU_VECTOR_TYPES_ALLOWED */
       (void)form_type_attributes(type, need_leading_space, &octl);
 #endif /* GNU_EXTENSIONS_ALLOWED */

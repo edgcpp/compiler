@@ -1,0 +1,25 @@
+[GH #441]
+Generated C keeps vector_size on unnamed vector types
+
+The C-generating back end dropped the vector_size attribute when the
+type rendered for a typedef was a GNU vector with no typedef name of
+its own.  An intrinsically-resolved member such as
+std::remove_cv<T>::type is a named typeref for which no typedef is
+emitted, so the underlying vector was rendered as its element type and
+the deferred attribute was not put out.  A typedef for a pointer to, or
+an array of, such a vector dropped the attribute as well: it was
+emitted only when the typedef type itself was the vector.  gcc then
+rejected the generated C with incompatible types.  For example, with
+--c++17 --g++:
+
+  typedef long long m128 __attribute__((__vector_size__(16)));
+
+  struct S {
+    alignas(16) unsigned char b[16];
+    template <class V> operator V() const {
+      using P = V *;
+      return *(P)b;
+    }
+  };
+
+  m128 f(const S &s) { return s; }  // Previously an error from gcc.
