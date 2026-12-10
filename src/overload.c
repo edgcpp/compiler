@@ -23118,9 +23118,9 @@ the temporary.
        instantiation.  Render as a cast. */
     if (dest_type == NULL) dest_type = type_of_unknown_templ_param_nontype;
     generic_cast_operand(operand, dest_type, csf_none, !is_explicit_cast);
-    record_cast_position_in_rescan_info(operand, (an_expr_node_ptr)NULL,
-                                        csf_none, &operand->position,
-                                        &operand->position, dest_type);
+    record_cast_operand_info(operand, (an_expr_node_ptr)NULL,
+                             csf_none, &operand->position,
+                             &operand->position, dest_type);
   } else if (!force_copy_to_temp && conversion->should_elide_ctor &&
              dest_type != NULL &&
              identical_types_ignoring_qualifiers(operand->type, dest_type)) {

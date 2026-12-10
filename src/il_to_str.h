@@ -61,6 +61,7 @@ typedef a_boolean a_typedef_visibility_test_function(
                                                     a_type_ptr *resolved_type);
 typedef a_typedef_visibility_test_function
                                        *a_typedef_visibility_test_function_ptr;
+typedef a_boolean a_collapsed_reference_spelling_test(a_type_ptr type);
 typedef void an_output_attributes_function(
                            an_attribute_ptr       attributes,
                            an_attribute_location  syntactic_location,
@@ -184,6 +185,11 @@ typedef struct an_il_to_str_output_control_block {
 			   suppress_typedefs, below) are always done.  This
 			   pointer is non-NULL if additional tests are
 			   needed. */
+#if BACK_END_IS_CP_GEN_BE
+  a_collapsed_reference_spelling_test
+	*can_use_collapsed_reference_spelling;
+			/* Whether the written base type can be emitted. */
+#endif /* BACK_END_IS_CP_GEN_BE */
   an_expression_test_function_ptr
 	has_unprotected_gt_or_comma_operation;
 			/* Function that tests whether a ">" or "," will
@@ -507,6 +513,12 @@ extern a_type_ptr complex_type_needs_modification(
                                                 a_type_ptr   orig_type,
                                                 a_float_kind *orig_float_kind);
 #endif /* GNU_EXTENSIONS_ALLOWED && C99_IL_EXTENSIONS_SUPPORTED */
+
+extern a_boolean typedef_is_invisible(
+                    a_type_ptr                            type,
+                    a_type_ptr                            *resolved_type,
+                    a_boolean                             suppress_const,
+                    an_il_to_str_output_control_block_ptr octl);
 
 extern void form_type_first_part(
                     a_type_ptr                            type,
