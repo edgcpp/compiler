@@ -1,5 +1,262 @@
 Version 7.1
 
+12/9/26  [GH #642]
+Ambiguous lookup of a static member partly dominated through a virtual base
+
+A lookup that found the same static member, member type, or enumerator in
+several base class subobjects, only some of which were dominated by another
+declaration, could be accepted as unambiguous, depending on the order of the
+base classes:
+
+  struct V { static constexpr int x = 1; };
+  struct C : V {};
+  struct B : virtual C { static constexpr int x = 2; };
+  struct D : virtual C, virtual V, B {};
+  int i = D::x;  // Now diagnosed: B::x does not dominate the V::x of
+                 // the virtual base class V.
+
+
+12/9/26  [GH #681]
+Column of a diagnostic in a line with multibyte characters
+
+The column of a source position in a line containing multibyte characters
+was computed with information saved at the start of the last token, even
+when that token was on an earlier line.  A position in a line that has no
+tokens before that point (for example, the start of a comment that continues
+on the next line) could then be given a column that was too small, so the
+caret of a diagnostic was placed too far left.  The result could also depend
+on the contents of uninitialized memory.  For example, in
+
+  int ééé = 1; /* éé */
+  /* é */      /* é
+
+the caret of the error for the comment unclosed at the end of the file was
+placed two columns before the start of that comment.
+
+This is now fixed.
+
+
+12/9/26  [GH #642]
+Faster member lookup in deep class hierarchies
+
+Previously, a lookup of a member name in the base classes of a class examined
+the complete list of direct and indirect base classes at every level of the
+hierarchy, even though only the direct base classes were searched there and
+the indirect ones were reached by recursion.  Lookups in deep hierarchies (for
+example, those created by recursive template implementations of std::tuple)
+therefore took time quadratic in the depth of the hierarchy.  Now, only the
+direct base classes are examined at each level.
+
+
+12/9/26  [GH #680]
+Internal error for positions after a line splice followed by white space
+
+In C++23 modes and in GNU and Clang modes, a backslash followed by white space
+and a new-line is accepted as a line splice (P2223R2).  When such a splice was
+followed by a second line splice in the same logical line, the source position
+of a point in the logical line could be computed incorrectly once the position
+of a point after the second splice had been computed.  In configurations with
+CHECKING set to TRUE, the front end then failed with the internal error
+"conv_line_loc_to_source_pos: bad orig line modification"; in others, the
+column reported was off by two.  For example, with a space after the first
+backslash:
+
+  int a = 1;\
+  int b = 2;\
+  const char *s = "??=";  // Warning previously triggered an internal error.
+
+This is now fixed.
+
+
+12/9/26  [GH #690]
+Multiple translation units and concepts declared in an enclosing scope
+
+When translation units were compiled together, the concept named in a
+constraint of a template in a namespace was compared with its counterpart in
+the other translation unit before the two concepts had been matched, if the
+concept was declared in an enclosing scope.  For a type-constraint, an
+identical declaration in the other translation unit was then reported as
+incompatible.  For a requires-clause, and for a constrained partial
+specialization, the two templates were not matched, so differences between
+their definitions were not diagnosed.  For example, with
+--c++20 and the same two lines in both translation units:
+
+  template <class T> concept C = true;
+  namespace m { template <C T> struct S; }  // Previously an error in the
+                                            // second translation unit.
+
+This is now fixed.
+
+
+12/9/26  [GH #672]
+Pack expansions of function types in explicit template arguments
+
+In the explicit template argument list of a function template, a function type
+followed by an ellipsis was treated as the pack expansion of a functional cast,
+and was then rejected with "type name is not allowed".  The disambiguation
+between a type-id and an expression accepted the type-id only if a comma or
+">" followed it.  It now also accepts the type-id if an ellipsis followed by a
+comma or ">" follows it.  For example:
+
+  struct W {};
+  template <class... T> constexpr int f() { return sizeof...(T); }
+  template <class... P> constexpr int g() {
+    return f<W(P)...>();  // Error: type name is not allowed (now accepted)
+  }
+  static_assert(g<char, long>() == 2, "");
+
+
+12/9/26  [GH #703]
+Quadratic time adding pragmas to a function scope
+
+Adding a pragma to the pragma list of a function or block scope walked the
+whole list to find its end, because the recorded end of the list was used
+only for namespace, class, and file scopes.  So compiling a function with
+many pragmas took time quadratic in their number.  This was most noticeable
+in builds with EXPENSIVE_CHECKING, which bind a checking pragma to every
+declaration and statement (and in which each new pragma was also verified by
+a search from the start of its list, which is now done only occasionally).
+For example, such a build of the front end took over a minute on a function
+with tens of thousands of declarations and statements, and now takes about
+ten seconds.
+
+
+12/9/26  [GH #696]
+Qualified declarator naming a type declared in an inline namespace
+
+A declaration whose qualified declarator named a class, enum, or typedef that
+was found through an inline namespace caused an internal error, instead of
+the error that is issued when the type is a direct member of the namespace.
+For example:
+
+  namespace foo { inline namespace v1 { class bar {}; } }
+  int foo::bar;           // Previously an internal error.
+  void foo::bar() {}      // Previously an internal error.
+
+This could also happen after an error, such as an undefined identifier at the
+start of the declaration (e.g., "consteval foo::bar f();" in a C++ mode before
+C++20, where consteval is not a keyword).  The error "declaration is
+incompatible with class "foo::v1::bar"" is now issued in such cases.
+
+
+12/9/26  [GH #656]
+Skipped destructor calls during constant evaluation
+
+Previously, when many live objects caused the constant evaluator's storage
+stack to grow, it could lose track of pending destructor calls.  This could
+produce an incorrect constant value or fail to diagnose a non-constant
+expression.  Growing the stack could also cause the front end to retain memory
+used for large objects after it was no longer needed.
+
+With the changes for GH #368 (not in a release), losing track of those
+destructor calls could even cause the front end to segfault during constant
+evaluation, for example when initializing an aggregate.
+
+
+12/9/26  [GH #661]
+Structured binding with a std::tuple_size<E> that has no "value" member
+
+A structured binding uses the tuple-like protocol only if std::tuple_size<E>
+is a complete class type with a member named "value" (Core issue 2386).
+When the specialization is complete but has no such member, the binding now
+uses the data members of E, as do destructuring expansion statements.
+Previously this was diagnosed as an invalid std::tuple_size<E>::value:
+
+  struct S { int n; };
+  template<> struct std::tuple_size<S> {};
+  auto [x] = S{1};  // Previously an error; x now names S::n.
+
+A member named "value" that is not a valid integral constant expression is
+still an error.
+
+
+12/9/26  [GH #603]
+Subobjects of a thrown aggregate destroyed twice
+
+When an aggregate with class members that have destructors was thrown, e.g.,
+
+  struct H { E a, b; };
+  throw H{E(7)};
+
+the members were destroyed during stack unwinding and again when the
+exception object was destroyed.
+
+
+12/9/26  [GH #430,GH #440]
+Subscripting an array prvalue or xvalue produces an xvalue
+
+Subscripting an array prvalue or xvalue, such as "A().i[0]", now produces
+an xvalue rather than an lvalue (Core issue 1213).  This is done in C++14
+and later modes, and in C++11 mode when emulating GCC 9 or later or Clang 7
+or later.  It is not done when emulating an earlier GCC or Clang version,
+or in Microsoft modes, since those compilers produce an lvalue.  The
+changes for GH #90 made "A().b" an xvalue, so binding a reference to a
+conditional expression with operands "A().b" and "A().i[0]" now extends the
+lifetime of the temporary:
+
+  struct A { int b; int i[2]; ~A(); };
+  const int &r = c ? A().b : A().i[0];  // Previously bound to a copy.
+
+An rvalue reference can now be bound to such a subscript, and the cases
+that need an lvalue are now diagnosed:
+
+  int &&r1 = A().i[0];      // Previously an error.
+  int *p = &A().i[0];       // Now an error.
+
+The GNU two-operand conditional "x ? : y" no longer causes an internal
+error when "x" is an xvalue, such as "A().b" or "A().i[0]".
+
+
+12/9/26  [GH #693]
+Type-transforming builtin at the start of a parameter list or operand
+
+The names of the type-transforming builtins (__remove_pointer, __add_pointer,
+__decay, etc.) are promoted to keywords only when decl-specifiers are scanned.
+They were not recognized as the start of a type when deciding whether a
+parenthesized list following a declarator is a parameter list, whether the
+operand of sizeof is a type, or whether a parenthesized type is a cast.  Nor
+were they recognized at the start of a functional-notation type conversion.
+Such constructs were parsed as expressions, causing spurious errors.  For
+example, with --c++20:
+
+  void f(__remove_pointer(int *));          // Previously an error.
+  template <class T> struct S {
+    S(__remove_pointer(T *), T);            // Previously an error.
+  };
+  int a = sizeof(__remove_pointer(int *));  // Previously an error.
+  int b = __remove_pointer(int *)(3);       // Previously an error.
+
+
+12/9/26  [GH #660]
+Type-transforming builtins with dependent operands
+
+A type-transforming builtin such as __remove_cvref applied to the template
+parameter of a friend function template defined in a class template was
+silently dropped when the class template was instantiated, so a later
+deduction of the parameter as a reference type gave a spurious constraint
+failure.  For example, with --c++20:
+
+  template <class> struct C {
+    template <typename T>
+    requires __is_base_of(C, __remove_cvref(T))
+    friend int operator!(T &&) { return 0; }
+  };
+  struct D : C<int> {} d;
+  int x = !d;  // Previously a spurious error, now okay.
+
+Also, in a template, a builtin that is not idempotent, such as
+__remove_pointer or __add_pointer, was applied twice when its dependent
+operand was substituted.  For example, with --c++20:
+
+  template <class, class> constexpr bool same = false;
+  template <class X> constexpr bool same<X, X> = true;
+  template <typename T>
+  requires same<__remove_pointer(T *), T>
+  int g(T) { return 0; }
+  int *p;
+  int x = g(p);  // Previously a spurious error, now okay.
+
+
 12/8/26  [GH #628]
 Masked copy/move functions affecting trivial copyability
 
