@@ -5970,7 +5970,7 @@ typedef a_routine_ptr a_builtin_call_adjustment_callback(
 /* The following are function declarations (despite looking like variables). */
 static a_builtin_call_adjustment_callback
 		adjust_sync_atomic_builtin,
-		adjust_builtin_zero_non_value_bits,
+		adjust_padding_builtin,
 		adjust_overflow_builtin,
 		adjust_elementwise_or_reduce_builtin,
 		adjust_type_generic_builtin,
@@ -6258,9 +6258,9 @@ be called to check and adjust the argument and routine types as needed.
                           (a_special_function_kind)sfk_builtin_operator_delete;
       bcap->callback = nullptr;
       break;
+    case bfk_clear_padding:
     case bfk_zero_non_value_bits:
-      /* Callback will validate arguments. */
-      bcap->callback = adjust_builtin_zero_non_value_bits;
+      bcap->callback = adjust_padding_builtin;
       break;
     case bfk_add_overflow:
     case bfk_add_overflow_p:
@@ -6919,20 +6919,23 @@ done:
 }  /* adjust_sync_atomic_builtin */
 
 
-static a_routine_ptr adjust_builtin_zero_non_value_bits(
+static a_routine_ptr adjust_padding_builtin(
                   an_operand                           *target,
                   an_arg_list_elem_ptr                 args,
                   a_source_position                    *closing_paren_position,
                   ARG_UNUSED a_builtin_call_adjustment *bcap,
                   an_expr_node_ptr                     *arg_list)
 /*
-Perform special processing for the __builtin_zero_non_value_bits builtin.
-The builtin is declared as taking one "void *" argument, but the argument must
-be a pointer to a complete type and may not be const-qualified.
+Check the arguments in args for the padding builtin described by target.
+The argument must point to a non-const object type, which must also be
+complete for __builtin_clear_padding.  Use closing_paren_position to diagnose
+a missing argument.  bcap is unused.  Set *arg_list to the checked argument
+expression and return the routine to call, or return NULL on error.
 */
 {
-  an_operand *operand = NULL;
-  a_boolean  err = FALSE;
+  a_routine_ptr rout = routine_from_function_operand(target);
+  an_operand    *operand = NULL;
+  a_boolean     err = FALSE;
 
   *arg_list = NULL;
   if (args == NULL) {
@@ -6945,26 +6948,24 @@ be a pointer to a complete type and may not be const-qualified.
     err = TRUE;
   } else {
     operand = operand_of_arg_list_elem(args);
-    if (is_a_glvalue(operand)) {
-      /* A prvalue is needed. */
-      conv_glvalue_to_prvalue(operand);
-    }  /* if */
+    do_operand_transformations(operand, TOPT_NO_OPTIONS);
     a_type_ptr arg_type = operand->type;
-    if (!is_pointer_type(arg_type)) {
-      /* Must be pointer type. */
+    if (is_error_type(arg_type)) {
+      err = TRUE;
+    } else if (!is_pointer_type(arg_type)) {
       expr_pos_error(ec_expr_not_object_pointer, init_component_pos(args));
       err = TRUE;
     } else {
       a_type_ptr type = type_pointed_to(arg_type);
-      if (is_void_type(type)) {
-        /* Can't be pointer to void. */
+      a_boolean  is_clear_padding =
+                            rout_is_specific_builtin(rout, bfk_clear_padding);
+      complete_type_is_needed(type);
+      if (is_clear_padding ? !is_complete_object_type(type)
+                           : (is_void_type(type) || is_function_type(type))) {
         expr_pos_error(ec_expr_not_object_pointer, init_component_pos(args));
         err = TRUE;
-      } else if (is_const_qualified_type(arg_type) ||
-                 is_const_qualified_type(type)) {
-        /* Can't be const-qualified. */
-        expr_pos_error(ec_cannot_be_const_qualified,
-                       init_component_pos(args));
+      } else if (is_const_qualified_type(type)) {
+        expr_pos_error(ec_cannot_be_const_qualified, init_component_pos(args));
         err = TRUE;
       }  /* if */
     }  /* if */
@@ -6972,8 +6973,8 @@ be a pointer to a complete type and may not be const-qualified.
   if (!err) {
     *arg_list = make_node_from_operand_for_expr_list(operand);
   }  /* if */
-  return routine_from_function_operand(target);
-}  /* adjust_builtin_zero_non_value_bits */
+  return err ? NULL : rout;
+}  /* adjust_padding_builtin */
 
 
 static a_routine_ptr adjust_overflow_builtin(
