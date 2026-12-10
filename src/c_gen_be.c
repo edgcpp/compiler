@@ -2884,7 +2884,15 @@ Print a typedef declaration.
       { a_type_ptr  vtp = skip_typerefs_not_typedefs(
                                                   type->variant.typeref.type);
         octl.defer_vector_attribute = FALSE;
-        if (vtp->kind == (a_type_kind)tk_vector) {
+        /* An intrinsically-resolved member (for example,
+           std::remove_cv<T>::type) is a named typeref, so the call above
+           stops on it, but no typedef is generated for it.  Skip those
+           typerefs to reach the type that is actually rendered. */
+        while (type_is(vtp, tk_typeref) &&
+               vtp->variant.typeref.is_intrinsic_member) {
+          vtp = skip_typerefs_not_typedefs(vtp->variant.typeref.type);
+        }  /* while */
+        if (type_is(vtp, tk_vector)) {
           /* Put out the vector size attribute that was deferred. */
           form_vector_type_attribute(vtp, &need_leading_space, &octl);
         }  /* if */
