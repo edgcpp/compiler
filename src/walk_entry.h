@@ -1764,6 +1764,18 @@ do_related_class_cast_set_definition_needed:
 do_set_proper_definition_needed_flag:
                   set_proper_definition_needed_flag(optype);
                   break;
+#if BUILTIN_FUNCTIONS_ENABLED
+                case eok_call:
+                  if (is_call_to_builtin_function(expr, bfk_clear_padding)) {
+                    an_expr_node_ptr arg =
+                                        expr->variant.operation.operands->next;
+                    if (arg != NULL && is_pointer_type(arg->type)) {
+                      /* The target compiler needs the pointee's layout. */
+                      definition_needed_if_class(type_pointed_to(arg->type));
+                    }  /* if */
+                  }  /* if */
+                  break;
+#endif /* BUILTIN_FUNCTIONS_ENABLED */
                 default:
                   break;
               }  /* switch */

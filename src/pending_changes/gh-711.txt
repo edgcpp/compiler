@@ -1,0 +1,17 @@
+[GH #711]
+GCC/Clang compatibility: Pointee definitions for __builtin_clear_padding
+
+In GCC and Clang emulation modes, when a call to __builtin_clear_padding was
+the only use requiring the definition of a class template specialization, the
+C-generating back end could emit a forward declaration.  This caused GCC or
+Clang to reject the generated C.  For example, with --gnu_version=150200:
+
+  template<typename T> struct C { T x; };
+  void f(C<int>* p) {
+    __builtin_clear_padding(p);  // Previously, GCC rejected the generated C.
+  }
+
+The front end now also diagnoses calls to __builtin_clear_padding in GCC and
+Clang emulation modes when the argument does not point to a complete,
+non-const object type, and diagnoses function-pointer arguments to
+__builtin_zero_non_value_bits in Microsoft emulation mode.
