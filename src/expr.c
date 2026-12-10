@@ -57693,7 +57693,7 @@ position.
                        /*generate_il=*/TRUE, diag_pos,
                        (a_routine**)NULL, &is_constant,
                        &is->init_dip, &is->init_con, is,
-                       /*do_constant_folding=*/TRUE, (a_boolean*)NULL);
+                       /*fold_to_constant=*/TRUE, (a_boolean*)NULL);
   if (is->init_dip != NULL) {
     wrap_up_dynamic_init_full_expression(is->init_dip);
   }  /* if */

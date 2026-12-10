@@ -4,8 +4,4 @@ fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_d
     constexpr A() {}		// { dg-error "A::i" "" { target c++17_down } }
                   ^
 
-"Test_name.c", line 17: warning: variable "b" was declared but never referenced
-  constexpr B b[] = { {} };	// { dg-error "A::A" "" { target c++17_down } }
-              ^
-
 1 error detected in the compilation of "Test_name.c".

@@ -1379,7 +1379,7 @@ extern void value_initialization(a_type_ptr            dest_type,
                                  a_dynamic_init_ptr    *p_dip,
                                  a_constant_ptr        *p_constant,
                                  an_init_state         *is,
-                                 a_boolean             do_constant_folding,
+                                 a_boolean             fold_to_constant,
                                  a_boolean             *error_detected);
 
 extern

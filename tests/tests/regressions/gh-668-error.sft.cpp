@@ -1,3 +1,4 @@
+//remark:constexpr temp w/ dtor - error case
 //type:cn
 //options_all:--c++20 -c
 
