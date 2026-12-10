@@ -1,0 +1,49 @@
+edg-first-stage-il -DTEST_NUMBER=2 -w --il_display --no_il_lowering --c++17 Test_name.c
+file-scope type#1
+kind:                    tk_integer
+int_kind:                int
+
+file-scope type#2
+  name:                  file-scope id-name#1: "Rvalue"
+typeref_type:            file-scope type#3: int &&
+
+file-scope type#4
+kind:                    tk_typeref
+typeref_type:            file-scope type#5: <unnamed#1> &&
+kind:                    is_decltype
+
+file-scope type#6
+kind:                    tk_typeref
+typeref_type:            file-scope type#7: <unnamed#1>
+operator_type_arg:       file-scope type#4: <unnamed#1> &&
+kind:                    reference_cast_type
+
+file-scope type#8
+kind:                    tk_typeref
+typeref_type:            file-scope type#9: int &
+operator_type_arg:       file-scope type#2: Rvalue
+kind:                    collapsed_lvalue_reference
+
+file-scope type#10
+kind:                    tk_typeref
+typeref_type:            file-scope type#1: int
+operator_type_arg:       file-scope type#8: int &
+kind:                    reference_cast_type
+
+func-scope expr-node#1
+type:                    file-scope type#6: <unnamed#1>
+orig_lvalue_type:        file-scope type#7: <unnamed#1>
+is_xvalue:               TRUE
+is_static_cast:          TRUE
+operation.kind:          eok_ref_cast
+is_reference_cast:       TRUE
+is_rvalue_reference_cast:
+                         TRUE
+
+func-scope expr-node#2
+type:                    file-scope type#1: int
+orig_lvalue_type:        file-scope type#10: int
+is_static_cast:          TRUE
+operation.kind:          eok_ref_cast
+is_reference_cast:       TRUE
+

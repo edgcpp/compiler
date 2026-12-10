@@ -1,0 +1,99 @@
+cpfe -DTEST_NUMBER=1 --c++17 Test_name.c
+Generated file content for "Test_name.c":
+  #line 1 "Test_name.c"
+  #line 26
+  template < class T, class U > constexpr bool same = false;
+  template < class T > constexpr bool same < T, T > = true;
+
+  using RV = int &&;
+  using LValue = RV&;
+  typedef RV& Old, &&Another;
+  static_assert(same< LValue, int &> );
+  static_assert(same< Old, int &> );
+  static_assert(same< Another, int &&> );
+
+
+  struct S { RV& field; };
+  RV& leading(RV& parameter) { return parameter; }
+  auto trailing(RV& parameter)->RV& { return parameter; }
+
+
+  template < class T > struct Signature { };
+  Signature< RV& (*)(RV&)>  function_pointer;
+  static_assert(same< decltype(function_pointer), Signature< int &(*)(int &)> > );
+
+  auto make_array_owner() {
+  struct Local { int (&&member)[2]; };
+  static int array[2];
+  return Local{static_cast< int (&&)[2]>(array)};
+  }
+
+  using EscapedArray = decltype((make_array_owner()));
+
+  void array_fallback(int (&array)[2]) {
+
+
+  int (&escaped_array)[2] = array;
+  static_assert(same< decltype(escaped_array), int (&)[2]> );
+  (void)escaped_array;
+  }
+
+
+  struct Out { using R = int &&; R& get(); R& field; };
+  Out::R& Out::get() { return field; }
+
+
+  struct Conv { int v; operator RV&() { return v; } };
+  int &use_conv(Conv &c) { return c; }
+
+
+  using Fn = RV& (RV&);
+  static_assert(same< Fn, int &(int &)> );
+  RV& (&fn_ref)(RV&) = (leading);
+
+
+  int gi;
+  decltype((gi))&& decltype_base = (gi);
+  static_assert(same< decltype(decltype_base), int &> );
+  static_assert((sizeof(RV&) == sizeof(int)));
+
+
+  int arr[2];
+  void statements() {
+  auto lambda = [](RV& p)->RV& { return p; } ; typedef decltype(lambda) __T1;
+  for (RV& e : arr) { lambda(e); }
+  try { } catch (RV& e) { (void)e; }
+  }
+
+
+  template < class F, class = decltype ( sizeof ( F ) ) > int && make_ref ( );
+
+  auto make_closure_owner() {
+  auto &&closure = []{ } ;
+  using F = decltype(closure)&;
+  (void)closure;
+  struct Local { using R = decltype((make_ref< F> ()))&; };
+  return Local{};
+  }
+
+  using ClosureOwner = decltype((make_closure_owner()));
+
+  Signature< int &>  escaped_closure_arg;
+  static_assert(same< decltype(escaped_closure_arg), Signature< int &> > );
+
+
+  template < class F, class = decltype ( sizeof ( F ) ) >
+  struct Box { struct Nested { }; };
+  template < class T > long && make_nested_ref ( );
+
+  auto make_nested_closure_owner() {
+  auto &&closure = []{ } ;
+  using F = decltype(closure)&;
+  (void)closure;
+  struct Local { using R = decltype((make_nested_ref< Box< F> ::Nested> ()))&; };
+  return Local{};
+  }
+
+  using NestedClosureOwner = decltype((make_nested_closure_owner()));
+  Signature< long &>  escaped_nested_arg;
+  static_assert(same< decltype(escaped_nested_arg), Signature< long &> > );

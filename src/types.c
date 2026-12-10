@@ -17443,9 +17443,12 @@ return type be examined? what about its parameters?).
             /* Traverse the expression under the decltype or typeof. */
             status = traverse_types_for_expr(ttsp->expr, func, pofunc, flags);
           }  /* if */
-          if (!status && ttsp->operator_type_arg != NULL) {
+          if (!status && ttsp->operator_type_arg != NULL &&
+              ttsp->operator_type_arg != tp) {
             /* Traverse the type operand of operator typerefs such as
-               __bases, __direct_bases, and pack-index-specifiers. */
+               __bases, __direct_bases, and pack-index-specifiers.  A
+               collapsed reference can have the same operand and result;
+               visiting both would double the work at each level. */
             status = traverse_type_tree_full(ttsp->operator_type_arg, func,
                                              pofunc, flags);
           }  /* if */

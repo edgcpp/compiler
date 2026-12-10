@@ -1,0 +1,111 @@
+edg-first-stage-il -DTEST_NUMBER=1 -w --il_display --no_il_lowering --c++17 Test_name.c
+file-scope type#1
+kind:                    tk_integer
+int_kind:                int
+
+file-scope type#2
+  name:                  file-scope id-name#1: "LVINT"
+typeref_type:            file-scope type#3: int &
+
+file-scope type#4
+  name:                  file-scope id-name#2: "RVINT"
+typeref_type:            file-scope type#5: int &&
+
+file-scope type#6
+kind:                    tk_typeref
+typeref_type:            file-scope type#2: LVINT
+operator_type_arg:       file-scope type#2: LVINT
+kind:                    collapsed_lvalue_reference
+
+file-scope type#7
+  name:                  file-scope id-name#3: "LVINT_LV"
+typeref_type:            file-scope type#6: LVINT
+
+file-scope type#8
+kind:                    tk_typeref
+typeref_type:            file-scope type#2: LVINT
+operator_type_arg:       file-scope type#2: LVINT
+kind:                    collapsed_rvalue_reference
+
+file-scope type#9
+  name:                  file-scope id-name#4: "LVINT_RV"
+typeref_type:            file-scope type#8: LVINT
+
+file-scope type#10
+kind:                    tk_typeref
+typeref_type:            file-scope type#3: int &
+operator_type_arg:       file-scope type#4: RVINT
+kind:                    collapsed_lvalue_reference
+
+file-scope type#11
+  name:                  file-scope id-name#5: "RVINT_LV"
+typeref_type:            file-scope type#10: int &
+
+file-scope type#12
+kind:                    tk_typeref
+typeref_type:            file-scope type#4: RVINT
+operator_type_arg:       file-scope type#4: RVINT
+kind:                    collapsed_rvalue_reference
+
+file-scope type#13
+  name:                  file-scope id-name#6: "RVINT_RV"
+typeref_type:            file-scope type#12: RVINT
+
+file-scope type#14
+kind:                    tk_typeref
+typeref_type:            file-scope type#1: int
+operator_type_arg:       file-scope type#2: LVINT
+kind:                    reference_cast_type
+
+file-scope type#15
+kind:                    tk_typeref
+typeref_type:            file-scope type#1: int
+operator_type_arg:       file-scope type#4: RVINT
+kind:                    reference_cast_type
+
+file-scope type#16
+kind:                    tk_typeref
+typeref_type:            file-scope type#1: int
+operator_type_arg:       file-scope type#2: LVINT
+kind:                    reference_cast_type
+
+file-scope type#17
+kind:                    tk_typeref
+typeref_type:            file-scope type#1: int
+operator_type_arg:       file-scope type#4: RVINT
+kind:                    reference_cast_type
+
+func-scope expr-node#1
+type:                    file-scope type#14: int
+orig_lvalue_type:        file-scope type#1: int
+is_lvalue:               TRUE
+is_static_cast:          TRUE
+operation.kind:          eok_ref_cast
+is_reference_cast:       TRUE
+
+func-scope expr-node#2
+type:                    file-scope type#15: int
+orig_lvalue_type:        file-scope type#1: int
+is_xvalue:               TRUE
+is_static_cast:          TRUE
+operation.kind:          eok_ref_cast
+is_reference_cast:       TRUE
+is_rvalue_reference_cast:
+                         TRUE
+
+func-scope expr-node#3
+type:                    file-scope type#1: int
+orig_lvalue_type:        file-scope type#16: int
+is_static_cast:          TRUE
+operation.kind:          eok_ref_cast
+is_reference_cast:       TRUE
+
+func-scope expr-node#4
+type:                    file-scope type#1: int
+orig_lvalue_type:        file-scope type#17: int
+is_static_cast:          TRUE
+operation.kind:          eok_ref_cast
+is_reference_cast:       TRUE
+is_rvalue_reference_cast:
+                         TRUE
+

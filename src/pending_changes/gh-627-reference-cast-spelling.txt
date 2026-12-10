@@ -1,0 +1,40 @@
+[GH #627]
+C++-generating back end: spelling of reference types (IL CHANGE)
+
+The changes for EDGcpfe/26294 in version 6.8 could cause the C++-generating
+back end to emit a synthetic name for a lambda closure type in the
+destination type of a reference cast.  The generated C++ could then fail
+to compile.  The front end now records the written reference cast type in
+the IL.  It also preserves the written base type and reference operator
+when references collapse in casts, declarations, and template arguments.
+The back end uses this information to retain aliases and decltype
+expressions that can be written in the generated C++.  It emits the
+resolved reference type when a decltype operand would require naming an
+unnamed closure outside its scope, including through an enclosing class
+template specialization.  For example, with --c++17:
+
+  void f() {
+    auto&& l = [] {};
+    using R = decltype(l);
+    auto&& r = static_cast<
+        decltype(l)&&>(l);        // Previously generated as: <class __T1 &&>
+    auto& s = static_cast<R&>(l); // Previously generated as: <__T1 &>
+    auto& t = (decltype(l)&)l;    // Previously generated as: (__T1 &)l
+    (void)r;
+    (void)s;
+    (void)t;
+  }
+
+  int& g(int& x) {
+    using R = int&;
+    return static_cast<R&&>(x);  // Previously generated as: <int &>
+  }
+
+  template<class T> struct C {};
+  using RR = int&&;
+  typedef RR &L, &&R;            // Previously generated as: typedef int &L, R;
+  using A = C<RR&>;              // Previously generated as: C<int &>
+
+The previous output gave R the type int.  The generated declaration now
+preserves the written reference operators, so L denotes int& and R denotes
+int&&.

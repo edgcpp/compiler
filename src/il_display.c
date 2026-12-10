@@ -2263,6 +2263,11 @@ Display a typeref kind.
     case trk_template_arg_list:        str = "template_arg_list";        break;
     case trk_name_qualifier:           str = "name_qualifier";           break;
     case trk_pack_index:               str = "pack_index";               break;
+    case trk_collapsed_lvalue_reference:
+                                     str = "collapsed_lvalue_reference"; break;
+    case trk_collapsed_rvalue_reference:
+                                     str = "collapsed_rvalue_reference"; break;
+    case trk_reference_cast_type:      str = "reference_cast_type";      break;
     default:                           str = "**BAD TYPEREF KIND**";     break;
   }  /* switch */
   (void)fprintf(f_display, "%s\n", str);
