@@ -115,6 +115,7 @@ static void turn_off_freeing_of_storage_on_exception(
                              an_init_pos_descr_ptr       ipdp,
                              an_expr_node_ptr            delete_args,
                              a_routine_ptr               new_routine,
+                             an_expr_node_ptr            alloc_prefix_size,
                              an_expr_node_ptr            init_expr,
                              an_insert_location          *insert_location);
 static void insert_pending_stmk_init_statements_at_mark(
@@ -11462,6 +11463,7 @@ static void insert_runtime_array_length_check(
                                         a_dynamic_init_ptr     dip,
                                         a_type_ptr             elem_type,
                                         a_routine_ptr          new_routine,
+                                        an_expr_node_ptr       alloc_prefix_size,
                                         an_expr_node_ptr       *num_elem_node,
                                         an_insert_location_ptr insert_location)
 /*
@@ -11477,6 +11479,9 @@ that is being called to allocate the memory.  *num_elem_node is an expression
 for the total number of elements being allocated; it is replaced with an
 expression for a temporary that gives the same value.  insert_location gives
 the position to insert the necessary code.
+If alloc_prefix_size is non-NULL, it is the array prefix used by the
+allocation (and takes precedence over the prefix implied by elem_type and
+new_routine).
 */
 {
   an_insert_location  then_insert_location;
@@ -11516,7 +11521,12 @@ the position to insert the necessary code.
   set_unsigned_integer_constant(max_elements_constant, targ_size_t_max,
                                 targ_size_t_int_kind);
 #if ABI_CHANGES_FOR_PLACEMENT_DELETE
-  prefix_size_node = get_prefix_size_node(elem_type, new_routine);
+  if (alloc_prefix_size != NULL) {
+    prefix_size_node = make_reusable_copy(alloc_prefix_size,
+                                          /*vars_can_change=*/FALSE);
+  } else {
+    prefix_size_node = get_prefix_size_node(elem_type, new_routine);
+  }  /* if */
 #endif /* ABI_CHANGES_FOR_PLACEMENT_DELETE */
   if (prefix_size_node != NULL) {
     /* A cookie is required.  If the cookie size is known, subtract it
@@ -11663,6 +11673,7 @@ signed or unsigned).
   an_expr_node_ptr      number_of_elements, number_of_bytes, temp_node;
   a_variable_ptr        temp;
   a_type_ptr            elem_type, underlying_elem_type;
+  an_expr_node_ptr      alloc_prefix_size = NULL;
   a_targ_size_t         elem_size;
   a_constant_ptr        constant = local_constant();
 
@@ -11709,11 +11720,21 @@ signed or unsigned).
     }  /* if */
 #if RUNTIME_SUPPORTS_ARRAY_LENGTH_CHECK && ABI_COMPATIBILITY_VERSION >= 406
     if (exceptions_enabled && (cpp11_mode && !implicit_microsoft_cpp11_mode)) {
+#if !IA64_ABI && ABI_CHANGES_FOR_PLACEMENT_DELETE
+      if (ndsp->aligned_version) {
+        /* get_prefix_size_node does not account for the alignment. */
+        alloc_prefix_size = node_for_host_large_integer(
+                            (a_host_large_integer)alignment_of_type(
+                                                        underlying_elem_type),
+                            targ_size_t_int_kind);
+      }  /* if */
+#endif /* !IA64_ABI && ABI_CHANGES_FOR_PLACEMENT_DELETE */
       /* Insert code to check, at run-time, that the number of elements
          has a valid value; throw std::bad_array_new_length otherwise. */
       insert_runtime_array_length_check(ndsp->dynamic_init,
                                         underlying_elem_type,
                                         ndsp->routine,
+                                        alloc_prefix_size,
                                         &number_of_elements,
                                         insert_location);
     }  /* if */
@@ -11988,6 +12009,7 @@ arrays with class elements.
   a_boolean                   zero_storage = FALSE;
   a_boolean                   needs_dynamic_initialization = FALSE;
   a_boolean                   aligned_delete = FALSE;
+  an_expr_node_ptr            alloc_prefix_size_node = NULL;
 #if ABI_CHANGES_FOR_PLACEMENT_DELETE
   a_boolean                   sized_delete = FALSE;
   an_expr_node_ptr            prefix_size_node = NULL;
@@ -12090,6 +12112,7 @@ arrays with class elements.
                                               /*vars_can_change=*/FALSE);
         prefix_size_node = add_cast_if_necessary(prefix_size_node,
                                                  size_node->type);
+        /* get_prefix_size_node does not account for the alignment. */
       } else
 #endif /* !IA64_ABI */
       /* Do not insert code here. */
@@ -12104,6 +12127,10 @@ arrays with class elements.
                                                    size_node->type);
         }  /* if */
 #endif /* !IA64_ABI  */
+        /* Save the allocation's prefix for the exception cleanup. */
+        alloc_prefix_size_node =
+                      make_reusable_copy(prefix_size_node,
+                                          /*vars_can_change=*/FALSE);
         size_node->next = prefix_size_node;
         size_node = make_operator_node((an_expr_operator_kind)eok_add,
                                        size_node->type, size_node);
@@ -12327,6 +12354,7 @@ arrays with class elements.
        exception. */
     turn_off_freeing_of_storage_on_exception(ndsp, &ipd, delete_args,
                                              new_routine,
+                                             alloc_prefix_size_node,
                                              init_insert_location.variant.expr,
                                              &insert_location);
     /* Insert the value of the temporary as the final value of the
@@ -12519,6 +12547,7 @@ static void turn_off_freeing_of_storage_on_exception(
                              an_init_pos_descr_ptr       ipdp,
                              an_expr_node_ptr            delete_args,
                              a_routine_ptr               new_routine,
+                             an_expr_node_ptr            alloc_prefix_size,
                              an_expr_node_ptr            init_expr,
                              an_insert_location          *insert_location)
 /*
@@ -12529,6 +12558,10 @@ set_up_freeing_of_storage_on_exception.  ipdp describes the location of the
 allocated storage.  delete_args points to the list of arguments for a
 deallocation call, if one is needed.  If new_routine is non-NULL, it is
 the placement new routine that is being called to allocate the memory.
+If alloc_prefix_size is non-NULL, it is a reusable expression for the size
+of the array prefix that was used when the storage was allocated (e.g., the
+alignment for an aligned array new in the Cfront ABI); otherwise, the
+prefix size is determined from the array element type.
 
 In the case of an initialized array (e.g., "new A[4] {1, 2}"), the caller
 has generated two logical pieces of code: a run-time call to allocate the
@@ -12581,9 +12614,14 @@ as well as any additional code needed to process the deletion.
                           new_delete_base_type_from_operation_type(ndsp->type),
                           /*check_constructor=*/TRUE)) {
           /* Get the size of a prefix if there is one. */
-          prefix_size_node = get_prefix_size_node(
+          if (alloc_prefix_size != NULL) {
+            prefix_size_node = make_reusable_copy(alloc_prefix_size,
+                                                  /*vars_can_change=*/FALSE);
+          } else {
+            prefix_size_node = get_prefix_size_node(
                                                 array_element_type(ndsp->type),
                                                 new_routine);
+          }  /* if */
           if (prefix_size_node != NULL) {
             /* Subtract the array prefix size. */
             entity_node = add_cast_if_necessary(entity_node, char_star_type());
@@ -12916,6 +12954,7 @@ The subtree of the node has not yet been lowered.
            exception. */
         turn_off_freeing_of_storage_on_exception(ndsp, &ipd, delete_args,
                                              (a_routine_ptr)NULL,
+                                             (an_expr_node_ptr)NULL,
                                              init_insert_location.variant.expr,
                                              &insert_location);
       }  /* if */
