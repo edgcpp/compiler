@@ -8641,13 +8641,24 @@ STATIC_THREAD a_ptr_unique_id_map
                            from the unique_id_counter used by
                            generate_unique_id_for_temporary. */
 
+using a_temporary_key_array = Dyn_array<uintptr_t, General_allocator>;
+                        /* The type of temporary_keys (whose elements are
+                           a_temporary_key values, which Dyn_array cannot
+                           hold directly). */
+
+STATIC_THREAD a_temporary_key_array
+                *temporary_keys;
+                        /* The keys mapped in ptr_to_unique_id (which cannot
+                           be traversed), for use by
+                           forget_temporaries_in_memory_block. */
+
 
 static uintptr_t generate_unique_id_for_temporary(void *ptr)
 /*
 Return an identifier unique to the current generated file for the given IL
-pointer.  Identifiers are assigned in order of first use, so (unlike the IL
-pointer itself) they do not depend on where the IL happens to be allocated,
-and the generated output is reproducible from run to run.
+pointer.  Identifiers are assigned in order of first use, and those of freed
+IL are forgotten (see forget_temporaries_in_memory_block), so they do not
+depend on where the IL is allocated, and the output is reproducible.
 */
 {
   uintptr_t result;
@@ -8661,6 +8672,7 @@ and the generated output is reproducible from run to run.
     if (result == 0) {
       result = ++unique_id_counter;
       ptr_to_unique_id->map(key, result);
+      temporary_keys->push_back((uintptr_t)key);
     }  /* if */
   }  /* if */
   return result;
@@ -8677,6 +8689,25 @@ Return a temporary name generated for the given IL pointer.
 }  /* form_temporary_name_for_back_end */
 
 
+void forget_temporaries_in_memory_block(char *start, char *end)
+/*
+Forget the identifiers of the temporaries whose IL pointers are in the memory
+block from start up to (but not including) end, which free_memory_region is
+about to free.  IL later allocated in that memory then gets new identifiers,
+so they do not depend on how the memory is reused.
+*/
+{
+  if (ptr_to_unique_id != NULL) {
+    temporary_keys->remove_if([=](uintptr_t key) -> a_boolean {
+      a_boolean in_block = (uintptr_t)start <= key && key < (uintptr_t)end;
+
+      if (in_block) ptr_to_unique_id->unmap((a_temporary_key)key);
+      return in_block;
+    });
+  }  /* if */
+}  /* forget_temporaries_in_memory_block */
+
+
 void il_to_str_back_end_file_init()
 /*
 Initialize the common logic for a C-like language generating back end.  These
@@ -8687,10 +8718,13 @@ are initializations that must be redone for each generated file.
   if (ptr_to_unique_id == NULL) {
     ptr_to_unique_id = alloc_general_of_type(a_ptr_unique_id_map);
     construct(ptr_to_unique_id, /*mask_width=*/10u);
+    temporary_keys = alloc_general_of_type(a_temporary_key_array);
+    construct(temporary_keys);
   } else {
-    /* Reuse the map from the previous generated file rather than leaving it
-       allocated until general memory is released. */
+    /* Reuse the map and keys from the previous generated file rather than
+       leaving them allocated until general memory is released. */
     ptr_to_unique_id->clear();
+    temporary_keys->clear();
   }  /* if */
 }  /* il_to_str_back_end_file_init */
 
@@ -8708,6 +8742,7 @@ One-time initialization for il_to_str static variables.
 #endif /* BACK_END_IS_CP_GEN_BE */
 #if BACK_END_IS_C_GEN_BE || BACK_END_IS_CP_GEN_BE
   ptr_to_unique_id = NULL;
+  temporary_keys = NULL;
 #endif /* BACK_END_IS_C_GEN_BE || BACK_END_IS_CP_GEN_BE */
 #if BACK_END_IS_C_GEN_BE
 #if LONG_DOUBLE_AS_DOUBLE_IN_GENERATED_C
