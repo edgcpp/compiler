@@ -3,6 +3,9 @@ fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_d
             argument types are: (X<-1>)
   int main() { GaussNewton(X<-1>{}); } // { dg-error "no match|narrowing" }
                ^
+"Test_name.c", line 11: note: candidate function template "GaussNewton" failed deduction
+  auto GaussNewton(const INIT& init) -> void {}
+       ^
 "Test_name.c", line 10: note: substitution of arguments "<X<-1>>" for concept-id failed
   requires Geometry<INIT::n>
            ^

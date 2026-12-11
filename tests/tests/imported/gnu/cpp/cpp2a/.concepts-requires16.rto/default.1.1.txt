@@ -18,6 +18,9 @@ fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_d
 "Test_name.c", line 42: error: no instance of function template "f1" matches the argument list
     f1<int, int>(); // { dg-error "" }
     ^
+"Test_name.c", line 17: note: candidate function template "f1" failed deduction
+  void f1();
+       ^
 "Test_name.c", line 16: note: substitution of arguments "<int, int>" for concept-id failed
     requires Integral<Args...> // { dg-error "non-pack parameter" }
              ^
@@ -25,6 +28,12 @@ fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_d
 "Test_name.c", line 44: error: no instance of function template "f3" matches the argument list
     f3<int, void>(); // { dg-error "" }
     ^
+"Test_name.c", line 25: note: substituting "<int, void>" for function template "f3" failed constraints
+  void f3() { }
+       ^
+"Test_name.c", line 24: note: atomic constraint evaluates to false
+    requires (Integral<Args> && ...)
+                             ^
 "Test_name.c", line 24: note: concept "Integral" not satisfied for "<void>"
     requires (Integral<Args> && ...)
               ^
