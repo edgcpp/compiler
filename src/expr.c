@@ -30615,17 +30615,12 @@ just an expression in parentheses.  Return the scanned expression in
         is_expression = TRUE;
       }  /* if */
       if (!is_fold_expression) {
+        an_expr_node_ptr  node = expr_node_from_operand(result);
         /* Set the "is_parenthesized" flag early so that it may be saved to
-           the rescan information if we extract a node in what follows. */
+           the rescan information if we extract a node in what follows.  Also
+           record it on the underlying node. */
         result->is_parenthesized = TRUE;
-        /* Record the fact that the expression is parenthesized in the node
-           (if there is any). */
-        if (is_expression) {
-          result->variant.expression->is_parenthesized = TRUE;
-        } else if (is_constant && result->variant.constant.expr != NULL) {
-          /* If the constant has a backing expression, set the flag there. */
-          result->variant.constant.expr->is_parenthesized = TRUE;
-        }  /* if */
+        if (node != NULL) node->is_parenthesized = TRUE;
         if (result->is_id_expression) {
           result->id_expression_was_parenthesized = TRUE;
         }  /* if */
@@ -30686,15 +30681,11 @@ just an expression in parentheses.  Return the scanned expression in
         set_base_operand_position(result, &start_position, &end_position);
       }  /* if */
       if (!is_fold_expression) {
+        an_expr_node_ptr  node = expr_node_from_operand(result);
         /* Re-set the following flags in case we have re-built the operand
            since we set those flags earlier. */
         result->is_parenthesized = TRUE;
-        if (is_expression) {
-          result->variant.expression->is_parenthesized = TRUE;
-        } else if (is_constant && result->variant.constant.expr != NULL) {
-          /* If the constant has a backing expression, set the flag there. */
-          result->variant.constant.expr->is_parenthesized = TRUE;
-        }  /* if */
+        if (node != NULL) node->is_parenthesized = TRUE;
         if (result->is_id_expression) {
           result->id_expression_was_parenthesized = TRUE;
         }  /* if */
