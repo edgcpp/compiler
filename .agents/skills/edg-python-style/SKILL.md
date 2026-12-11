@@ -204,6 +204,12 @@ Same for dict/kw literals in project style: `maxsize = None`,
   `edgutil` / `edgtest`.
 - Comments are concise `#` lines; explain non-obvious intent, not the prior
   state of the code.
+- In comments and docstrings, a complete sentence after a colon starts with
+  a capital letter, unless it starts with a lowercase code identifier or
+  option; a list or phrase after a colon starts in lowercase, unless its
+  first word would be capitalized anyway (e.g., "Linux"). See
+  **Writing Prose** in
+  [the EDG C++ style guide](../../../doc/source/code_style.rst).
 
 ## Typing and APIs
 
