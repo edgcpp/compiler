@@ -90,14 +90,24 @@ Hard always-on reminders (details in the RST / skill):
 - At most one `return`, at the end of the function. Match neighbors; do not
   reflow unrelated code.
 
+## Writing prose
+
+In comments, `Changes` entries, and `doc/` contents, a complete sentence
+after a colon starts with a capital letter, unless it starts with a lowercase
+code identifier or option; a list or phrase after a colon starts in
+lowercase, unless its first word would be capitalized anyway (e.g., "Linux").
+Details: "Writing Prose" in
+[doc/source/code_style.rst](doc/source/code_style.rst).
+
 ## Editing `Changes` files
 
 New changelog entries go in `pending_changes/*.txt` files beside the
 `Changes` file (e.g. `src/pending_changes/gh-123-short-slug.txt`), not
 in the `Changes` file itself: tag block (`[GH #N]`, no date), summary line,
-blank line, description; optional leading `//allowed_words: …` lines accept
-words the spell check rejects (words already in the target `Changes` file
-pass without them). A nightly job runs `edg-collect-changes` to
+blank line, description (prose follows "Writing Prose" in
+`doc/source/code_style.rst`); optional leading `//allowed_words: …` lines
+accept words the spell check rejects (words already in the target `Changes`
+file pass without them). A nightly job runs `edg-collect-changes` to
 date them and move them into `Changes`. Check entries with
 `edg-exec -- edg-collect-changes --check src/Changes src/pending_changes`
 (for the directory in question). To replace already-collected entries

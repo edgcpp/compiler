@@ -112,6 +112,12 @@ For example, with --c++11:
 - The summary line, one blank line, then the description, in the same style
   as existing entries (unindented prose wrapped at 79 columns, two spaces
   after periods, examples indented 2 spaces).
+- A complete sentence after a colon starts with a capital letter ("That is
+  now fixed: The ..."), unless it starts with a lowercase code identifier or
+  option; a list or phrase after a colon starts in lowercase, unless its
+  first word would be capitalized anyway (e.g., "Linux"). Some older entries
+  do not follow this; do not copy them. See **Writing Prose** in
+  [doc/source/code_style.rst](../../../doc/source/code_style.rst).
 - UTF-8, no tabs, at most **79** columns per line. Trailing whitespace is
   tolerated (it's stripped on collection).
 
