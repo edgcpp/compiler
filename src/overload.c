@@ -28416,8 +28416,7 @@ will be an lvalue instead of the usual prvalue.
   if (dip != NULL && dip->kind == (a_dynamic_init_kind)dik_constant &&
       !(is != NULL && is->force_dynamic_init) &&
       !is_array_type(dip->variant.constant.ptr->type) &&
-      (dip->destructor == NULL ||
-       (expr_stack != NULL && expr_stack->in_static_initializer))) {
+      (dip->destructor == NULL || (is != NULL && is->static_lifetime_init))) {
     /* Initializer processing produced a dynamic initializer that was folded
        to a constant.  Retrieve the constant.  (This is more than just an
        optimization because in some cases it can turn a dynamic initialization

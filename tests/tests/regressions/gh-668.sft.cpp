@@ -1,7 +1,7 @@
 //remark:constexpr temp w/ dtor
 //type:rp
 //options_all:--c++20
-//cases:9
+//cases:11
 
 extern "C" void abort();
 
@@ -18,8 +18,16 @@ struct B {
   int j;
 };
 
-void f(A const&) { }
-void g(B const&) { }
+void f(A) { }
+void g(B) { }
+int  h(A a) { return a.i; }
+
+#if TEST_NUMBER == 10
+int n = h({});
+#elif TEST_NUMBER == 11
+B b = { {}, h({}) }; // First `{}` not destroyed until program shutdown.
+                     // Second `{}` destroyed quickly; that's what is checked.
+#endif
 
 int main() {
   // The bug that this is testing, where the destructor of a temporary object
@@ -45,6 +53,8 @@ int main() {
   g({{4}, 1});
 #elif TEST_NUMBER == 9
   g({A{5}, 1});
+#elif TEST_NUMBER == 10 || TEST_NUMBER == 11
+  // Global declarations above.
 #else
   #error Too many test runs
 #endif
