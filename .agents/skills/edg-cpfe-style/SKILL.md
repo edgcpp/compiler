@@ -55,6 +55,7 @@ preserve it.
 | Condition / statement wrapping | General Line Wrapping |
 | Blank lines around decls / functions | General Line Breaks |
 | Snake case; `a_` / `an_` type prefixes | Naming Convention |
+| Capitalization after a colon in prose | Writing Prose |
 | Global/namespace variables + comments | Writing a Variable |
 | Parameter columns, docs after `)`, return | Writing a Function |
 | Lambdas | Writing a Lambda |

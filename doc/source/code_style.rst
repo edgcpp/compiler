@@ -73,6 +73,38 @@ For types, the naming convention additionally adds a "``a_``/``an_``"
 prefixed to the typename.  For instance, what (in many projects) would be
 spelled ``struct thing`` is called ``struct a_thing``.
 
+Writing Prose
+=============
+
+These rules apply to comments, ``Changes`` entries, the documentation under
+``doc/``, and other English prose.
+
+When the text following a colon is a complete sentence, it starts with a
+capital letter:
+
+.. code:: text
+
+   Such candidates are now skipped: Nothing is known about the operator.
+
+When the text following a colon is a list, a phrase, or some other
+non-sentence, it starts with a lowercase letter, unless its first word would
+be capitalized anyway (such as a proper noun):
+
+.. code:: text
+
+   Two forms are accepted: a type-id and an expression.
+   Supported hosts: Linux and Windows.
+
+A sentence that starts with a code identifier, option, or other token whose
+spelling is lowercase keeps that spelling:
+
+.. code:: text
+
+   This is now fixed: a_type_kind values are no longer cast.
+   The check is skipped: --no_exceptions disables it.
+
+Quoted compiler output and other verbatim text in examples are left as is.
+
 Writing a Variable
 ==================
 
