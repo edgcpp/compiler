@@ -1,0 +1,10 @@
+fe_only -DTEST_NUMBER=1 --c++11 --g++ Test_name.c
+"Test_name.c", line 17: error: the default constructor of "original::OutputExecutorUnit" cannot be referenced -- it is a deleted function
+    TestOutputExecutorUnit() {}
+                             ^
+
+"Test_name.c", line 40: error: the default constructor of "defaulted::Concrete" cannot be referenced -- it is a deleted function
+  Concrete object;
+           ^
+
+2 errors detected in the compilation of "Test_name.c".

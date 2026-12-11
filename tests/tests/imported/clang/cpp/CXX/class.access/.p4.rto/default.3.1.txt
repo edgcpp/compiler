@@ -75,10 +75,9 @@ fe_only -DTEST_NUMBER=3 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
     B b; // expected-error {{call to implicitly-deleted default constructor}}
       ^
 
-"Test_name.c", line 139: error: "test2::A::A()" (declared at line 110) is inaccessible
-    class D : C { };
-              ^
-          detected during implicit generation of "test2::D::D()" at line 140
+"Test_name.c", line 140: error: the default constructor of "test2::D" cannot be referenced -- it is a deleted function
+    D d; // expected-error {{call to implicitly-deleted default constructor}}
+      ^
 
 "Test_name.c", line 152: error: "test3::A::~A()" (declared at line 148) is inaccessible
     A a; // expected-error {{variable of type 'A' has private destructor}}
