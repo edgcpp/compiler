@@ -2,10 +2,9 @@
 //type:cn
 //options_all:--c++20 -c
 
-// The initial attempted fix for GH #668 caused this regression, where the
-// constexpr interpreter was failing to call a destructor.  In this test,
-// because the destructor call is skipped, the interpreter fails to notice that
-// the destructor cannot be constexpr.
+// Test that the destructor of a temporary is still evaluated in a constant
+// expression, so a destructor that isn't a constant expression is correctly
+// diagnosed.
 
 struct A {
   A() = default;

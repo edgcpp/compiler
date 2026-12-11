@@ -5,7 +5,7 @@ Previously a temporary object that was brace-initialized with a constexpr
 constructor could be turned into a constant, in which case its destructor was
 never run, resulting in incorrect code at runtime.  Now temporary objects with
 non-trivial destructors are never converted to constants, and their destructors
-are run correctly.  For example, with --c++20:
+are run correctly.  For example, with --c++11:
 
   void do_work();
   struct A {

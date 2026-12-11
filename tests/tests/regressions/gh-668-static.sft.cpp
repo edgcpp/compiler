@@ -2,10 +2,8 @@
 //type:rp
 //options_all:--c++20
 
-// The initial attempt to fix GH #668 caused a regression where the front end
-// would incorrectly use dynamic initialization for namespace-scope variables
-// with a non-trivial destructor.  This test checks that the temporary
-// regression has been fixed.
+// Test that namespace-scope variables initialized by a constexpr constructor
+// of a class with a non-trivial destructor are still constant-initialized.
 
 int dummy_global = 0;
 
