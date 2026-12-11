@@ -1,8 +1,0 @@
-[GH #601]
-Sized delete[] size when an array new element constructor throws
-
-When an element constructor threw in an array new-expression with a
-non-constant bound and a braced initializer (or, in C++20, a parenthesized
-expression list), e.g., "new E[n]{}", the storage was freed by a sized
-operator delete[] whose size argument was read from an uninitialized
-temporary.  The size passed is now the size that was allocated.
