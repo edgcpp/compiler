@@ -1,5 +1,68 @@
 Version 7.1
 
+12/10/26 [GH #635]
+C++-generating back end: auto casts to non-class types
+
+A cast written with "auto" (C++23), as in "auto(x)" or "auto{x}", to a
+non-class type was put out as a cast to the deduced type.  The type could not
+always be named where the cast appears, making the generated code ill-formed.
+For example, with --c++23:
+
+  inline namespace { using INT = int; auto f(INT i) { return i; } }
+  using INT = void;
+  auto v = auto{f(0)};  // "(INT)f(0)", but INT is ambiguous here.
+  auto local() { enum L { l0 }; return l0; }
+  auto l = auto{local()};  // "(L)local()", but L is local to local().
+
+That is now fixed: The casts are put out as written, with "auto".
+
+
+12/10/26 [GH #610]
+C-generating back end: storage for objects of an empty class
+
+When the C-generating back end represented an empty class as an empty struct
+(USE_EMPTY_STRUCT_IN_GENERATED_C, for g++ ABI compatibility), objects of that
+class had size zero in the generated C, although they have size one in C++.
+Distinct objects could have the same address, writing sizeof bytes to such an
+object (e.g., with memset) overwrote neighboring objects, and an address
+constant such as "&a[3]" evaluated to the address of the array.  Such
+variables are now declared as arrays of char of the C++ size, and by-value
+parameters are referred to through a local array of char.  For example:
+
+  #include <string.h>
+  struct Z {};
+  int main() {
+    char guard[4] = "abc";
+    Z z[4];
+    memset(z, 0, sizeof z);  /* Overwrote guard. */
+  }
+
+
+12/10/26 [GH #682]
+Constant evaluation reuses storage stack blocks
+
+The storage stack used for constant evaluation consists of 64 KB blocks.
+When the stack had grown and was then rewound (e.g., when a deeply recursive
+function returned), the blocks it no longer used were not reused when the
+stack grew again: a new block was allocated each time, and the old ones were
+kept until the end of the translation unit.  So an evaluation that repeatedly
+made the stack grow and shrink (e.g., a loop calling a deeply recursive
+function) used 64 KB more memory each time the stack grew.  Also, when an
+evaluation was abandoned, only the last block of its stack was freed for
+reuse.  Now the blocks are reused, and all the blocks of a stack are freed
+for reuse when the evaluation ends.
+
+
+12/10/26 [GH #601]
+Sized delete[] size when an array new element constructor throws
+
+When an element constructor threw in an array new-expression with a
+non-constant bound and a braced initializer (or, in C++20, a parenthesized
+expression list), e.g., "new E[n]{}", the storage was freed by a sized
+operator delete[] whose size argument was read from an uninitialized
+temporary.  The size passed is now the size that was allocated.
+
+
 12/9/26  [GH #642]
 Ambiguous lookup of a static member partly dominated through a virtual base
 
