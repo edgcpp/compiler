@@ -14618,6 +14618,82 @@ to FALSE and the reason for the failure is recorded in *ips.
         }  /* if */
       }
       break;
+    case bfk_floor:
+    case bfk_floorf:
+    case bfk_floorl:
+    case bfk_log:
+    case bfk_logf:
+    case bfk_logl:
+      /* Compute the floor or the natural logarithm of the argument. */
+      if ((kind == bfk_log || kind == bfk_logf || kind == bfk_logl) &&
+          !(gnu_mode && !clang_mode)) {
+        /* GCC folds calls to log, but Clang does not. */
+        interpreted = FALSE;
+      } else {
+        interpreted = TRUE;
+        if (args == NULL || args->next != NULL) {
+          unexpected_condition();
+        } else {
+          a_type_ptr    tp = skip_typerefs(args->type);
+          a_byte_count  n_bytes = value_bytes_for_type(ips, tp, p_result);
+          if (!*p_result) break;
+          check_assertion(is_real_floating_type(tp));
+          (void)alloc_complete_object(ips, n_bytes, tp, arg1_bytes);
+          if (do_constexpr_expression(ips, args, arg1_bytes, arg1_bytes)) {
+            if (kind == bfk_floor || kind == bfk_floorf ||
+                kind == bfk_floorl) {
+              fp_floor(tp->variant.float_kind, fp_value(arg1_bytes),
+                       fp_value(result_storage), &err);
+            } else {
+              fp_log(tp->variant.float_kind, fp_value(arg1_bytes),
+                     fp_value(result_storage), &err);
+            }  /* if */
+            if (err) do_constexpr_fail(*p_result);
+          } else {
+            do_constexpr_fail(*p_result);
+          }  /* if */
+        }  /* if */
+      }
+      break;
+    case bfk_isgreater:
+    case bfk_isgreaterequal:
+    case bfk_isless:
+    case bfk_islessequal:
+    case bfk_islessgreater:
+    case bfk_isunordered:
+      /* Compare the two arguments. */
+      {
+        interpreted = TRUE;
+        if (args == NULL || args->next == NULL || args->next->next != NULL) {
+          do_constexpr_fail(*p_result);
+        } else {
+          a_type_ptr    tp = skip_typerefs(args->type);
+          a_type_ptr    arg2_tp;
+          a_byte_count  n_bytes = value_bytes_for_type(ips, tp, p_result);
+          a_boolean     val, fp_err;
+          if (!*p_result) break;
+          (void)alloc_complete_object(ips, n_bytes, tp, arg1_bytes);
+          args2 = args->next;
+          arg2_tp = skip_typerefs(args2->type);
+          n_bytes = value_bytes_for_type(ips, arg2_tp, p_result);
+          if (!*p_result) break;
+          (void)alloc_complete_object(ips, n_bytes, arg2_tp, arg2_bytes);
+          if (!do_constexpr_expression(ips, args, arg1_bytes, arg1_bytes) ||
+              !do_constexpr_expression(ips, args2, arg2_bytes, arg2_bytes)) {
+            do_constexpr_fail(*p_result);
+          } else if (eval_fp_comparison_builtin(kind, tp, arg1_bytes,
+                                                arg2_tp, arg2_bytes, &val,
+                                                &fp_err)) {
+            *(an_integer_value *)result_storage = val ? one_int : zero_int;
+          } else {
+            if (fp_err) {
+              info_with_pos(ec_constexpr_fp_error, &call_node->position, ips);
+            }  /* if */
+            do_constexpr_fail(*p_result);
+          }  /* if */
+        }  /* if */
+      }
+      break;
     case bfk_ffs:
     case bfk_ffsg:
     case bfk_ffsl:

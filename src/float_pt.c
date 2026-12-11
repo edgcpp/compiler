@@ -33,8 +33,10 @@ for a production version.
 #include <float.h>
 #if USE_HOST_FP_CONVERSION_ROUTINES
 #include <errno.h>
-#include <math.h>
 #endif /* USE_HOST_FP_CONVERSION_ROUTINES */
+#if !USE_SOFTFLOAT
+#include <math.h>
+#endif /* !USE_SOFTFLOAT */
 
 #if USE_QUADMATH_LIBRARY
 #include <quadmath.h>
@@ -4085,6 +4087,102 @@ values:
 }  /* fp_compare */
 
 
+static void fp_round_to_integer(a_float_kind            kind,
+                                an_internal_float_value *value,
+                                an_internal_float_value *result,
+                                a_boolean               round_up,
+                                a_boolean               *err)
+/*
+Compute the "ceiling" (the least integer greater than or equal to *value) if
+round_up is TRUE, or the "floor" (the greatest integer less than or equal to
+*value) if round_up is FALSE, and return a floating-point representation of
+that integer in *result.  Both *value and *result have "kind" floating type.
+*err is set to TRUE if an error is detected (and is set to FALSE otherwise).
+*/
+{
+  a_boolean               is_integer = FALSE, depends_on_fp_mode = FALSE;
+  a_boolean               unordered;
+  an_internal_float_value limit;
+
+  *err = FALSE;
+  if (fp_is_zero_constant(kind, value)
+#if TARG_HAS_IEEE_FLOATING_POINT
+      || fp_is_nan(value, kind)
+      || fp_is_infinity(value, kind)
+#endif /* TARG_HAS_IEEE_FLOATING_POINT */
+                                    ) {
+    /* For zeros, NaNs, and infinities, the result is the same as the input. */
+    is_integer = TRUE;
+  } else {
+    /* Compute 2^(mant_dig-1), the least power of two whose unit in the last
+       place is 1, in steps small enough for a host large unsigned integer
+       (which might have fewer bits than the mantissa).  A value whose
+       magnitude is at least that has no fraction bits. */
+    int bits_left = (int)num_mantissa_bits[(int)kind] - 1;
+    fp_host_large_unsigned_to_float(kind, (a_host_large_unsigned)1, &limit,
+                                    err);
+    while (bits_left > 0 && !*err) {
+      an_internal_float_value factor;
+      int                     bits = bits_left < 16 ? bits_left : 16;
+      fp_host_large_unsigned_to_float(kind,
+                                      (a_host_large_unsigned)1 << bits,
+                                      &factor, err);
+      if (!*err) {
+        fp_multiply(kind, &limit, &factor, &limit, err,
+                    &depends_on_fp_mode);
+      }  /* if */
+      bits_left -= bits;
+    }  /* while */
+    if (!*err) {
+      an_internal_float_value negated_limit;
+      fp_negate(kind, &limit, &negated_limit, err, &depends_on_fp_mode);
+      is_integer = fp_compare(kind, value, &limit, &unordered) >= 0 ||
+                   fp_compare(kind, value, &negated_limit, &unordered) <= 0;
+    }  /* if */
+  }  /* if */
+  if (*err) {
+    /* Nothing more to do. */
+  } else if (is_integer) {
+    *result = *value;
+  } else {
+    /* Adding the limit to the value (or subtracting it, for a negative
+       value) yields a sum whose unit in the last place is 1, so undoing that
+       rounds the value to an integer: either its floor or its ceiling.
+       Then adjust that integer by one if needed. */
+    a_boolean               sign_bit = fp_signbit(kind, value);
+    an_internal_float_value sum, one;
+    int                     cmp;
+    if (sign_bit) {
+      fp_subtract(kind, value, &limit, &sum, err, &depends_on_fp_mode);
+      if (!*err) {
+        fp_add(kind, &sum, &limit, result, err, &depends_on_fp_mode);
+      }  /* if */
+    } else {
+      fp_add(kind, value, &limit, &sum, err, &depends_on_fp_mode);
+      if (!*err) {
+        fp_subtract(kind, &sum, &limit, result, err, &depends_on_fp_mode);
+      }  /* if */
+    }  /* if */
+    if (!*err) {
+      fp_host_large_unsigned_to_float(kind, (a_host_large_unsigned)1, &one,
+                                      err);
+    }  /* if */
+    if (!*err) {
+      cmp = fp_compare(kind, result, value, &unordered);
+      if (round_up && cmp < 0) {
+        fp_add(kind, result, &one, result, err, &depends_on_fp_mode);
+      } else if (!round_up && cmp > 0) {
+        fp_subtract(kind, result, &one, result, err, &depends_on_fp_mode);
+      }  /* if */
+    }  /* if */
+    if (!*err && sign_bit && fp_is_zero_constant(kind, result)) {
+      /* The ceiling of a value between -1 and 0 is a negative zero. */
+      fp_negate(kind, result, result, err, &depends_on_fp_mode);
+    }  /* if */
+  }  /* if */
+}  /* fp_round_to_integer */
+
+
 void fp_ceil(a_float_kind            kind,
              an_internal_float_value *value,
              an_internal_float_value *result,
@@ -4096,51 +4194,68 @@ Both *value and *result have "kind" floating type.  *err is set to TRUE if an
 error is detected (and is set to FALSE otherwise).
 */
 {
-  a_boolean    depends_on_fp_mode = FALSE;
-
-  *err = FALSE;
-  if (fp_is_zero_constant(kind, value)
-#if TARG_HAS_IEEE_FLOATING_POINT
-      || fp_is_nan(value, kind)
-      || fp_is_infinity(value, kind)
-#endif /* TARG_HAS_IEEE_FLOATING_POINT */
-                                    ) {
-    /* For zeros, NaNs, and infinities, the result is the same as the input. */
-    *result = *value;
-  } else {
-    /* Truncate to an integer value. */
-    a_host_large_integer    int_value;
-    an_internal_float_value truncated_value;
-    a_boolean               unordered;
-    fp_to_host_large_integer(kind, value, &int_value, err,
-                             &depends_on_fp_mode);
-    if (depends_on_fp_mode) *err = TRUE;
-    /* Convert back to a floating-point value. */
-    fp_host_large_integer_to_float(kind, int_value, &truncated_value, err);
-    if (fp_compare(kind, value, &truncated_value, &unordered) == 0) {
-      /* The round-trip comparison was equal (so there must not be a decimal
-         fraction portion) so the result is the same as the input. */
-      *result = *value;
-      if (unordered) *err = TRUE;
-    } else {
-      a_boolean sign_bit = fp_signbit(kind, value);
-      if (!sign_bit) {
-        /* Add one to the integer value (if it won't overflow). */
-        if (int_value == MAX_HOST_LARGE_INTEGER) {
-          *err = TRUE;
-        } else {
-          int_value++;
-        }  /* if */
-      }  /* if */
-      /* Convert the integer value back to a float. */
-      fp_host_large_integer_to_float(kind, int_value, result, err);
-      if (sign_bit && int_value == 0) {
-        /* Make sure the sign bit is correct for negative zeros. */
-        fp_negate(kind, result, result, err, err);
-      }  /* if */
-    }  /* if */
-  }  /* if */
+  fp_round_to_integer(kind, value, result, /*round_up=*/TRUE, err);
 }  /* fp_ceil */
+
+
+void fp_floor(a_float_kind            kind,
+              an_internal_float_value *value,
+              an_internal_float_value *result,
+              a_boolean               *err)
+/*
+Compute the "floor" (the greatest integer less than or equal to *value) and
+return a floating-point representation of that integer in *result.  Both
+*value and *result have "kind" floating type.  *err is set to TRUE if an
+error is detected (and is set to FALSE otherwise).
+*/
+{
+  fp_round_to_integer(kind, value, result, /*round_up=*/FALSE, err);
+}  /* fp_floor */
+
+
+void fp_log(a_float_kind            kind,
+            an_internal_float_value *value,
+            an_internal_float_value *result,
+            a_boolean               *err)
+/*
+Compute the natural logarithm of *value and return it in *result.  Both
+*value and *result have "kind" floating type.  The logarithm is computed
+with the host's math library (log or logl), and only if that computation has
+at least 24 more mantissa bits than "kind", so that rounding the host result
+to "kind" practically always gives the correctly-rounded logarithm (which is
+what GCC computes).  *err is set to TRUE (and *result is not set) if *value
+is not a finite positive value or if the host computation is not precise
+enough.
+*/
+{
+  *err = TRUE;
+#if !USE_SOFTFLOAT
+  {
+    a_host_fp_value  temp = fetch_host_fp_value(kind, value);
+    /* With a host type of __float128, the computation is done in long
+       double, because the quadmath library is not necessarily linked in. */
+#if USE_DOUBLE_FOR_HOST_FP_VALUE
+    int              host_mant_dig = DBL_MANT_DIG;
+#else /* !USE_DOUBLE_FOR_HOST_FP_VALUE */
+    int              host_mant_dig = LDBL_MANT_DIG;
+#endif /* USE_DOUBLE_FOR_HOST_FP_VALUE */
+    if (
+#if TARG_HAS_IEEE_FLOATING_POINT
+        is_finite(temp) &&
+#endif /* TARG_HAS_IEEE_FLOATING_POINT */
+        temp > 0 &&
+        host_mant_dig >= (int)num_mantissa_bits[(int)kind] + 24) {
+#if USE_DOUBLE_FOR_HOST_FP_VALUE
+      temp = log(temp);
+#else /* !USE_DOUBLE_FOR_HOST_FP_VALUE */
+      temp = logl((long double)temp);
+#endif /* USE_DOUBLE_FOR_HOST_FP_VALUE */
+      *err = FALSE;
+      store_host_fp_value(temp, kind, result, err);
+    }  /* if */
+  }
+#endif /* !USE_SOFTFLOAT */
+}  /* fp_log */
 
 
 #if !STANDALONE_UTILITY_PROGRAM

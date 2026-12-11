@@ -11053,6 +11053,15 @@ pseudo_call can be NULL if that information is not needed.
       case bfk_ceil:
       case bfk_ceilf:
       case bfk_ceill:
+      case bfk_floor:
+      case bfk_floorf:
+      case bfk_floorl:
+      case bfk_isgreater:
+      case bfk_isgreaterequal:
+      case bfk_isless:
+      case bfk_islessequal:
+      case bfk_islessgreater:
+      case bfk_isunordered:
       case bfk_is_constant_evaluated:
       case bfk_copysign:
       case bfk_copysignf:
@@ -11098,6 +11107,12 @@ pseudo_call can be NULL if that information is not needed.
            allows for error checking of arguments (in
            fold_gnu_builtin_function_call_if_possible). */
         result = TRUE;
+        break;
+      case bfk_log:
+      case bfk_logf:
+      case bfk_logl:
+        /* GCC folds these, but Clang does not. */
+        result = gnu_mode && !clang_mode;
         break;
       default:
         /* Nothing to be done. */
@@ -11345,6 +11360,115 @@ address thereof.
 }  /* is_empty_string_literal */
 
 #endif /* TARG_HAS_IEEE_FLOATING_POINT */
+
+static void conv_arithmetic_value_to_float(a_type_ptr              tp,
+                                           void                    *value,
+                                           a_float_kind            kind,
+                                           an_internal_float_value *result,
+                                           a_boolean               *err)
+/*
+Convert *value, which has the integral, enum, or real floating type tp (and
+is an an_integer_value or an an_internal_float_value, respectively), to a
+floating-point value of the given kind in *result.  Set *err to TRUE if the
+conversion fails.
+*/
+{
+  if (is_integral_or_enum_type(tp)) {
+    conv_integer_value_to_float((an_integer_value *)value,
+                                is_signed_integral_type(tp), result, kind,
+                                err);
+  } else {
+    a_boolean  depends_on_fp_mode;
+    fp_change_kind((an_internal_float_value *)value, tp->variant.float_kind,
+                   result, kind, err, &depends_on_fp_mode);
+  }  /* if */
+}  /* conv_arithmetic_value_to_float */
+
+
+static a_boolean is_fp_comparison_arg_type(a_type_ptr tp)
+/*
+Return TRUE if tp, which has had typerefs skipped, is a type that an
+argument of a floating-point comparison builtin can have when the call is
+evaluated: an integral or real floating type or, in Clang mode, an unscoped
+enum type (which GCC rejects in C++).
+*/
+{
+  return is_integral_type(tp) || is_real_floating_type(tp) ||
+         (clang_mode && is_unscoped_enum_type(tp));
+}  /* is_fp_comparison_arg_type */
+
+
+a_boolean eval_fp_comparison_builtin(a_builtin_function_kind  kind,
+                                     a_type_ptr               type_1,
+                                     void                     *value_1,
+                                     a_type_ptr               type_2,
+                                     void                     *value_2,
+                                     a_boolean                *result,
+                                     a_boolean                *fp_err)
+/*
+kind is one of the GNU floating-point comparison builtins
+(__builtin_isgreater, __builtin_isgreaterequal, __builtin_isless,
+__builtin_islessequal, __builtin_islessgreater, and __builtin_isunordered),
+applied to arguments of types type_1 and type_2 with values *value_1 and
+*value_2 (each an an_integer_value for an integral or enum type, or an
+an_internal_float_value for a real floating type).  If the comparison can be
+evaluated, set *result to its result and return TRUE; otherwise, return
+FALSE.  As with GCC, at least one of the arguments must have a real floating
+type; both are converted to the type given by the usual arithmetic
+conversions.  *fp_err is set to TRUE if the comparison cannot be evaluated
+because such a conversion fails, and to FALSE otherwise.
+*/
+{
+  a_boolean   success = FALSE;
+  a_type_ptr  tp_1 = skip_typerefs(type_1), tp_2 = skip_typerefs(type_2);
+
+  *fp_err = FALSE;
+  if (is_fp_comparison_arg_type(tp_1) && is_fp_comparison_arg_type(tp_2) &&
+      (is_real_floating_type(tp_1) || is_real_floating_type(tp_2))) {
+    a_type_ptr               common_type;
+    a_float_kind             fk;
+    an_internal_float_value  fp_value_1, fp_value_2;
+    a_boolean                err = FALSE, unordered;
+    int                      cmp;
+    common_type = skip_typerefs(usual_arithmetic_conversions(tp_1, tp_2));
+    check_assertion(is_real_floating_type(common_type));
+    fk = common_type->variant.float_kind;
+    conv_arithmetic_value_to_float(tp_1, value_1, fk, &fp_value_1, &err);
+    if (!err) {
+      conv_arithmetic_value_to_float(tp_2, value_2, fk, &fp_value_2, &err);
+    }  /* if */
+    *fp_err = err;
+    if (!err) {
+      success = TRUE;
+      cmp = fp_compare(fk, &fp_value_1, &fp_value_2, &unordered);
+      switch (kind) {
+        case bfk_isgreater:
+          *result = !unordered && cmp > 0;
+          break;
+        case bfk_isgreaterequal:
+          *result = !unordered && cmp >= 0;
+          break;
+        case bfk_isless:
+          *result = !unordered && cmp < 0;
+          break;
+        case bfk_islessequal:
+          *result = !unordered && cmp <= 0;
+          break;
+        case bfk_islessgreater:
+          *result = !unordered && cmp != 0;
+          break;
+        case bfk_isunordered:
+          *result = unordered;
+          break;
+        default:
+          unexpected_condition();
+          success = FALSE;
+      }  /* switch */
+    }  /* if */
+  }  /* if */
+  return success;
+}  /* eval_fp_comparison_builtin */
+
 #if C99_IL_EXTENSIONS_SUPPORTED
 
 static a_boolean fold_pow_if_possible(a_constant_ptr  base,
@@ -11847,6 +11971,78 @@ the folding mechanism is used as a way to validate argument values.
             if (!err) folded = TRUE;
           }  /* if */
         }
+        break;
+      case bfk_floor:
+      case bfk_floorf:
+      case bfk_floorl:
+      case bfk_log:
+      case bfk_logf:
+      case bfk_logl:
+        /* Compute the floor or the natural logarithm of the given
+           argument. */
+        { a_constant_ptr con;
+          if (args != NULL && args2 == NULL &&
+              is_constant_node(args) &&
+              constant_is((con = node_constant(args)), ck_float) &&
+              is_real_floating_type(con->type) &&
+              is_real_floating_type(result_type)) {
+            a_boolean    err = FALSE;
+            a_type_ptr   float_tp = skip_typerefs(result_type);
+            copy_constant(con, result);
+            result->type = float_tp;
+            if (rp->variant.builtin_function_kind == bfk_floor ||
+                rp->variant.builtin_function_kind == bfk_floorf ||
+                rp->variant.builtin_function_kind == bfk_floorl) {
+              fp_floor(float_tp->variant.float_kind,
+                       &con->variant.float_value,
+                       &result->variant.float_value,
+                       &err);
+            } else {
+              fp_log(float_tp->variant.float_kind,
+                     &con->variant.float_value,
+                     &result->variant.float_value,
+                     &err);
+            }  /* if */
+            if (!err) folded = TRUE;
+          }  /* if */
+        }
+        break;
+      case bfk_isgreater:
+      case bfk_isgreaterequal:
+      case bfk_isless:
+      case bfk_islessequal:
+      case bfk_islessgreater:
+      case bfk_isunordered:
+        /* Compare the two given arguments. */
+        if (args != NULL && args2 != NULL && args2->next == NULL) {
+          args2 = skip_parens(args2);
+          if (is_constant_node(args) && is_constant_node(args2)) {
+            a_constant_ptr con_1 = node_constant(args),
+                           con_2 = node_constant(args2);
+            a_boolean      val, fp_err;
+            void           *value_1 = NULL, *value_2 = NULL;
+            if (constant_is(con_1, ck_integer)) {
+              value_1 = &con_1->variant.integer_value;
+            } else if (constant_is(con_1, ck_float)) {
+              value_1 = &con_1->variant.float_value;
+            }  /* if */
+            if (constant_is(con_2, ck_integer)) {
+              value_2 = &con_2->variant.integer_value;
+            } else if (constant_is(con_2, ck_float)) {
+              value_2 = &con_2->variant.float_value;
+            }  /* if */
+            if (value_1 != NULL && value_2 != NULL &&
+                eval_fp_comparison_builtin(rp->variant.builtin_function_kind,
+                                           con_1->type, value_1,
+                                           con_2->type, value_2, &val,
+                                           &fp_err)) {
+              set_integer_constant(result, (a_host_large_integer)val,
+                                   skip_typerefs(result_type)->
+                                                     variant.integer.int_kind);
+              folded = TRUE;
+            }  /* if */
+          }  /* if */
+        }  /* if */
         break;
       case bfk_atomic_always_lock_free:
         if (args == NULL || !is_constant_node(args)) {

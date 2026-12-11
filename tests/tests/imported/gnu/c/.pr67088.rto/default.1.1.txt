@@ -23,7 +23,7 @@ fe_only -DTEST_NUMBER=1 --gnu_version=999999 -e 200 --no_wrap --no_wrap_diagnost
 
 "Test_name.c", line 14: error: function call is not allowed in a constant expression
     int b4:(int) __builtin_log (100); /* { dg-warning "7:width not an integer constant" } */
-                 ^
+                               ^
 
 "Test_name.c", line 15: error: invalid size for bit field
     int b5:-2; /* { dg-error "7:negative width" } */

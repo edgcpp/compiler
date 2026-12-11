@@ -1,0 +1,50 @@
+fe_only -DTEST_NUMBER=4 --c++20 --gnu_version=150000 Test_name.c
+"Test_name.c", line 90: error: expression must have a constant value
+  constexpr float b1 = __builtin_logf(0.f);
+                       ^
+
+"Test_name.c", line 91: error: expression must have a constant value
+  constexpr float b2 = __builtin_logf(-1.f);
+                       ^
+
+"Test_name.c", line 92: error: expression must have a constant value
+  constexpr float b3 = __builtin_logf(__builtin_inff());
+                       ^
+
+"Test_name.c", line 93: error: expression must have a constant value
+  constexpr bool b4 = __builtin_isgreater(2, 1);
+                      ^
+
+"Test_name.c", line 94: error: expression must have a constant value
+  constexpr bool b5 = __builtin_isgreater(e2, 1.0);
+                      ^
+
+"Test_name.c", line 95: error: expression must have a constant value
+  constexpr bool b6 = ge(e2, 1.0);
+                      ^
+
+"Test_name.c", line 90: warning: variable "b1" was declared but never referenced
+  constexpr float b1 = __builtin_logf(0.f);
+                  ^
+
+"Test_name.c", line 91: warning: variable "b2" was declared but never referenced
+  constexpr float b2 = __builtin_logf(-1.f);
+                  ^
+
+"Test_name.c", line 92: warning: variable "b3" was declared but never referenced
+  constexpr float b3 = __builtin_logf(__builtin_inff());
+                  ^
+
+"Test_name.c", line 93: warning: variable "b4" was declared but never referenced
+  constexpr bool b4 = __builtin_isgreater(2, 1);
+                 ^
+
+"Test_name.c", line 94: warning: variable "b5" was declared but never referenced
+  constexpr bool b5 = __builtin_isgreater(e2, 1.0);
+                 ^
+
+"Test_name.c", line 95: warning: variable "b6" was declared but never referenced
+  constexpr bool b6 = ge(e2, 1.0);
+                 ^
+
+6 errors detected in the compilation of "Test_name.c".
