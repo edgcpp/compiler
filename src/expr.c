@@ -16038,7 +16038,6 @@ previously-scanned __builtin_addressof expression, and return the result in
   a_source_position   end_position;
 #endif /* EXTRA_SOURCE_POSITIONS_IN_IL */
   an_operand          operand;
-  a_boolean           err = FALSE;
   a_token_sequence_number
                       start_tok_seq_number;
 
@@ -16070,9 +16069,7 @@ previously-scanned __builtin_addressof expression, and return the result in
       error_in_operand(ec_expr_not_an_lvalue_or_function_designator, &operand);
     }  /* if */
   }  /* if */
-  if (is_error_operand(&operand)) {
-    err = TRUE;
-  } else {
+  if (!is_error_operand(&operand)) {
     /* Use the same operand transformations as are found in
        scan_ampersand_operator. */
     do_operand_transformations(&operand,
@@ -16081,6 +16078,44 @@ previously-scanned __builtin_addressof expression, and return the result in
                                TOPT_SUPPRESS_FUNCTION_TO_POINTER_CONVERSION |
                                TOPT_SUPPRESS_MEMBER_FUNC_TO_PM_CONVERSION |
                                TOPT_SUPPRESS_CHECK_FOR_INDEFINITE_FUNCTION);
+    if (is_indefinite_function_operand(&operand)) {
+      /* A template-id that designates a single specialization (e.g.,
+         "f<int>") is an lvalue for it; resolve it now. */
+      convert_function_template_to_single_function_if_possible(
+                                                 &operand,
+                                                 /*will_call=*/FALSE);
+      if (!microsoft_mode && (!gpp_mode || clang_mode)) {
+        /* As for std::addressof, an unresolved overload set is an error.
+           GCC and Microsoft C++ are more permissive: they resolve it with
+           the destination type, as for "&" (below). */
+        error_if_indefinite_function(&operand);
+      }  /* if */
+    }  /* if */
+    if (is_sym_for_member_operand(&operand) ||
+        (is_indefinite_function_operand(&operand) &&
+         sym_may_include_nonstatic_member_function(operand.symbol))) {
+      /* As for std::addressof, a nonstatic member function name does not
+         give a pointer to member, in any mode (not even in those that
+         accept "A::f" for "&A::f"). */
+      error_in_operand(ec_nonstd_member_function_address, &operand);
+    }  /* if */
+  }  /* if */
+  if (is_error_operand(&operand)) {
+    make_error_operand(result);
+    operand_will_not_be_used_because_of_error(&operand);
+  } else if (is_indefinite_function_operand(&operand)) {
+    /* An unresolved overload set (GCC and Microsoft modes), which is not an
+       lvalue.  Convert it as a function designator, so that it is resolved
+       by the destination type. */
+    an_operand orig_operand = operand;
+    conv_function_designator_to_ptr_to_function(
+                                    &operand,
+                                    (a_source_position *)NULL,
+                                    /*allow_ctor=*/FALSE,
+                                    /*will_call=*/FALSE);
+    copy_operand(&operand, result);
+    restore_operand_form_of_name_reference(result, &orig_operand);
+  } else {
     take_address_of_or_reference_to_lvalue(&operand,
                                            /*reference_case=*/FALSE,
                                            /*rvalue_reference_case=*/FALSE,
@@ -16109,10 +16144,6 @@ previously-scanned __builtin_addressof expression, and return the result in
       }  /* if */
       release_local_constant(&addressof_constant);
     }  /* if */
-  }  /* if */
-  if (err) {
-    make_error_operand(result);
-    operand_will_not_be_used_because_of_error(&operand);
   }  /* if */
   set_operand_position(result, &start_position, &end_position,
                        &start_position);

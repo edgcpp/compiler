@@ -1,0 +1,59 @@
+fe_only -DTEST_NUMBER=2 --c++20 --clang_version 190100 Test_name.c
+"Test_name.c", line 16: error: nonstandard form for taking the address of a member function
+    void k() { auto pm = __builtin_addressof(m); }
+                                             ^
+
+"Test_name.c", line 20: error: cannot determine which instance of overloaded function "h" is intended
+    (void)__builtin_addressof(h);
+                              ^
+
+"Test_name.c", line 21: error: cannot determine which instance of overloaded function "h" is intended
+    auto q = __builtin_addressof(h);
+                                 ^
+
+"Test_name.c", line 28: error: nonstandard form for taking the address of a member function
+    void (A::*pm1)(int) = __builtin_addressof(A::m);
+                                              ^
+
+"Test_name.c", line 29: error: cannot determine which instance of overloaded function "A::n" is intended
+    void (A::*pm2)(int) = __builtin_addressof(A::n);
+                                              ^
+
+"Test_name.c", line 30: error: nonstandard form for taking the address of a member function
+    void (A::*pm3)(int) = __builtin_addressof(A::t<int>);
+                                              ^
+
+"Test_name.c", line 39: error: cannot determine which instance of overloaded function "h" is intended
+  int (*p1)(int) = __builtin_addressof(h);
+                                       ^
+
+"Test_name.c", line 40: error: cannot determine which instance of overloaded function "A::s" is intended
+  int (*p2)(double) = __builtin_addressof(A::s);
+                                          ^
+
+"Test_name.c", line 42: error: cannot determine which instance of overloaded function "h" is intended
+  template <class T> struct S { int (*p)(T) = __builtin_addressof(h); };
+                                                                  ^
+
+"Test_name.c", line 46: error: cannot determine which instance of overloaded function "h" is intended
+    p3 = __builtin_addressof(h);
+                             ^
+
+"Test_name.c", line 47: error: cannot determine which instance of overloaded function "h" is intended
+    take(__builtin_addressof(h));
+                             ^
+
+"Test_name.c", line 45: warning: variable "p3" was set but never used
+    int (*p3)(int);
+          ^
+
+"Test_name.c", line 50: error: cannot determine which instance of overloaded function "h" is intended
+  template <class T> int (*k())(T) { return __builtin_addressof(h); }
+                                                                ^
+
+"Test_name.c", line 33: error: nonstandard form for taking the address of a member function
+  template <class T> void (T::*hm())(int) { return __builtin_addressof(T::m); }
+                                                                       ^
+          detected during instantiation of "void (T::*hm<T>())(int) [with T=A]" at line 34
+
+13 errors detected in the compilation of "Test_name.c".
