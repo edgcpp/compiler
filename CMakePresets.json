@@ -205,6 +205,24 @@
       }
     },
     {
+      "name": "linux-i686-gcc-release",
+      "inherits": "linux-common",
+      "displayName": "Linux i686 (GCC) Build Config - RELEASE",
+      "description": "Linux i686 build using GCC",
+      "binaryDir": "${sourceDir}/build/gcc-i686-release",
+      "cacheVariables": {
+        "EDG_MACRO_CONF": "linux-i686-gcc-release",
+        "CMAKE_BUILD_TYPE": "Release",
+        "32BIT_BUILD": "ON",
+        "EDG_CPP_RT_LIBS": "linux_i686 win32",
+        "EDG_ENABLE_CONVERSION_WARNINGS": "OFF"
+      },
+      "environment": {
+        "CC": "gcc",
+        "CXX": "g++"
+      }
+    },
+    {
       "name": "linux-gcc-multi-thread-debug",
       "inherits": "linux-common",
       "displayName": "Linux Multi-Threaded (GCC) Build Config - DEBUG",

@@ -4,7 +4,9 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #
 # Configure and build the standard release and debug presets on GitHub-hosted
-# runners. Linux GCC/Clang builds treat CPFE warnings as errors.
+# runners, and run the host interface (src/host_envir.c) platform tests in
+# tests/platform on each. Linux GCC/Clang builds treat CPFE warnings as
+# errors.
 
 name: Strict Build Check
 
@@ -33,9 +35,35 @@ jobs:
       - name: Install Ninja
         run: choco install ninja -y
 
+      - name: Set up SoftFloat (MSVC)
+        uses: ./.github/actions/setup-softfloat-msvc
+
+      - name: Configure windows-msvc-release
+        run: cmake --preset windows-msvc-release
+
+      - name: Build windows-msvc-release
+        run: cmake --build build/msvc-release
+
+      - name: Run host_envir platform tests
+        run: >-
+          ctest --test-dir build/msvc-release -L host_envir
+          --output-on-failure
+
+  macos-arm-clang-release:
+    name: macOS ARM Clang release
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Ninja
+        run: brew install ninja
+
       - name: Read SoftFloat commit pin
         id: softfloat-pin
-        shell: bash
         run: |
           echo "commit=$(tr -d '[:space:]' < dev_tools/docker/softfloat/SOFTFLOAT_COMMIT)" \
             >> "${GITHUB_OUTPUT}"
@@ -45,14 +73,12 @@ jobs:
         uses: actions/cache@v6
         with:
           path: softfloat
-          key: softfloat-msvc-win-${{ steps.softfloat-pin.outputs.commit }}
+          key: softfloat-clang-${{ runner.os }}-${{ runner.arch }}-${{ steps.softfloat-pin.outputs.commit }}
 
-      - name: Set up MSVC developer environment
-        uses: ilammy/msvc-dev-cmd@v1
-
-      - name: Build SoftFloat (MSVC)
+      # Upstream's Linux-x86_64-GCC build is portable C apart from GCC
+      # builtins that Apple Clang also provides; "gcc" is Apple Clang here.
+      - name: Build SoftFloat
         if: steps.cache-softfloat.outputs.cache-hit != 'true'
-        shell: bash
         run: |
           set -euo pipefail
           commit="${{ steps.softfloat-pin.outputs.commit }}"
@@ -62,96 +88,32 @@ jobs:
             https://github.com/ucb-bar/berkeley-softfloat-3.git
           git -C softfloat-src fetch --depth 1 origin "${commit}"
           git -C softfloat-src checkout FETCH_HEAD
-
-          # EDG Windows SoftFloat build: cl + lib (not MinGW). Emit MSVC
-          # platform bits inline; derive sources.rsp from upstream's
-          # Win32-SSE2-MinGW Makefile (8086-SSE / non-FAST_INT64).
-          build_dir=softfloat-src/build/Win-MSVC
-          mkdir -p "${build_dir}"
-
-          cat > "${build_dir}/platform.h" <<'EOF'
-          /*============================================================================
-          MSVC platform header for SoftFloat. Keep free of GCC-only opts
-          (opts-GCC.h, SOFTFLOAT_BUILTIN_CLZ, SOFTFLOAT_INTRINSIC_INT128).
-          =============================================================================*/
-
-          #define LITTLEENDIAN 1
-
-          #ifdef _MSC_VER
-          #define INLINE static __inline
-          #else
-          #define INLINE static inline
-          #endif
-          EOF
-
-          # Strip the leading spaces YAML left in the heredoc body.
-          sed -i 's/^          //' "${build_dir}/platform.h"
-
-          cat > "${build_dir}/build.bat" <<'EOF'
-          REM In place of a Makefile, use this batch file to create softfloat.lib
-          REM Source paths live in sources.rsp to avoid CreateProcess length limits.
-
-          set LIB=softfloat.lib
-          set SOFTFLOAT_OPTS=-DSOFTFLOAT_ROUND_ODD -DINLINE_LEVEL=5 -DSOFTFLOAT_FAST_DIV32TO16 -DSOFTFLOAT_FAST_DIV64TO32
-          set SPECIALIZE_TYPE=8086-SSE
-          set SOURCE=..\..\source
-          set S=%SOURCE%\
-          set P=%SOURCE%\%SPECIALIZE_TYPE%\
-
-          del *.obj %LIB% 2>nul
-          cl -nologo -c -O2 -I. -I%S% -I%P% -I%S%include %SOFTFLOAT_OPTS% @sources.rsp
-          if errorlevel 1 exit /b 1
-          lib -nologo /out:%LIB% *.obj
-          if errorlevel 1 exit /b 1
-          EOF
-          sed -i 's/^          //' "${build_dir}/build.bat"
-
-          python - <<'PY'
-          import re
-          from pathlib import Path
-
-          makefile = Path(
-            'softfloat-src/build/Win32-SSE2-MinGW/Makefile'
-          ).read_text()
-
-          def section(name):
-            match = re.search(
-              rf'{name}\s*=\s*((?:.*\\\n)*.*)', makefile
-            )
-            return re.findall(r'(\w+)\$\(OBJ\)', match.group(1))
-
-          paths = (
-            [fr'..\..\source\{n}.c' for n in section('OBJS_PRIMITIVES')]
-            + [
-              fr'..\..\source\8086-SSE\{n}.c'
-              for n in section('OBJS_SPECIALIZE')
-            ]
-            + [fr'..\..\source\{n}.c' for n in section('OBJS_OTHERS')]
-          )
-          Path('softfloat-src/build/Win-MSVC/sources.rsp').write_text(
-            '\r\n'.join(paths) + '\r\n'
-          )
-          PY
-
-          cmd.exe //C "cd softfloat-src\\build\\Win-MSVC && build.bat"
-
+          make -C softfloat-src/build/Linux-x86_64-GCC -j"$(sysctl -n hw.ncpu)"
           mkdir -p softfloat/include softfloat/lib
           cp softfloat-src/source/include/softfloat.h \
              softfloat-src/source/include/softfloat_types.h \
              softfloat/include/
-          cp softfloat-src/build/Win-MSVC/softfloat.lib softfloat/lib/
+          cp softfloat-src/build/Linux-x86_64-GCC/softfloat.a softfloat/lib/
 
-      - name: Configure windows-msvc-release
-        env:
-          EDG_SOFTFLOAT_INCLUDE_PATH: ${{ github.workspace }}/softfloat/include
-          EDG_SOFTFLOAT_LIB_PATH: ${{ github.workspace }}/softfloat/lib/softfloat.lib
-        run: cmake --preset windows-msvc-release
+      # Exported for all later steps, since CMake reads them whenever it
+      # (re)configures (see cmake/softfloat.cmake).
+      - name: Export SoftFloat paths
+        run: |
+          {
+            echo "EDG_SOFTFLOAT_INCLUDE_PATH=${GITHUB_WORKSPACE}/softfloat/include"
+            echo "EDG_SOFTFLOAT_LIB_PATH=${GITHUB_WORKSPACE}/softfloat/lib/softfloat.a"
+          } >> "${GITHUB_ENV}"
 
-      - name: Build windows-msvc-release
-        env:
-          EDG_SOFTFLOAT_INCLUDE_PATH: ${{ github.workspace }}/softfloat/include
-          EDG_SOFTFLOAT_LIB_PATH: ${{ github.workspace }}/softfloat/lib/softfloat.lib
-        run: cmake --build build/msvc-release
+      - name: Configure macos-arm-clang-release
+        run: cmake --preset macos-arm-clang-release
+
+      - name: Build macos-arm-clang-release
+        run: cmake --build build/clang-release
+
+      - name: Run host_envir platform tests
+        run: >-
+          ctest --test-dir build/clang-release -L host_envir
+          --output-on-failure
 
   linux-gcc-release:
     name: Linux GCC release
@@ -180,6 +142,43 @@ jobs:
           EDG_BASE: ${{ github.workspace }}/bases/docker/dev-env/gcc
         run: cmake --build build/gcc-release
 
+      - name: Run host_envir platform tests
+        run: >-
+          ctest --test-dir build/gcc-release -L host_envir
+          --output-on-failure
+
+  linux-i686-gcc-release:
+    name: Linux i686 GCC release
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    container:
+      image: ghcr.io/edgcpp/ci-runner@sha256:1a594bb42ba068c4b7e0194235770335107e5e12e9f7a561f726450173a02b3f
+    defaults:
+      run:
+        shell: edg-container-exec "bash -eo pipefail {0}"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Configure linux-i686-gcc-release
+        env:
+          EDG_BASE: ${{ github.workspace }}/bases/docker/dev-env/gcc-i686
+        run: >
+          cmake --preset linux-i686-gcc-release
+          -DEDG_CPFE_WARNINGS_ARE_ERRORS=true
+
+      - name: Build linux-i686-gcc-release
+        env:
+          EDG_BASE: ${{ github.workspace }}/bases/docker/dev-env/gcc-i686
+        run: cmake --build build/gcc-i686-release
+
+      - name: Run host_envir platform tests
+        run: >-
+          ctest --test-dir build/gcc-i686-release -L host_envir
+          --output-on-failure
+
   linux-gcc-debug:
     name: Linux GCC debug
     runs-on: ubuntu-latest
@@ -206,6 +205,9 @@ jobs:
         env:
           EDG_BASE: ${{ github.workspace }}/bases/docker/dev-env/gcc
         run: cmake --build build/gcc
+
+      - name: Run host_envir platform tests
+        run: ctest --test-dir build/gcc -L host_envir --output-on-failure
 
   linux-clang-release:
     name: Linux Clang release
@@ -234,6 +236,11 @@ jobs:
           EDG_BASE: ${{ github.workspace }}/bases/docker/dev-env/gcc
         run: cmake --build build/clang-release
 
+      - name: Run host_envir platform tests
+        run: >-
+          ctest --test-dir build/clang-release -L host_envir
+          --output-on-failure
+
   linux-clang-debug:
     name: Linux Clang debug
     runs-on: ubuntu-latest
@@ -261,3 +268,5 @@ jobs:
           EDG_BASE: ${{ github.workspace }}/bases/docker/dev-env/gcc
         run: cmake --build build/clang
 
+      - name: Run host_envir platform tests
+        run: ctest --test-dir build/clang -L host_envir --output-on-failure

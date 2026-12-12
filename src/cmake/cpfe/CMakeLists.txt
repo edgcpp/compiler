@@ -12,14 +12,24 @@ macro_configuration_to_compile_definitions("cpfe")
 # compile .c files as C++
 set_source_files_properties(${ALL_C_FILES} PROPERTIES LANGUAGE CXX)
 
+# Build everything except the file containing main as an object library so
+# that other executables (e.g., the platform tests in tests/platform) can link
+# exactly the objects that make up cpfe.
+set(MAIN_C_FILE "${PROJECT_SOURCE_DIR}/cfe.c")
+set(OBJ_C_FILES "${ALL_C_FILES}")
+list(REMOVE_ITEM OBJ_C_FILES "${MAIN_C_FILE}")
+add_library(cpfe-objs OBJECT ${OBJ_C_FILES})
+add_dependencies(cpfe-objs error-info)
+add_softfloat_to_target(cpfe-objs)
+
 # Set the name of the primary binary (i.e., the one that actually contains
 # the front end source code).
 set(primary_front_end_target "cpfe")
 
 if($CACHE{MULTI_THREADED_DAEMON})
   # Add the daemon executable.
-  add_executable(cpfe-daemon ${ALL_C_FILES} ${TXT_FILES})
-  add_dependencies(cpfe-daemon error-info)
+  add_executable(cpfe-daemon ${MAIN_C_FILE} ${TXT_FILES})
+  target_link_libraries(cpfe-daemon cpfe-objs)
 
   # Additionally add the client executable.
   set(cli_src_file ${CMAKE_SOURCE_DIR}/util/cfe_daemon_client.c)
@@ -38,8 +48,8 @@ if($CACHE{MULTI_THREADED_DAEMON})
   add_dependencies(cpfe cpfe-daemon)
 else()
   # Add the main cpfe executable.
-  add_executable(cpfe ${ALL_C_FILES} ${TXT_FILES})
-  add_dependencies(cpfe error-info)
+  add_executable(cpfe ${MAIN_C_FILE} ${TXT_FILES})
+  target_link_libraries(cpfe cpfe-objs)
 endif()
 
 add_dependencies(cpfe-all cpfe)

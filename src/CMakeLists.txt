@@ -266,6 +266,14 @@ add_subdirectory(cmake/cpfe)
 add_subdirectory(cmake/cpfe-cp)
 add_subdirectory(cmake/cdisp)
 
+# The platform tests link cpfe's objects, so they are added as a subdirectory
+# here to be built with the same directory-scoped options (see
+# tests/platform/CMakeLists.txt).
+if($CACHE{EDG_BUILD_PLATFORM_TESTS})
+  add_subdirectory(${CMAKE_SOURCE_DIR}/tests/platform
+                   ${CMAKE_BINARY_DIR}/tests/platform)
+endif()
+
 # GCC otherwise seeds some generated names and the gcov stamps in objects and
 # .gcno files with the time of compilation.  The seed should differ for every
 # file compiled, so derive it from each source's path relative to the

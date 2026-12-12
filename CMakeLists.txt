@@ -138,6 +138,16 @@ else()
   set(EDG_BASE "${EDG_HOST_BASE}" CACHE STRING "The EDG base to use.")
 endif()
 
+# Platform-level pass/fail tests (run with ctest) that link the front end's
+# objects directly.  They are added from src/CMakeLists.txt (so that they are
+# built with the same directory-scoped options as the front end); see
+# tests/platform.
+set(EDG_BUILD_PLATFORM_TESTS TRUE CACHE BOOL
+    "Build the platform tests in tests/platform (run with ctest)")
+if($CACHE{EDG_BUILD_PLATFORM_TESTS})
+  enable_testing()
+endif()
+
 add_subdirectory(util)
 add_subdirectory(src)
 
