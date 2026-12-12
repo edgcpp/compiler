@@ -2069,6 +2069,30 @@ that reading those can resume without rereading.  Must be at least 1.
 #endif /* ifndef SOURCE_WINDOW_POOL_SIZE */
 
 /*
+Flag that is TRUE if the lexer should use SIMD instructions (SSE2 on x86,
+NEON on AArch64) to skip quickly over runs of characters that need no
+individual attention: the characters of source lines of files read in
+blocks (see READ_SOURCE_FILES_IN_BLOCKS), the text of block comments, and
+runs of spaces.  The default is TRUE when the host compiler targets one of
+those instruction sets.  The scans read whole 16-byte blocks aligned on
+16-byte boundaries, which may include a few bytes before and after the
+text examined.  Such a block cannot cross a page boundary, so these reads
+are safe, and the scanning functions are excluded from AddressSanitizer
+checking; but tools that check reads of uninitialized memory (e.g.,
+MemorySanitizer) may complain about them, in which case this flag can be
+set to FALSE.
+*/
+#ifndef USE_SIMD_CHAR_SCANNING
+#if defined(__SSE2__) || defined(_M_X64) || \
+    (defined(_M_IX86_FP) && _M_IX86_FP >= 2) || \
+    (defined(__aarch64__) && defined(__ARM_NEON)) || defined(_M_ARM64)
+#define USE_SIMD_CHAR_SCANNING TRUE
+#else /* !(defined(__SSE2__) || ...) */
+#define USE_SIMD_CHAR_SCANNING FALSE
+#endif /* defined(__SSE2__) || ... */
+#endif /* ifndef USE_SIMD_CHAR_SCANNING */
+
+/*
 Test a character to see if it is an end-of-file character.
 */
 #define is_eof_char(ch) ((ch) == EOF)
@@ -2941,6 +2965,9 @@ the macro need not be defined at all.
 #if UNICODE_SOURCE_SUPPORTED
 /* Version for UTF-8. */
 #define char_may_begin_multibyte_sequence(ch) ((unsigned char)(ch) > 0x7f)
+#ifndef MULTIBYTE_SEQUENCES_BEGIN_WITH_HIGH_BIT_SET
+#define MULTIBYTE_SEQUENCES_BEGIN_WITH_HIGH_BIT_SET TRUE
+#endif /* ifndef MULTIBYTE_SEQUENCES_BEGIN_WITH_HIGH_BIT_SET */
 #else /* !UNICODE_SOURCE_SUPPORTED */
 #if EDG_MULTIBYTE_CHAR_TEST_MODE
 /* In EDG multibyte test mode a "$" begins a multibyte character. */
@@ -2955,6 +2982,17 @@ the macro need not be defined at all.
 #endif /* EDG_MULTIBYTE_CHAR_TEST_MODE */
 #endif /* UNICODE_SOURCE_SUPPORTED */
 #endif /* ifndef char_may_begin_multibyte_sequence */
+
+/*
+Flag that is TRUE if char_may_begin_multibyte_sequence can be TRUE only for
+characters whose high-order bit is set (as is the case for UTF-8).  This
+allows the text of block comments to be scanned using SIMD instructions
+(see USE_SIMD_CHAR_SCANNING) in configurations that support multibyte
+characters.
+*/
+#ifndef MULTIBYTE_SEQUENCES_BEGIN_WITH_HIGH_BIT_SET
+#define MULTIBYTE_SEQUENCES_BEGIN_WITH_HIGH_BIT_SET FALSE
+#endif /* ifndef MULTIBYTE_SEQUENCES_BEGIN_WITH_HIGH_BIT_SET */
 
 /* Return the length of the multibyte character sequence beginning at ptr.
    If the sequence there is invalid, set *err to TRUE, and return 1.

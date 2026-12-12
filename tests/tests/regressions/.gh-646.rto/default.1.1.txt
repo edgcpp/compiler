@@ -1,0 +1,38 @@
+fe_only -DTEST_NUMBER=1 --c++17 --trigraphs -DTRIGRAPHS Test_name.c
+"Test_name.c", line 13: warning: nested comment is not allowed
+  /* 1 /* nested comment start after a short run */
+       ^
+
+"Test_name.c", line 14: warning: nested comment is not allowed
+  /* 22222222222222222222 /* nested comment start after a run of 20 */
+                          ^
+
+"Test_name.c", line 15: warning: nested comment is not allowed
+  /* 4444444444444444444444444444444444444444 /* after a run of 40 */
+                                              ^
+
+"Test_name.c", line 33: error: identifier "undeclared_1" is undefined
+  int a1 = undeclared_1;
+           ^
+
+"Test_name.c", line 34: error: identifier "undeclared_2" is undefined
+  int a2 =                 undeclared_2;
+                           ^
+
+"Test_name.c", line 35: error: identifier "undeclared_3" is undefined
+  int a3 = 0 + 1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 + 10 + 11 + undeclared_3;
+                                                             ^
+
+"Test_name.c", line 36: error: identifier "undeclared_4" is undefined
+  int a4 = 0; /* 012345678901234567890123456789 */ int a5 = undeclared_4;
+                                                            ^
+
+"Test_name.c", line 37: error: identifier "undeclared_5" is undefined
+                                                       int a6 = undeclared_5;
+                                                                ^
+
+"Test_name.c", line 40: error: identifier "undeclared_6" is undefined
+  int a7 = LONG_MACRO;
+           ^
+
+6 errors detected in the compilation of "Test_name.c".

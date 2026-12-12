@@ -24,6 +24,20 @@ and parsing of them into tokens.
 #endif /* ifdef PCH_PRAGMA_GUARD */
 
 #include <errno.h>
+#if USE_SIMD_CHAR_SCANNING
+/* Intrinsics for the SIMD scanning of source text (see
+   scan_source_line_chars). */
+#if defined(__aarch64__) || defined(_M_ARM64)
+#include <arm_neon.h>
+#define CHAR_SCAN_USES_NEON TRUE
+#else /* !(defined(__aarch64__) || defined(_M_ARM64)) */
+#include <emmintrin.h>
+#define CHAR_SCAN_USES_NEON FALSE
+#endif /* defined(__aarch64__) || defined(_M_ARM64) */
+#if defined(_MSC_VER) && !defined(__clang__)
+#include <intrin.h>
+#endif /* defined(_MSC_VER) && !defined(__clang__) */
+#endif /* USE_SIMD_CHAR_SCANNING */
 
 /* Additional header files. */
 #include "class_decl.h"
@@ -10254,6 +10268,285 @@ mode in which a cr or cr/lf terminator should be accepted.
 #endif /* ACCEPT_GNU_CARRIAGE_RETURN_LINE_TERMINATOR */
 
 
+#if USE_SIMD_CHAR_SCANNING
+
+/*
+The following functions use SIMD instructions (SSE2 on x86, NEON on
+AArch64) to find, in a run of source text, the next character that the
+lexer must examine individually.
+
+Each scan reads the text in blocks of CHAR_BLOCK_SIZE (16) bytes that are
+aligned on 16-byte boundaries, so the first block read may include a few
+bytes before the starting position, and the last block a few bytes after
+the character found.  Each block read contains at least one byte that a
+scan one character at a time would also read, and a block cannot cross a
+page boundary, so these reads cannot fault.  AddressSanitizer would report
+the reads of the bytes outside the text, so the scanning functions are
+excluded from its checking.
+*/
+
+/* Determine whether AddressSanitizer is in use. */
+#if defined(__SANITIZE_ADDRESS__)
+#define CHAR_SCAN_WITH_ASAN TRUE
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer)
+#define CHAR_SCAN_WITH_ASAN TRUE
+#endif /* __has_feature(address_sanitizer) */
+#endif /* defined(__SANITIZE_ADDRESS__) */
+#ifndef CHAR_SCAN_WITH_ASAN
+#define CHAR_SCAN_WITH_ASAN FALSE
+#endif /* ifndef CHAR_SCAN_WITH_ASAN */
+
+/* The storage class and attributes of the scanning functions, which read
+   whole blocks (see above).  With AddressSanitizer, they are excluded from
+   its checking (which also keeps them from being inlined into functions
+   that are checked). */
+#if CHAR_SCAN_WITH_ASAN
+#if defined(_MSC_VER) && !defined(__clang__)
+#define CHAR_SCAN_FUNCTION static inline __declspec(no_sanitize_address)
+#else /* !(defined(_MSC_VER) && !defined(__clang__)) */
+#define CHAR_SCAN_FUNCTION static inline __attribute__((no_sanitize_address))
+#endif /* defined(_MSC_VER) && !defined(__clang__) */
+#else /* !CHAR_SCAN_WITH_ASAN */
+#define CHAR_SCAN_FUNCTION static INLINE
+#endif /* CHAR_SCAN_WITH_ASAN */
+
+/* The number of characters in a block. */
+#define CHAR_BLOCK_SIZE 16
+
+/*
+The type a_char_block holds a block of characters, and the type
+a_char_block_mask holds a mask with CHAR_BLOCK_MASK_BITS_PER_CHAR bits
+for each character of a block (the low-order bits for the first
+character), all of which are set if the character is of interest.
+ALL_CHARS_IN_CHAR_BLOCK_MASK has the bits set for all the characters of a
+block.  The macros that operate on blocks are:
+
+  load_char_block(p)            The block at p, which must be aligned.
+  char_block_eq(block, ch)      A block with all the bits set in each byte
+                                that is equal to ch, and the others zero.
+  char_block_or(block1, block2) The bitwise OR of two blocks.
+  char_block_mask(block)        The mask for a block of bytes that have
+                                either all bits set or none (as returned
+                                by char_block_eq).
+  char_block_high_bit_mask(block)
+                                The mask of the characters whose
+                                high-order bit is set.
+*/
+#if CHAR_SCAN_USES_NEON
+typedef uint8x16_t a_char_block;
+typedef uint64_t a_char_block_mask;
+#define CHAR_BLOCK_MASK_BITS_PER_CHAR 4
+#define ALL_CHARS_IN_CHAR_BLOCK_MASK (~(a_char_block_mask)0)
+#define load_char_block(p) vld1q_u8((const uint8_t *)(p))
+#define char_block_eq(block, ch) vceqq_u8((block), vdupq_n_u8((uint8_t)(ch)))
+#define char_block_or(block1, block2) vorrq_u8((block1), (block2))
+/* NEON has no equivalent of the SSE2 movemask instruction, but a shift
+   right by 4 of each 16-bit lane, narrowed to 8 bits, maps each byte of
+   the block to 4 bits of a 64-bit value. */
+#define char_block_mask(block)                                            \
+  vget_lane_u64(vreinterpret_u64_u8(                                      \
+                  vshrn_n_u16(vreinterpretq_u16_u8(block), 4)), 0)
+#define char_block_high_bit_mask(block)                                   \
+  char_block_mask(vcltzq_s8(vreinterpretq_s8_u8(block)))
+#else /* !CHAR_SCAN_USES_NEON */
+typedef __m128i a_char_block;
+typedef uint32_t a_char_block_mask;
+#define CHAR_BLOCK_MASK_BITS_PER_CHAR 1
+#define ALL_CHARS_IN_CHAR_BLOCK_MASK ((a_char_block_mask)0xFFFF)
+#define load_char_block(p) _mm_load_si128((const __m128i *)(p))
+#define char_block_eq(block, ch) _mm_cmpeq_epi8((block), _mm_set1_epi8(ch))
+#define char_block_or(block1, block2) _mm_or_si128((block1), (block2))
+#define char_block_mask(block) ((a_char_block_mask)_mm_movemask_epi8(block))
+#define char_block_high_bit_mask(block) char_block_mask(block)
+#endif /* CHAR_SCAN_USES_NEON */
+
+/* The aligned block containing p. */
+#define char_block_containing(p)                                          \
+  ((a_const_char *)((uintptr_t)(p) & ~(uintptr_t)(CHAR_BLOCK_SIZE-1)))
+
+/* The mask of the characters of a block at or after the character at
+   position pos. */
+#define char_block_mask_from(pos)                                         \
+  ((a_char_block_mask)(ALL_CHARS_IN_CHAR_BLOCK_MASK <<                    \
+                       ((pos) * CHAR_BLOCK_MASK_BITS_PER_CHAR)))
+
+
+static INLINE sizeof_t first_char_in_char_block_mask(a_char_block_mask mask)
+/*
+Return the position in its block of the first character whose bits are
+set in mask, which must not be zero.
+*/
+{
+  sizeof_t pos;
+
+#if defined(_MSC_VER) && !defined(__clang__)
+  unsigned long bit;
+#if CHAR_SCAN_USES_NEON
+  _BitScanForward64(&bit, mask);
+#else /* !CHAR_SCAN_USES_NEON */
+  _BitScanForward(&bit, mask);
+#endif /* CHAR_SCAN_USES_NEON */
+  pos = (sizeof_t)bit;
+#else /* !(defined(_MSC_VER) && !defined(__clang__)) */
+#if CHAR_SCAN_USES_NEON
+  pos = (sizeof_t)__builtin_ctzll(mask);
+#else /* !CHAR_SCAN_USES_NEON */
+  pos = (sizeof_t)__builtin_ctz(mask);
+#endif /* CHAR_SCAN_USES_NEON */
+#endif /* defined(_MSC_VER) && !defined(__clang__) */
+  return pos / CHAR_BLOCK_MASK_BITS_PER_CHAR;
+}  /* first_char_in_char_block_mask */
+
+
+static INLINE a_char_block_mask source_line_char_mask(a_char_block block,
+                                                      char         cr_char)
+/*
+Return the mask of the characters in block that scan_source_line_chars
+stops at (see below).
+*/
+{
+  return char_block_mask(
+           char_block_or(char_block_or(char_block_eq(block, '?'),
+                                       char_block_eq(block, '\n')),
+                         char_block_or(char_block_eq(block, LE_ESCAPE),
+                                       char_block_eq(block, cr_char))));
+}  /* source_line_char_mask */
+
+
+CHAR_SCAN_FUNCTION a_const_char *scan_source_line_chars(
+                                                   a_const_char *start,
+                                                   a_const_char *limit,
+                                                   char         cr_char)
+/*
+Return a pointer to the first character in the range [start, limit) that
+read_logical_source_line must examine individually: a question mark
+(which may begin a trigraph), a newline, a null character (LE_ESCAPE), or
+cr_char (which is a carriage return if carriage returns terminate lines,
+and otherwise a newline).  Return limit if there is no such character.
+start must be less than limit.
+*/
+{
+  a_const_char      *block = char_block_containing(start);
+  a_char_block_mask mask;
+  sizeof_t          pos;
+  a_const_char      *result = limit;
+
+  mask = source_line_char_mask(load_char_block(block), cr_char) &
+         char_block_mask_from((sizeof_t)(start - block));
+  while (mask == 0 && limit - block > CHAR_BLOCK_SIZE) {
+    block += CHAR_BLOCK_SIZE;
+    mask = source_line_char_mask(load_char_block(block), cr_char);
+  }  /* while */
+  if (mask != 0) {
+    pos = first_char_in_char_block_mask(mask);
+    if ((ptrdiff_t)pos < limit - block) {
+      result = block + pos;
+    }  /* if */
+  }  /* if */
+  return result;
+}  /* scan_source_line_chars */
+
+
+static INLINE a_char_block_mask comment_char_mask(
+                                         a_char_block      block,
+                                         a_char_block_mask high_bit_select)
+/*
+Return the mask of the characters in block that scan_comment_chars stops
+at (see below).  high_bit_select is ALL_CHARS_IN_CHAR_BLOCK_MASK to stop
+at characters whose high-order bit is set, and zero otherwise.
+*/
+{
+  return char_block_mask(char_block_or(char_block_eq(block, '*'),
+                                       char_block_eq(block, LE_ESCAPE))) |
+         (char_block_high_bit_mask(block) & high_bit_select);
+}  /* comment_char_mask */
+
+
+CHAR_SCAN_FUNCTION a_const_char *scan_comment_chars(
+                                              a_const_char *start,
+                                              a_boolean    stop_at_high_bit)
+/*
+Return a pointer to the first character at or after start that is an
+asterisk or a null character (LE_ESCAPE), or, if stop_at_high_bit is TRUE,
+that has its high-order bit set (i.e., that may begin a multibyte
+character).  There must be an asterisk or null character at or after
+start (as there is at the end of each line of source text).
+*/
+{
+  a_const_char      *block = char_block_containing(start);
+  a_char_block_mask high_bit_select =
+                      stop_at_high_bit ? ALL_CHARS_IN_CHAR_BLOCK_MASK : 0;
+  a_char_block_mask mask;
+
+  mask = comment_char_mask(load_char_block(block), high_bit_select) &
+         char_block_mask_from((sizeof_t)(start - block));
+  while (mask == 0) {
+    block += CHAR_BLOCK_SIZE;
+    mask = comment_char_mask(load_char_block(block), high_bit_select);
+  }  /* while */
+  return block + first_char_in_char_block_mask(mask);
+}  /* scan_comment_chars */
+
+
+CHAR_SCAN_FUNCTION a_const_char *skip_space_chars(a_const_char *start)
+/*
+Return a pointer to the first character at or after start that is not a
+space.  There must be such a character (e.g., the null character
+(LE_ESCAPE) at the end of each line of source text).
+*/
+{
+  a_const_char      *block = char_block_containing(start);
+  a_char_block_mask mask;
+
+  mask = (char_block_mask(char_block_eq(load_char_block(block), ' ')) ^
+          ALL_CHARS_IN_CHAR_BLOCK_MASK) &
+         char_block_mask_from((sizeof_t)(start - block));
+  while (mask == 0) {
+    block += CHAR_BLOCK_SIZE;
+    mask = char_block_mask(char_block_eq(load_char_block(block), ' ')) ^
+           ALL_CHARS_IN_CHAR_BLOCK_MASK;
+  }  /* while */
+  return block + first_char_in_char_block_mask(mask);
+}  /* skip_space_chars */
+
+
+static INLINE char *copy_source_line_chars(char         *dest,
+                                           a_const_char *dest_limit)
+/*
+Called by read_logical_source_line, when the current input file is read in
+blocks and characters of its window are available, to copy the characters
+at curr_input_buffer_ptr that need no individual attention (see
+scan_source_line_chars) to dest, which must be less than dest_limit, and
+to advance curr_input_buffer_ptr past them.  The copy also stops at
+dest_limit and at curr_input_buffer_end.  Return the position in dest
+after the characters copied.
+*/
+{
+  a_const_char *src = curr_input_buffer_ptr;
+  a_const_char *src_limit = curr_input_buffer_end;
+  a_const_char *stop;
+  sizeof_t     num_chars;
+  char         cr_char = '\n';
+
+#if ACCEPT_GNU_CARRIAGE_RETURN_LINE_TERMINATOR
+  if (carriage_return_is_line_terminator) {
+    cr_char = '\r';
+  }  /* if */
+#endif /* ACCEPT_GNU_CARRIAGE_RETURN_LINE_TERMINATOR */
+  if (src_limit - src > dest_limit - dest) {
+    src_limit = src + (dest_limit - dest);
+  }  /* if */
+  stop = scan_source_line_chars(src, src_limit, cr_char);
+  num_chars = (sizeof_t)(stop - src);
+  memcpy(dest, src, num_chars);
+  curr_input_buffer_ptr = stop;
+  return dest + num_chars;
+}  /* copy_source_line_chars */
+
+#endif /* USE_SIMD_CHAR_SCANNING */
+
+
 a_boolean read_logical_source_line(a_boolean do_pop_on_end_of_file,
                                    a_boolean extend_current_line)
 /*
@@ -10527,6 +10820,16 @@ literals in C++11.
         }  /* if */
         /* Put the character into curr_source_line. */
         *local_loc_in_line++ = (char)local_ch;
+#if USE_SIMD_CHAR_SCANNING
+        /* If the file is read in blocks, copy the characters that follow
+           and need no individual attention in one step. */
+        if (curr_input_buffer_ptr != curr_input_buffer_end &&
+            local_loc_in_line != after_curr_source_line_minus_term) {
+          local_loc_in_line = copy_source_line_chars(
+                                         local_loc_in_line,
+                                         after_curr_source_line_minus_term);
+        }  /* if */
+#endif /* USE_SIMD_CHAR_SCANNING */
         /* Get next character, check for end of file without newline. */
         if (local_ch = getc_curr_input_stream(), is_eof_char(local_ch)) {
           ch = local_ch;
@@ -12054,6 +12357,18 @@ that tokens are no longer coming from a #embed directive.
 }  /* get_token_from_embed_file */
 
 
+/* Flag that is TRUE if skip_white_space scans the text of block comments
+   using scan_comment_chars, which can be done if multibyte characters
+   always begin with a character whose high-order bit is set. */
+#if USE_SIMD_CHAR_SCANNING && \
+    (!MULTIBYTE_CHARS_IN_SOURCE_SUPPORTED || \
+     MULTIBYTE_SEQUENCES_BEGIN_WITH_HIGH_BIT_SET)
+#define USE_SIMD_COMMENT_SCANNING TRUE
+#else /* !(USE_SIMD_CHAR_SCANNING && ...) */
+#define USE_SIMD_COMMENT_SCANNING FALSE
+#endif /* USE_SIMD_CHAR_SCANNING && ... */
+
+
 void skip_white_space(void)
 /*
 Skip over any white space in the input.  White space includes blanks,
@@ -12135,7 +12450,16 @@ white_space_loop:
      them (so we want that to be fast). */
   if ((ch = *curr_char_loc) == ' ') {
     kind_skipped |= WHITE_SPACE_OTHER;
+#if USE_SIMD_CHAR_SCANNING
+    if ((ch = *(++curr_char_loc)) == ' ') {
+      /* Skip a run of two or more spaces (e.g., indentation) using SIMD
+         instructions. */
+      curr_char_loc = skip_space_chars(curr_char_loc + 1);
+      ch = *curr_char_loc;
+    }  /* if */
+#else /* !USE_SIMD_CHAR_SCANNING */
     do {} while ((ch = *(++curr_char_loc)) == ' ');
+#endif /* USE_SIMD_CHAR_SCANNING */
   }  /* if */
   switch (ch) {
     case LE_ESCAPE:
@@ -12637,6 +12961,16 @@ normal_comment:
 #if MULTIBYTE_CHARS_IN_SOURCE_SUPPORTED
           a_boolean     mbc_enabled = multibyte_chars_in_source_enabled;
 #endif /* MULTIBYTE_CHARS_IN_SOURCE_SUPPORTED */
+#if USE_SIMD_COMMENT_SCANNING
+          /* Characters that might begin multibyte characters must be
+             examined individually. */
+#if MULTIBYTE_CHARS_IN_SOURCE_SUPPORTED
+          a_boolean     stop_at_high_bit = mbc_enabled;
+#else /* !MULTIBYTE_CHARS_IN_SOURCE_SUPPORTED */
+          a_boolean     stop_at_high_bit = FALSE;
+#endif /* MULTIBYTE_CHARS_IN_SOURCE_SUPPORTED */
+          p_ch = scan_comment_chars(p_ch, stop_at_high_bit);
+#endif /* USE_SIMD_COMMENT_SCANNING */
           while ((ch = *p_ch) != '*' && ch != LE_ESCAPE) {
             /* Advance to the next character position. */
 #if MULTIBYTE_CHARS_IN_SOURCE_SUPPORTED
@@ -12672,6 +13006,9 @@ normal_comment:
                  multibyte characters. */
               p_ch += 1;
             }  /* if */
+#if USE_SIMD_COMMENT_SCANNING
+            p_ch = scan_comment_chars(p_ch, stop_at_high_bit);
+#endif /* USE_SIMD_COMMENT_SCANNING */
           }  /* while */
           if (ch == '*') {
             /* Check for possible nested comment, issue a warning.  This
