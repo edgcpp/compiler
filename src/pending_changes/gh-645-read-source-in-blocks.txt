@@ -1,0 +1,30 @@
+//allowed_words: stdin
+[GH #645]
+Source files are read in blocks
+
+Source files were read one character at a time with getc as they were
+scanned.  Now they are read in blocks of up to SOURCE_WINDOW_SIZE bytes
+(65536 by default) into reusable buffers ("windows"), and scanned from
+there, which makes reading the source faster.  UTF-16 encoded files are
+converted to UTF-8 a block at a time.  stdin and files that cannot be
+repositioned are still read one character at a time.
+
+The memory used for this is bounded: At most SOURCE_WINDOW_POOL_SIZE (4 by
+default) windows are allocated, however large and however deeply nested the
+source files are.  When a file includes another one, its window is kept if
+possible, so that its reading can resume without rereading anything;
+otherwise, the file is repositioned (and, if it was closed because more than
+MAX_INCLUDE_FILES_OPEN_AT_ONCE files were open, reopened) when its reading
+resumes.
+
+The new configuration macro READ_SOURCE_FILES_IN_BLOCKS controls this
+behavior.  It is TRUE by default, except on Microsoft hosts when
+READ_SOURCE_IN_BINARY_MODE_FOR_MSDOS is FALSE: The positions used to reread
+source lines for diagnostics are computed from the positions in the windows,
+which requires that the file contents not be translated as they are read.
+
+In addition, the positions recorded for rereading the source lines of a
+UTF-16 encoded file were wrong, so that when a diagnostic was issued for a
+line more than 100 lines into the file after the file was closed (e.g., for a
+template instantiated at the end of the compilation), the source line was not
+displayed (only its column number was given).  That is corrected.

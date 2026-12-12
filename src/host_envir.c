@@ -4960,8 +4960,68 @@ not Unicode.
 */
 {
   state->count = 0;
+  state->last_char_size = 0;
   state->unicode_source_kind = ukind;
 }  /* clear_getc_source_state */
+
+
+sizeof_t decode_utf16_char(const unsigned char   *bytes,
+                           sizeof_t              num_bytes,
+                           a_unicode_source_kind ukind,
+                           unsigned long         *uc)
+/*
+Decode the UTF-16 character at the start of the num_bytes bytes at bytes,
+which are in the UTF-16 encoding indicated by ukind (usk_utf16LE or
+usk_utf16BE).  Return the number of bytes it occupies (2 or 4), and set *uc
+to its code point.  If the bytes do not contain the whole character, return
+0 (at the end of a file, that ends the input).  A low surrogate that does
+not follow a high surrogate, and a high surrogate followed by something
+other than a low surrogate, are decoded as '?' (in the latter case, both
+code units are consumed).
+*/
+{
+  sizeof_t      size = 0;
+  unsigned long unit, unit2;
+
+  if (num_bytes >= 2) {
+    /* Assemble two bytes into one 16-bit code unit. */
+    if (ukind == usk_utf16LE) {
+      unit = ((unsigned long)bytes[1] << 8) | bytes[0];
+    } else {
+      unit = ((unsigned long)bytes[0] << 8) | bytes[1];
+    }  /* if */
+    if (unit < 0xd800 || unit >= 0xe000) {
+      /* This is a single two-byte UTF-16 character. */
+      *uc = unit;
+      size = 2;
+    } else if (unit <= 0xdbff) {
+      /* This is the first surrogate of a pair.  The second one is needed
+         as well. */
+      if (num_bytes >= 4) {
+        if (ukind == usk_utf16LE) {
+          unit2 = ((unsigned long)bytes[3] << 8) | bytes[2];
+        } else {
+          unit2 = ((unsigned long)bytes[2] << 8) | bytes[3];
+        }  /* if */
+        if (unit2 < 0xdc00 || unit2 > 0xdfff) {
+          /* Bad second surrogate. */
+          *uc = '?';
+        } else {
+          /* Combine the first and second surrogates into a single Unicode
+             character. */
+          *uc = (((unit & 0x3ff) << 10) | (unit2 & 0x3ff)) + 0x10000;
+        }  /* if */
+        size = 4;
+      }  /* if */
+    } else {
+      /* Invalid first surrogate (e.g., a second surrogate appears
+         first). */
+      *uc = '?';
+      size = 2;
+    }  /* if */
+  }  /* if */
+  return size;
+}  /* decode_utf16_char */
 
 
 int getc_utf16(FILE                *file,
@@ -4980,99 +5040,45 @@ calls of this routine.
     /* Return a character from the pushback queue. */
     ch = state->chars[--state->count];
   } else {
-    /* Read another UTF-16 character from the source file. */
-    int ch1, ch2;
-    unsigned long uc, uc2;
-    ch1 = getc(file);
-    if (ch1 == EOF) {
-      /* End of file encountered. */
-      ch = EOF;
-      goto have_ch;
-    }  /* if */
-    /* Get the second byte of the UTF-16 character. */
-    ch2 = getc(file);
-    if (ch2 == EOF) {
-      /* End of file encountered (weirdly, input doesn't have an even number
-         of bytes). */
-      ch = EOF;
-      goto have_ch;
-    }  /* if */
-    /* Assemble two bytes into one 16-bit character. */
-    ch1 = (unsigned char)ch1;
-    ch2 = (unsigned char)ch2;
-    if (state->unicode_source_kind == usk_utf16LE) {
-      /* Little-endian assembly. */
-      uc = (unsigned long)((ch2 << 8) | ch1);
-    } else {
-      /* Big-endian assembly. */
-      uc = (unsigned long)((ch1 << 8) | ch2);
-    }  /* if */
-    if (uc < 0xd800 || uc >= 0xe000) {
-      /* This is a single two-byte UTF-16 character. */
-    } else if (uc >= 0xd800 && uc <= 0xdbff) {
-      /* This is a first surrogate of a pair.  Fetch the second surrogate. */
+    /* Read another UTF-16 character from the source file, two bytes at a
+       time (four are needed for a surrogate pair). */
+    unsigned char bytes[4];
+    sizeof_t      num_bytes = 0;
+    sizeof_t      size;
+    unsigned long uc = 0;
+    unsigned char utf8[4];
+    unsigned      len, i;
+    while ((size = decode_utf16_char(bytes, num_bytes,
+                                     state->unicode_source_kind,
+                                     &uc)) == 0) {
+      int ch1, ch2;
       ch1 = getc(file);
       if (ch1 == EOF) {
-        /* End of file, second surrogate is missing. */
+        /* End of file encountered (possibly in the middle of a surrogate
+           pair). */
         ch = EOF;
         goto have_ch;
       }  /* if */
       ch2 = getc(file);
       if (ch2 == EOF) {
-        /* End of file, second byte of second surrogate is missing. */
+        /* End of file encountered in the middle of a code unit (weirdly,
+           input doesn't have an even number of bytes). */
         ch = EOF;
         goto have_ch;
       }  /* if */
-      /* Assemble two bytes into one 16-bit character for the
-         second surrogate. */
-      ch1 = (unsigned char)ch1;
-      ch2 = (unsigned char)ch2;
-      if (state->unicode_source_kind == usk_utf16LE) {
-        /* Little-endian assembly. */
-        uc2 = (unsigned long)((ch2 << 8) | ch1);
-      } else {
-        /* Big-endian assembly. */
-        uc2 = (unsigned long)((ch1 << 8) | ch2);
-      }  /* if */
-      if (uc2 < 0xdc00 || uc2 > 0xdfff) {
-        /* Bad second surrogate. */
-        uc = '?';
-      } else {
-        /* Combine the first and second surrogates into a single Unicode
-           character. */
-        uc = (((uc & 0x3ff) << 10) | (uc2 & 0x3ff)) + 0x10000;
-      }  /* if */
-    } else {
-      /* Invalid first surrogate (e.g., a second surrogate appears first). */
-      uc = '?';
-    }  /* if */
+      bytes[num_bytes++] = (unsigned char)ch1;
+      bytes[num_bytes++] = (unsigned char)ch2;
+    }  /* while */
+    state->last_char_size = (int)size;
     /* Now, uc is a single Unicode code point.  Encode it in one or more
-       characters as UTF-8.   The first byte indicates the number of bytes
-       (N bytes ==> for N==1, top bit is "0"; for N>1, top of byte is N "1"
-       bits followed by a "0"); bytes after the first have "10" at the top
-       and go into the pushback queue. */
-    if (uc <= 0x7f) {
-      /* One byte of UTF-8 is needed. */
-      ch = (int)uc;
-    } else if (uc <= 0x7ff) {
-      /* Two bytes of UTF-8 are needed. */
-      state->chars[0] = (char)((uc & 0x3f) | 0x80);
-      state->count = 1;
-      ch = (int)((uc >> 6) | 0xc0);
-    } else if (uc <= 0xffff) {
-      /* Three bytes of UTF-8 are needed. */
-      state->chars[0] = (char)((uc & 0x3f) | 0x80);
-      state->chars[1] = (char)(((uc >> 6) & 0x3f) | 0x80);
-      state->count = 2;
-      ch = (int)((uc >> 12) | 0xe0);
-    } else {
-      /* Four bytes of UTF-8 are needed. */
-      state->chars[0] = (char)((uc & 0x3f) | 0x80);
-      state->chars[1] = (char)(((uc >> 6) & 0x3f) | 0x80);
-      state->chars[2] = (char)(((uc >> 12) & 0x3f) | 0x80);
-      state->count = 3;
-      ch = (int)(((uc >> 18) & 0x7) | 0xf0);
-    }  /* if */
+       characters as UTF-8.  The first one is returned, and the others go
+       into the pushback queue (in reverse order). */
+    len = unicode_to_utf8(uc, utf8);
+    for (i = 1; i < len; i++) {
+      state->chars[len - 1 - i] = (char)utf8[i];
+    }  /* for */
+    state->count = (int)(len - 1);
+    ch = (int)utf8[0];
   }  /* if */
 have_ch:
   return ch;

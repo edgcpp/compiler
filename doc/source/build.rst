@@ -533,9 +533,31 @@ Front End Behaviors
          encoded as UTF-8 and UTF-16 are accepted, depending on the
          ``--unicode_source_kind`` command-line option,
          ``DEFAULT_UNICODE_SOURCE_KIND`` configuration macro, or Byte Order
-         Mark (BOM), and UTF-16 is translated to UTF-8 immediately on
-         input. When ``MULTIBYTE_CHARS_IN_SOURCE_SUPPORTED`` is FALSE, the
-         source file is assumed to be encoded as ISO/IEC 8859-1 (Latin-1).
+         Mark (BOM), and UTF-16 is translated to UTF-8 as it is read. When
+         ``MULTIBYTE_CHARS_IN_SOURCE_SUPPORTED`` is FALSE, the source file is
+         assumed to be encoded as ISO/IEC 8859-1 (Latin-1).
+   * - | ``READ_SOURCE_FILES_IN_BLOCKS``
+       |
+     - | TRUE if source files (other than stdin and files that cannot be
+         repositioned) are read in blocks into a few reusable buffers
+         ("windows") and scanned from there, rather than read one character
+         at a time.  This is faster, and the memory it uses is bounded by
+         ``SOURCE_WINDOW_POOL_SIZE`` times ``SOURCE_WINDOW_SIZE``, however
+         large and however deeply nested the source files are.  It requires
+         that source files be read without translation of line terminators,
+         so it is FALSE by default on Microsoft hosts when
+         ``READ_SOURCE_IN_BINARY_MODE_FOR_MSDOS`` is FALSE, and TRUE
+         otherwise.
+   * - | ``SOURCE_WINDOW_SIZE``
+       | ``SOURCE_WINDOW_POOL_SIZE``
+     - | The size in bytes of each window into which source files are read
+         when ``READ_SOURCE_FILES_IN_BLOCKS`` is TRUE (65536 by default; a
+         multiple of 64 from 4096 to 1073741824), and the maximum number of
+         windows
+         (4 by default).  The windows of the files that include the file being
+         read are kept when possible, so that the reading of those files can
+         resume without rereading.  Neither macro limits the size of source
+         files or source lines.
 
 Development Aids
 ^^^^^^^^^^^^^^^^

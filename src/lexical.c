@@ -2390,7 +2390,30 @@ STATIC_THREAD an_input_stack_entry_ptr
 			   directives. */
 STATIC_THREAD FILE
 		*curr_input_stream;
-			/* The currently active source input stream. */
+			/* The currently active source input stream.  NULL
+			   if the current input file is read in blocks (see
+			   curr_input_buffer). */
+STATIC_THREAD a_const_char
+		*curr_input_buffer;
+			/* If the current input file is read in blocks, the
+			   data of the window holding the block being read;
+			   otherwise NULL. */
+STATIC_THREAD a_const_char
+		*curr_input_buffer_ptr;
+			/* If curr_input_buffer is not NULL, the position
+			   in it of the next character to be read; otherwise
+			   NULL. */
+STATIC_THREAD a_const_char
+		*curr_input_buffer_end;
+			/* If curr_input_buffer is not NULL, the end of
+			   the characters that can be read from it without
+			   calling getc_curr_input_stream_unbuffered;
+			   otherwise NULL. */
+STATIC_THREAD int
+		curr_reader_depth;
+			/* If curr_input_buffer is not NULL, the depth in the
+			   input stack of the entry for the current input file
+			   (the physical_depth of curr_ise). */
 STATIC_THREAD a_boolean
 		eof_read_on_curr_input_stream;
 			/* TRUE if end of file has been reached on the
@@ -2410,10 +2433,739 @@ STATIC_THREAD a_getc_source_state
 
 /*
 getc-like macro that fetches a character from the current input file.
-Converts UTF-16 to UTF-8 in configurations that support that.
+Converts UTF-16 to UTF-8 in configurations that support that.  When the
+file is read in blocks, the character is taken from its window; the
+comparison is FALSE at the end of the characters available there and when
+the file is read one character at a time (both pointers are then NULL).
 */
-#define getc_curr_input_stream() \
-  (getc_source(curr_input_stream, curr_file_getc_source_state))
+#define getc_curr_input_stream()                              \
+  (curr_input_buffer_ptr != curr_input_buffer_end             \
+     ? (int)(unsigned char)*curr_input_buffer_ptr++           \
+     : getc_curr_input_stream_unbuffered())
+
+#if READ_SOURCE_FILES_IN_BLOCKS
+
+#if SOURCE_WINDOW_SIZE % 64 != 0 || SOURCE_WINDOW_SIZE < 4096 || \
+    SOURCE_WINDOW_SIZE > 1073741824
+#error SOURCE_WINDOW_SIZE must be a multiple of 64 from 4096 to 1073741824.
+#endif /* SOURCE_WINDOW_SIZE % 64 != 0 || ... */
+#if SOURCE_WINDOW_POOL_SIZE < 1
+#error SOURCE_WINDOW_POOL_SIZE must be at least 1.
+#endif /* SOURCE_WINDOW_POOL_SIZE < 1 */
+
+/*
+Source files are read in blocks into the windows of source_window_pool
+(see READ_SOURCE_FILES_IN_BLOCKS).  The file being read always has a window.
+When it includes another file, it keeps its window if possible, so that
+reading can later resume without rereading anything.  A file loses its
+window only when a window is needed for another file and all of them are in
+use; a window whose characters have all been read is then taken if there is
+one, and otherwise the window of the file that has least recently been the
+one being read, and the position at which to resume reading that file is
+recorded in its input stack entry (read_position and resume_skip_count).
+When its reading resumes, at most SOURCE_WINDOW_RESUME_READ_SIZE bytes are
+read into its new window at first, so that a file that keeps losing its
+window (e.g., one that includes a chain of more than SOURCE_WINDOW_POOL_SIZE
+files many times) does not reread a whole block each time.
+
+A window has SOURCE_WINDOW_SIZE bytes of data, plus SOURCE_WINDOW_GUARD_SIZE
+bytes after them that are not used, so that reading the data in aligned
+blocks of up to that size never goes beyond the allocated storage.  For a
+file that is not UTF-16 encoded, each block of the file is read into the
+data, and the lexer reads from there.  For a UTF-16 encoded file, the data
+holds three areas:
+
+  - The first SOURCE_WINDOW_UTF8_AREA_SIZE bytes hold the UTF-8 characters
+    converted from the UTF-16 characters of the block (in the worst case,
+    three UTF-8 characters for every two UTF-16 bytes), from which the lexer
+    reads.
+  - The next SOURCE_WINDOW_UTF16_AREA_SIZE bytes hold the block read from
+    the file, starting with any bytes left over from the previous block
+    (the start of a UTF-16 character that was incomplete).
+  - The rest holds anchors: pairs of offsets of corresponding UTF-8 and
+    UTF-16 characters in the first two areas, one for every
+    SOURCE_WINDOW_ANCHOR_SPACING UTF-8 characters or so, which allow the
+    position in the file of a UTF-8 character to be determined quickly.
+*/
+#define SOURCE_WINDOW_GUARD_SIZE 16
+#define SOURCE_WINDOW_RESUME_READ_SIZE 4096
+#if UNICODE_SOURCE_SUPPORTED
+#define SOURCE_WINDOW_UTF8_AREA_SIZE ((SOURCE_WINDOW_SIZE / 16) * 9)
+#define SOURCE_WINDOW_UTF16_AREA_SIZE ((SOURCE_WINDOW_SIZE / 16) * 6)
+#define SOURCE_WINDOW_ANCHOR_SPACING 256
+
+/* An anchor in a window of a UTF-16 encoded file. */
+typedef struct a_utf16_window_anchor {
+  uint32_t	utf8_offset;
+			/* The offset of a UTF-8 character in the first area of
+			   the window. */
+  uint32_t	utf16_offset;
+			/* The offset in the second area of the window of the
+			   UTF-16 character it was converted from. */
+} a_utf16_window_anchor;
+#endif /* UNICODE_SOURCE_SUPPORTED */
+
+/* A window for reading source files (see above). */
+typedef struct a_source_window *a_source_window_ptr;
+typedef struct a_source_window {
+  char		*data;
+			/* The data of the window, or NULL if it has not been
+			   allocated yet. */
+  int		owner;
+			/* The depth in the input stack of the entry for the
+			   file whose block the window holds, or -1 if it is
+			   unused. */
+  unsigned long	last_use;
+			/* The value of source_window_clock when the owner
+			   last became the file being read. */
+  sizeof_t	data_length;
+			/* The number of characters in the data (for a UTF-16
+			   encoded file, the number of UTF-8 characters). */
+  long		file_position;
+			/* The position in the file of the first byte of the
+			   block (for a UTF-16 encoded file, of the second area
+			   of the window). */
+#if UNICODE_SOURCE_SUPPORTED
+  sizeof_t	utf16_length;
+			/* For a UTF-16 encoded file, the number of bytes in
+			   the second area of the window. */
+  sizeof_t	utf16_converted;
+			/* For a UTF-16 encoded file, the number of those
+			   bytes that were converted to UTF-8; the rest are the
+			   start of an incomplete character. */
+  sizeof_t	num_anchors;
+			/* For a UTF-16 encoded file, the number of anchors
+			   in the window. */
+#endif /* UNICODE_SOURCE_SUPPORTED */
+} a_source_window;
+
+STATIC_THREAD a_source_window
+		source_window_pool[SOURCE_WINDOW_POOL_SIZE];
+			/* The windows for reading source files.  Their data is
+			   allocated when they are first used, and kept until
+			   lexical_cleanup is called. */
+STATIC_THREAD unsigned long
+		source_window_clock;
+			/* Incremented each time a file read in blocks becomes
+			   the file being read (see the last_use field of
+			   a_source_window). */
+STATIC_THREAD a_boolean
+		source_window_settings_initialized;
+			/* TRUE once the settings below have been
+			   initialized from the debugging options. */
+STATIC_THREAD a_boolean
+		read_source_files_in_blocks;
+			/* TRUE if source files are to be read in blocks.
+			   Initialized from READ_SOURCE_FILES_IN_BLOCKS;
+			   debugging option src_no_blocks makes it FALSE. */
+STATIC_THREAD int
+		source_window_pool_limit;
+			/* The number of windows that may be used, which is
+			   SOURCE_WINDOW_POOL_SIZE unless it is limited by the
+			   debugging options src_windows_1 and src_windows_2. */
+STATIC_THREAD sizeof_t
+		source_read_size;
+			/* The maximum number of bytes read from a file at a
+			   time, which is the size of the window (or of its
+			   second area for a UTF-16 encoded file) unless it is
+			   limited by one of the debugging options
+			   src_read_<n>. */
+#if DEBUG
+STATIC_THREAD sizeof_t
+		source_span_limit;
+			/* If not zero, the maximum number of characters of
+			   a window that can be read by getc_curr_input_stream
+			   without calling getc_curr_input_stream_unbuffered
+			   (set by the debugging options src_span_<n>). */
+STATIC_THREAD a_boolean
+		source_window_stress;
+			/* TRUE if, each time more characters of a window are
+			   made available (see source_span_limit), the file
+			   being read loses its window and the block is read
+			   again from the position recorded for that, to check
+			   the recorded positions (debugging option
+			   src_window_stress). */
+
+/* Counts of operations on windows, displayed when the end of the
+   primary source file is reached if debugging option src_window_stats is
+   set. */
+typedef struct a_source_window_stats {
+  unsigned long	files_read_in_blocks;
+  unsigned long	files_read_by_characters;
+  unsigned long	blocks_read;
+  unsigned long	bytes_read;
+  unsigned long	resumptions;
+  unsigned long	resumptions_with_window;
+  unsigned long	windows_taken;
+  unsigned long	reopenings;
+  unsigned long	repositionings;
+  int		windows_allocated;
+  int		max_windows_in_use;
+} a_source_window_stats;
+
+STATIC_THREAD a_source_window_stats
+		source_window_stats;
+			/* Statistics on the use of windows. */
+#endif /* DEBUG */
+
+
+static void init_source_window_settings(void)
+/*
+Initialize the settings for reading source files in blocks, which can be
+modified by debugging options, if that has not been done yet.
+*/
+{
+  if (!source_window_settings_initialized) {
+    source_window_settings_initialized = TRUE;
+    read_source_files_in_blocks = TRUE;
+    source_window_pool_limit = SOURCE_WINDOW_POOL_SIZE;
+    source_read_size = SOURCE_WINDOW_SIZE;
+#if DEBUG
+    if (db_flag_is_set("src_no_blocks")) {
+      read_source_files_in_blocks = FALSE;
+    }  /* if */
+    if (db_flag_is_set("src_windows_1")) {
+      source_window_pool_limit = 1;
+    } else if (db_flag_is_set("src_windows_2") &&
+               source_window_pool_limit > 2) {
+      source_window_pool_limit = 2;
+    }  /* if */
+    { static const struct { a_const_char *name; sizeof_t size; } sizes[] = {
+        { "src_read_1", 1 }, { "src_read_2", 2 }, { "src_read_3", 3 },
+        { "src_read_7", 7 }, { "src_read_15", 15 }, { "src_read_16", 16 },
+        { "src_read_17", 17 } };
+      sizeof_t i;
+      for (i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
+        if (db_flag_is_set(sizes[i].name)) {
+          source_read_size = sizes[i].size;
+          break;
+        }  /* if */
+      }  /* for */
+    }
+    source_span_limit = 0;
+    if (db_flag_is_set("src_span_1")) {
+      source_span_limit = 1;
+    } else if (db_flag_is_set("src_span_7")) {
+      source_span_limit = 7;
+    }  /* if */
+    source_window_stress = db_flag_is_set("src_window_stress");
+    memset(&source_window_stats, 0, sizeof(source_window_stats));
+#endif /* DEBUG */
+  }  /* if */
+}  /* init_source_window_settings */
+
+
+#if DEBUG
+
+static void display_source_window_stats(void)
+/*
+Display the statistics on the use of windows for reading source files
+(debugging option src_window_stats).  Most of them depend on the size and
+number of the windows, unless those are limited by debugging options.
+*/
+{
+  a_source_window_stats *stats = &source_window_stats;
+
+  fprintf(f_debug, "Source windows: files read in blocks = %lu, "
+                   "files read by characters = %lu\n",
+          stats->files_read_in_blocks, stats->files_read_by_characters);
+  fprintf(f_debug, "Source windows: resumptions = %lu (with window = %lu), "
+                   "windows taken = %lu\n",
+          stats->resumptions, stats->resumptions_with_window,
+          stats->windows_taken);
+  fprintf(f_debug, "Source windows: reopenings = %lu, "
+                   "repositionings = %lu, blocks read = %lu, "
+                   "bytes read = %lu\n",
+          stats->reopenings, stats->repositionings, stats->blocks_read,
+          stats->bytes_read);
+  fprintf(f_debug, "Source windows: windows allocated = %d, "
+                   "max. windows in use = %d\n",
+          stats->windows_allocated, stats->max_windows_in_use);
+}  /* display_source_window_stats */
+
+#endif /* DEBUG */
+
+
+#if UNICODE_SOURCE_SUPPORTED
+
+static INLINE a_boolean is_utf16_kind(a_unicode_source_kind ukind)
+/*
+Return TRUE if ukind is one of the UTF-16 encodings.
+*/
+{
+  return (int)ukind >= (int)usk_utf16LE;
+}  /* is_utf16_kind */
+
+
+static INLINE unsigned char *utf16_area_of_window(a_source_window_ptr swp)
+/*
+Return a pointer to the second area of the window swp of a UTF-16 encoded
+file (see above).
+*/
+{
+  return (unsigned char *)swp->data + SOURCE_WINDOW_UTF8_AREA_SIZE;
+}  /* utf16_area_of_window */
+
+
+static INLINE a_utf16_window_anchor *anchors_of_window(
+                                                    a_source_window_ptr swp)
+/*
+Return a pointer to the anchors of the window swp of a UTF-16 encoded file
+(see above).
+*/
+{
+  return (a_utf16_window_anchor *)(swp->data + SOURCE_WINDOW_UTF8_AREA_SIZE +
+                                   SOURCE_WINDOW_UTF16_AREA_SIZE);
+}  /* anchors_of_window */
+
+
+static void convert_utf16_in_window(a_source_window_ptr   swp,
+                                    a_unicode_source_kind ukind)
+/*
+Convert the complete UTF-16 characters in the second area of the window swp
+of a file with the UTF-16 encoding ukind to UTF-8, putting the result in
+the first area of the window, and record anchors for them.
+*/
+{
+  unsigned char         *utf16 = utf16_area_of_window(swp);
+  unsigned char         *utf8 = (unsigned char *)swp->data;
+  a_utf16_window_anchor *anchors = anchors_of_window(swp);
+  sizeof_t              in = 0, out = 0, size, next_anchor;
+  unsigned long         uc;
+
+  anchors[0].utf8_offset = 0;
+  anchors[0].utf16_offset = 0;
+  swp->num_anchors = 1;
+  next_anchor = SOURCE_WINDOW_ANCHOR_SPACING;
+  while ((size = decode_utf16_char(utf16 + in, swp->utf16_length - in, ukind,
+                                   &uc)) != 0) {
+    out += unicode_to_utf8(uc, utf8 + out);
+    in += size;
+    if (out >= next_anchor) {
+      anchors[swp->num_anchors].utf8_offset = (uint32_t)out;
+      anchors[swp->num_anchors].utf16_offset = (uint32_t)in;
+      swp->num_anchors++;
+      next_anchor = out + SOURCE_WINDOW_ANCHOR_SPACING;
+    }  /* if */
+  }  /* while */
+  swp->data_length = out;
+  swp->utf16_converted = in;
+}  /* convert_utf16_in_window */
+
+#endif /* UNICODE_SOURCE_SUPPORTED */
+
+
+static void find_position_of_window_char(a_source_window_ptr   swp,
+                                         a_unicode_source_kind ukind,
+                                         sizeof_t              offset,
+                                         long                  *position,
+                                         a_byte                *skip_count)
+/*
+Determine the position in the file whose block is in the window swp of the
+character at the given offset in the data of the window (or of the end of
+the block, if the offset is that of the end of the data).  ukind is the kind
+of Unicode encoding of the file.  Return the position in *position.  For a
+UTF-16 encoded file, the position is that of the UTF-16 character that the
+character was converted from; the number of UTF-8 characters that precede
+it in the conversion of that UTF-16 character is returned in *skip_count
+(otherwise, *skip_count is set to 0).
+*/
+{
+  *skip_count = 0;
+#if UNICODE_SOURCE_SUPPORTED
+  if (is_utf16_kind(ukind) && swp->num_anchors != 0) {
+    unsigned char         *utf16 = utf16_area_of_window(swp);
+    a_utf16_window_anchor *anchors = anchors_of_window(swp);
+    sizeof_t              k = swp->num_anchors - 1;
+    sizeof_t              in, out, size;
+    unsigned long         uc;
+    unsigned char         utf8[4];
+    /* Start from the last anchor at or before the character, and convert
+       the characters that follow it until the one containing the
+       character is reached. */
+    while (anchors[k].utf8_offset > offset) k--;
+    out = anchors[k].utf8_offset;
+    in = anchors[k].utf16_offset;
+    while (in < swp->utf16_converted) {
+      size = decode_utf16_char(utf16 + in, swp->utf16_converted - in, ukind,
+                               &uc);
+      check_assertion(size != 0);
+      if (out + unicode_to_utf8(uc, utf8) > offset) break;
+      out += unicode_to_utf8(uc, utf8);
+      in += size;
+    }  /* while */
+    *position = swp->file_position + (long)in;
+    *skip_count = (a_byte)(offset - out);
+  } else
+#endif /* UNICODE_SOURCE_SUPPORTED */
+  /* Do not insert code here. */
+  {
+    *position = swp->file_position + (long)offset;
+  }  /* if */
+}  /* find_position_of_window_char */
+
+
+static void release_window(int depth)
+/*
+The file of the entry at the given depth in the input stack, which is read
+in blocks and is not the file being read, loses its window.  Record where
+reading it is to resume.
+*/
+{
+  an_input_stack_entry_ptr ise = &input_stack[depth];
+  a_source_window_ptr      swp = &source_window_pool[ise->window];
+  long                     position;
+  a_byte                   skip_count;
+
+  find_position_of_window_char(swp, ise->unicode_source_kind,
+                               ise->window_position, &position, &skip_count);
+  if (position != ise->read_position || skip_count != 0) {
+    /* Reading must resume before the position reached in the file. */
+    ise->read_position = position;
+    ise->resume_skip_count = skip_count;
+    ise->reposition_needed = TRUE;
+    ise->end_of_contents_read = FALSE;
+  }  /* if */
+  swp->owner = -1;
+  ise->window = -1;
+}  /* release_window */
+
+
+static a_boolean window_is_exhausted(a_source_window_ptr swp)
+/*
+Return TRUE if all the characters in window swp, whose file is not the file
+being read, have been read, so that it can be given up without having to
+read anything again.
+*/
+{
+  an_input_stack_entry_ptr ise = &input_stack[swp->owner];
+  a_boolean                exhausted;
+
+  exhausted = (ise->window_position == swp->data_length);
+#if UNICODE_SOURCE_SUPPORTED
+  if (is_utf16_kind(ise->unicode_source_kind) &&
+      swp->utf16_converted != swp->utf16_length) {
+    /* The start of an incomplete UTF-16 character would have to be read
+       again. */
+    exhausted = FALSE;
+  }  /* if */
+#endif /* UNICODE_SOURCE_SUPPORTED */
+  return exhausted;
+}  /* window_is_exhausted */
+
+
+static void acquire_window(int depth)
+/*
+Give a window to the file of the entry at the given depth in the input
+stack, which is read in blocks and has no window.  If no window is free,
+take the one of another file, preferably one that has all been read, and
+otherwise the one least recently used.
+*/
+{
+  an_input_stack_entry_ptr ise = &input_stack[depth];
+  a_source_window_ptr      swp;
+  int                      i, chosen = -1, chosen_rank = 0;
+
+  check_assertion(ise->window == -1);
+  /* Rank the windows: an allocated free window is best, then a window
+     that has all been read, then an unallocated window, then any other
+     (least recently used first). */
+  for (i = 0; i < source_window_pool_limit; i++) {
+    int rank;
+    swp = &source_window_pool[i];
+    if (swp->owner == -1) {
+      rank = (swp->data != NULL) ? 4 : 2;
+    } else {
+      check_assertion(swp->owner != depth);
+      rank = window_is_exhausted(swp) ? 3 : 1;
+    }  /* if */
+    if (chosen == -1 || rank > chosen_rank ||
+        (rank == chosen_rank && rank != 4 && rank != 2 &&
+         swp->last_use < source_window_pool[chosen].last_use)) {
+      chosen = i;
+      chosen_rank = rank;
+    }  /* if */
+  }  /* for */
+  swp = &source_window_pool[chosen];
+  if (swp->owner != -1) {
+#if DEBUG
+    if (chosen_rank == 1) source_window_stats.windows_taken++;
+#endif /* DEBUG */
+    release_window(swp->owner);
+  }  /* if */
+  if (swp->data == NULL) {
+    swp->data = alloc_general((sizeof_t)SOURCE_WINDOW_SIZE +
+                              SOURCE_WINDOW_GUARD_SIZE);
+#if DEBUG
+    source_window_stats.windows_allocated++;
+#endif /* DEBUG */
+  }  /* if */
+  swp->owner = depth;
+  swp->data_length = 0;
+  swp->file_position = ise->read_position;
+#if UNICODE_SOURCE_SUPPORTED
+  swp->utf16_length = 0;
+  swp->utf16_converted = 0;
+  swp->num_anchors = 0;
+#endif /* UNICODE_SOURCE_SUPPORTED */
+  ise->window = chosen;
+  ise->window_position = 0;
+#if DEBUG
+  { int num_in_use = 0;
+    for (i = 0; i < SOURCE_WINDOW_POOL_SIZE; i++) {
+      if (source_window_pool[i].owner != -1) num_in_use++;
+    }  /* for */
+    if (num_in_use > source_window_stats.max_windows_in_use) {
+      source_window_stats.max_windows_in_use = num_in_use;
+    }  /* if */
+    check_assertion(source_window_stats.windows_allocated <=
+                    SOURCE_WINDOW_POOL_SIZE);
+  }
+#endif /* DEBUG */
+}  /* acquire_window */
+
+
+static void position_file_for_reading(an_input_stack_entry_ptr ise)
+/*
+Make sure that the file of ise, which is read in blocks, is open and
+positioned at read_position, reopening it if it was closed to limit the
+number of open files.
+*/
+{
+  an_open_file_result	open_result;
+
+  clear_open_file_result(&open_result);
+  if (ise->file == NULL) {
+    a_unicode_source_kind unicode_source_kind;
+#if DEBUG
+    if (debug_level >= 2) {
+      fprintf(f_debug, "re-opening at level %d, name = \"%s\", pos = %ld\n",
+                       ise->physical_depth, ise->full_name,
+                       ise->read_position);
+    }  /* if */
+    source_window_stats.reopenings++;
+#endif /* DEBUG */
+    /* This file was closed on a push_input_stack to keep down the number of
+       open files.  Re-open it and reposition it now. */
+    ise->file = open_source_file(ise->full_name, &open_result,
+                                 &unicode_source_kind);
+    if (ise->file == NULL ||
+        unicode_source_kind != ise->unicode_source_kind) {
+      /* File could not be re-opened; it was probably deleted since the
+         compilation started or the Unicode encoding changed since it was
+         last opened. */
+      file_open_error(es_catastrophe, ec_source, ise->full_name,
+                      &open_result);
+    }  /* if */
+    ise->reposition_needed = TRUE;
+  }  /* if */
+  if (ise->reposition_needed) {
+#if DEBUG
+    source_window_stats.repositionings++;
+#endif /* DEBUG */
+    if (fseek(ise->file, ise->read_position, SEEK_SET) != 0) {
+      /* The seek could not be done.  This implies some change in the file
+         since last it was opened. */
+      file_open_error(es_catastrophe, ec_source, ise->full_name,
+                      &open_result);
+    }  /* if */
+    ise->reposition_needed = FALSE;
+  }  /* if */
+}  /* position_file_for_reading */
+
+
+static a_boolean read_block_into_window(int depth)
+/*
+Read the next block of the file of the entry at the given depth in the
+input stack, which is read in blocks, into its window, replacing the
+characters there (which have all been read).  Return FALSE if there are
+no more characters in the file.  Otherwise, set the window_position field of
+the entry to the offset of the first character to be read.
+*/
+{
+  an_input_stack_entry_ptr ise = &input_stack[depth];
+  a_source_window_ptr      swp = &source_window_pool[ise->window];
+  a_boolean                chars_read = FALSE;
+  sizeof_t                 carried = 0;
+
+#if UNICODE_SOURCE_SUPPORTED
+  if (is_utf16_kind(ise->unicode_source_kind)) {
+    /* Keep the start of an incomplete UTF-16 character at the end of the
+       previous block, if any, at the start of the second area; the rest of
+       the block is read after it. */
+    unsigned char *utf16 = utf16_area_of_window(swp);
+    carried = swp->utf16_length - swp->utf16_converted;
+    if (carried != 0 && swp->utf16_converted != 0) {
+      memmove(utf16, utf16 + swp->utf16_converted, carried);
+    }  /* if */
+    swp->utf16_length = carried;
+    swp->utf16_converted = 0;
+    swp->num_anchors = 0;
+  }  /* if */
+#endif /* UNICODE_SOURCE_SUPPORTED */
+  swp->data_length = 0;
+  swp->file_position = ise->read_position - (long)carried;
+  while (!chars_read && !ise->end_of_contents_read) {
+    unsigned char *dest = (unsigned char *)swp->data;
+    sizeof_t      request = source_read_size, num_read;
+    if (ise->reposition_needed && request > SOURCE_WINDOW_RESUME_READ_SIZE) {
+      /* The file lost its window, so it may lose the new one soon too: read
+         only a small block at first. */
+      request = SOURCE_WINDOW_RESUME_READ_SIZE;
+    }  /* if */
+    position_file_for_reading(ise);
+#if UNICODE_SOURCE_SUPPORTED
+    if (is_utf16_kind(ise->unicode_source_kind)) {
+      dest = utf16_area_of_window(swp) + swp->utf16_length;
+      if (request > SOURCE_WINDOW_UTF16_AREA_SIZE - swp->utf16_length) {
+        request = SOURCE_WINDOW_UTF16_AREA_SIZE - swp->utf16_length;
+      }  /* if */
+    }  /* if */
+#endif /* UNICODE_SOURCE_SUPPORTED */
+    /* If fewer characters can be read than requested (e.g., because of a
+       read error), treat the end of those that could be read as the end
+       of the file, as is done when reading a file one character at a
+       time. */
+    num_read = fread(dest, 1, size_t_arg(request), ise->file);
+    ise->read_position += (long)num_read;
+    if (num_read < request) {
+      ise->end_of_contents_read = TRUE;
+    }  /* if */
+#if DEBUG
+    source_window_stats.blocks_read++;
+    source_window_stats.bytes_read += (unsigned long)num_read;
+#endif /* DEBUG */
+#if UNICODE_SOURCE_SUPPORTED
+    if (is_utf16_kind(ise->unicode_source_kind)) {
+      /* Convert the complete characters read so far (a block may contain
+         only the start of a character when it is very small). */
+      swp->utf16_length += num_read;
+      convert_utf16_in_window(swp, ise->unicode_source_kind);
+    } else
+#endif /* UNICODE_SOURCE_SUPPORTED */
+    /* Do not insert code here. */
+    {
+      swp->data_length = num_read;
+    }  /* if */
+    chars_read = (swp->data_length != 0);
+  }  /* while */
+  ise->window_position = 0;
+  if (chars_read) {
+    /* Skip the characters already read before the file lost its window
+       in the middle of the conversion of a UTF-16 character. */
+    check_assertion(ise->resume_skip_count < swp->data_length);
+    ise->window_position = ise->resume_skip_count;
+  }  /* if */
+  ise->resume_skip_count = 0;
+  return chars_read;
+}  /* read_block_into_window */
+
+
+static void make_window_chars_available(void)
+/*
+Set curr_input_buffer and the related variables to read the characters of
+the window of the current input file, which is read in blocks, from the
+offset given by the window_position field of its input stack entry.
+*/
+{
+  an_input_stack_entry_ptr ise = &input_stack[curr_reader_depth];
+  a_source_window_ptr      swp = &source_window_pool[ise->window];
+  sizeof_t                 end = swp->data_length;
+
+#if DEBUG
+  if (source_span_limit != 0 &&
+      end - ise->window_position > source_span_limit) {
+    end = ise->window_position + source_span_limit;
+  }  /* if */
+#endif /* DEBUG */
+  curr_input_buffer = swp->data;
+  curr_input_buffer_ptr = swp->data + ise->window_position;
+  curr_input_buffer_end = swp->data + end;
+}  /* make_window_chars_available */
+
+#endif /* READ_SOURCE_FILES_IN_BLOCKS */
+
+
+static int getc_curr_input_stream_unbuffered(void)
+/*
+Called by getc_curr_input_stream when no character is available from the
+window of the current input file.  If the file is read in blocks, make more
+characters of the window available, or read the next block into it, and
+return the next character, or EOF at the end of the file.  Otherwise, read
+the next character from the file.
+*/
+{
+  int ch;
+
+  if (curr_input_buffer == NULL) {
+    ch = getc_source(curr_input_stream, curr_file_getc_source_state);
+  } else {
+#if READ_SOURCE_FILES_IN_BLOCKS
+    an_input_stack_entry_ptr ise = &input_stack[curr_reader_depth];
+    a_source_window_ptr      swp = &source_window_pool[ise->window];
+    ise->window_position = (sizeof_t)(curr_input_buffer_ptr -
+                                      curr_input_buffer);
+    if (ise->window_position == swp->data_length) {
+      /* All the characters of the window have been read. */
+      (void)read_block_into_window(curr_reader_depth);
+#if DEBUG
+    } else if (source_window_stress) {
+      /* Check that reading can resume at the position recorded when a file
+         loses its window. */
+      release_window(curr_reader_depth);
+      acquire_window(curr_reader_depth);
+      (void)read_block_into_window(curr_reader_depth);
+#endif /* DEBUG */
+    }  /* if */
+    make_window_chars_available();
+#endif /* READ_SOURCE_FILES_IN_BLOCKS */
+    ch = EOF;
+    if (curr_input_buffer_ptr != curr_input_buffer_end) {
+      ch = (int)(unsigned char)*curr_input_buffer_ptr++;
+    }  /* if */
+  }  /* if */
+  return ch;
+}  /* getc_curr_input_stream_unbuffered */
+
+
+static long curr_input_char_position(void)
+/*
+Return the position in the current input file (i.e., the actual file) of
+the character most recently read from it, which must not be in the middle
+of the conversion of a UTF-16 character to UTF-8.
+*/
+{
+  long position;
+
+  if (curr_input_buffer != NULL) {
+#if READ_SOURCE_FILES_IN_BLOCKS
+    an_input_stack_entry_ptr ise = &input_stack[curr_reader_depth];
+    a_byte                   skip_count;
+    find_position_of_window_char(
+                       &source_window_pool[ise->window],
+                       ise->unicode_source_kind,
+                       (sizeof_t)(curr_input_buffer_ptr - 1 -
+                                  curr_input_buffer),
+                       &position, &skip_count);
+#else /* !READ_SOURCE_FILES_IN_BLOCKS */
+    position = -1;
+#endif /* READ_SOURCE_FILES_IN_BLOCKS */
+  } else {
+    position = ftell(curr_input_stream);
+#if UNICODE_SOURCE_SUPPORTED
+    if ((int)curr_file_getc_source_state.unicode_source_kind >=
+        (int)usk_utf16LE) {
+      /* Back up over the bytes of the UTF-16 character. */
+      position -= curr_file_getc_source_state.last_char_size;
+    } else
+#endif /* UNICODE_SOURCE_SUPPORTED */
+    /* Do not insert code here. */
+    {
+      position -= 1;
+    }  /* if */
+  }  /* if */
+  return position;
+}  /* curr_input_char_position */
 
 
 /*
@@ -8066,6 +8818,53 @@ the number of times that the file appears there.
 }  /* look_for_file_on_input_stack */
 
 
+static void start_reading_curr_input_file(void)
+/*
+The file of the current input stack entry (curr_ise->file) has just been
+opened and positioned after any byte order mark.  Unless the file is stdin
+or cannot be repositioned (e.g., it is a pipe), give it a window so that it
+is read in blocks.  Set the fields of curr_ise describing the reading of the
+file, and the variables describing the current input file.
+*/
+{
+  curr_ise->physical_depth = depth_input_stack;
+  curr_ise->window = -1;
+  curr_ise->window_position = 0;
+  curr_ise->read_position = 0;
+  curr_ise->resume_skip_count = 0;
+  curr_ise->read_in_blocks = FALSE;
+  curr_ise->reposition_needed = FALSE;
+  curr_ise->end_of_contents_read = FALSE;
+  curr_input_stream = curr_ise->file;
+  curr_input_buffer = NULL;
+  curr_input_buffer_ptr = NULL;
+  curr_input_buffer_end = NULL;
+#if READ_SOURCE_FILES_IN_BLOCKS
+  if (read_source_files_in_blocks && curr_ise->file != stdin) {
+    long position = ftell(curr_ise->file);
+    if (position >= 0) {
+      /* The file can be repositioned; read it in blocks.  The first block
+         is read when the first character is needed. */
+      curr_ise->read_in_blocks = TRUE;
+      curr_ise->read_position = position;
+      acquire_window(depth_input_stack);
+      source_window_pool[curr_ise->window].last_use = ++source_window_clock;
+      curr_reader_depth = depth_input_stack;
+      make_window_chars_available();
+      curr_input_stream = NULL;
+    }  /* if */
+  }  /* if */
+#if DEBUG
+  if (curr_ise->read_in_blocks) {
+    source_window_stats.files_read_in_blocks++;
+  } else {
+    source_window_stats.files_read_by_characters++;
+  }  /* if */
+#endif /* DEBUG */
+#endif /* READ_SOURCE_FILES_IN_BLOCKS */
+}  /* start_reading_curr_input_file */
+
+
 void push_input_stack(
 		FILE     			*new_input_file,
                 a_const_char			*name_as_written,
@@ -8144,11 +8943,31 @@ used to find this file.
       base_ise = curr_ise;
     }  /* if */
   }  /* if */
-  /* If the maximum number of files has already been opened, close the
-     top-most file in the input stack after remembering its current
-     position for later re-opening.  This prevents hogging of system
-     resources, and works efficiently for moderate nesting depths. */
-  if (depth_input_stack >= MAX_INCLUDE_FILES_OPEN_AT_ONCE) {
+#if READ_SOURCE_FILES_IN_BLOCKS
+  if (depth_input_stack < 0) {
+    init_source_window_settings();
+  }  /* if */
+#endif /* READ_SOURCE_FILES_IN_BLOCKS */
+  if (curr_input_buffer != NULL) {
+#if READ_SOURCE_FILES_IN_BLOCKS
+    /* The current file is read in blocks; remember where to resume reading
+       it in its window.  If the maximum number of files has already been
+       opened, close it (reading it resumes at read_position after its
+       window, if it keeps it, has all been read). */
+    an_input_stack_entry_ptr reader = &input_stack[curr_reader_depth];
+    reader->window_position = (sizeof_t)(curr_input_buffer_ptr -
+                                         curr_input_buffer);
+    if (depth_input_stack >= MAX_INCLUDE_FILES_OPEN_AT_ONCE &&
+        reader->file != NULL) {
+      (void)fclose(reader->file);
+      reader->file = NULL;
+    }  /* if */
+#endif /* READ_SOURCE_FILES_IN_BLOCKS */
+  } else if (depth_input_stack >= MAX_INCLUDE_FILES_OPEN_AT_ONCE) {
+    /* If the maximum number of files has already been opened, close the
+       top-most file in the input stack after remembering its current
+       position for later re-opening.  This prevents hogging of system
+       resources, and works efficiently for moderate nesting depths. */
     curr_ise->position = ftell(curr_ise->file);
     (void)fclose(curr_ise->file);
     curr_ise->file = NULL;
@@ -8171,12 +8990,13 @@ used to find this file.
   curr_ise->line_number = 0;
   curr_ise->position    = 0;
   curr_ise->actual_line = 0;
-  /* Update other variables describing the current state. */
-  eof_read_on_curr_input_stream = FALSE;
-  curr_input_stream = curr_ise->file;
+  curr_ise->unicode_source_kind = unicode_source_kind;
   /* Save the "display" form of the name and the full name. */
   curr_ise->full_name = full_file_name;
   curr_ise->file_name = display_name;
+  start_reading_curr_input_file();
+  /* Update other variables describing the current state. */
+  eof_read_on_curr_input_stream = FALSE;
   curr_ise->dir_name = gs_directory_of(full_file_name);
   curr_ise->dir_entry = dir_entry;
   curr_ise->is_include_file = is_include_file;
@@ -8188,7 +9008,6 @@ used to find this file.
 				      any_tokens_fetched_from_curr_input_file;
   curr_ise->is_preinclude = is_preinclude;
   curr_ise->do_not_advance_past_end_of_file = preinclude_macros;
-  curr_ise->unicode_source_kind = unicode_source_kind;
 #if UNICODE_SOURCE_SUPPORTED
   curr_file_unicode_source_kind = unicode_source_kind;
   clear_getc_source_state(&curr_file_getc_source_state, unicode_source_kind);
@@ -8497,9 +9316,24 @@ at the next level down.
     }  /* if */
   }  /* if */
 #endif /* INSTANTIATION_BY_IMPLICIT_INCLUSION */
-  /* Close the current input file. */
-  (void)fclose(curr_input_stream);
+  /* Close the current input file, and free its window if it is read in
+     blocks. */
+  if (curr_input_buffer != NULL) {
+#if READ_SOURCE_FILES_IN_BLOCKS
+    check_assertion(curr_reader_depth == depth_input_stack);
+    if (curr_ise->file != NULL) {
+      (void)fclose(curr_ise->file);
+    }  /* if */
+    source_window_pool[curr_ise->window].owner = -1;
+    curr_ise->window = -1;
+#endif /* READ_SOURCE_FILES_IN_BLOCKS */
+  } else {
+    (void)fclose(curr_input_stream);
+  }  /* if */
   curr_ise->file = NULL;
+  curr_input_buffer = NULL;
+  curr_input_buffer_ptr = NULL;
+  curr_input_buffer_end = NULL;
   eof_read_on_curr_input_stream = FALSE;
   at_end_of_source_file = FALSE;
   /* If preprocessing output is being generated, force out the previous
@@ -8552,6 +9386,12 @@ at the next level down.
       pop_primary_include_search_dir(dir_name_of_primary_source_file,
                                      /*system_include_dir=*/FALSE);
     }  /* if */
+    curr_reader_depth = -1;
+#if READ_SOURCE_FILES_IN_BLOCKS && DEBUG
+    if (is_end_of_primary_source_file && db_flag_is_set("src_window_stats")) {
+      display_source_window_stats();
+    }  /* if */
+#endif /* READ_SOURCE_FILES_IN_BLOCKS && DEBUG */
   } else {
     a_unicode_source_kind     unicode_source_kind;
 #if INSTANTIATION_BY_IMPLICIT_INCLUSION
@@ -8559,7 +9399,29 @@ at the next level down.
 #endif /* INSTANTIATION_BY_IMPLICIT_INCLUSION */
     curr_ise = &input_stack[depth_input_stack];
     base_ise = curr_ise;
-    if (curr_ise->file == NULL) {
+    if (input_stack[curr_ise->physical_depth].read_in_blocks) {
+#if READ_SOURCE_FILES_IN_BLOCKS
+      /* The file is read in blocks.  Resume reading where we left off: in
+         its window if it still has one, or else at the position recorded
+         when it lost its window (the block is read, and the file reopened if
+         necessary, when the next character is needed). */
+      an_input_stack_entry_ptr reader =
+                                   &input_stack[curr_ise->physical_depth];
+      curr_reader_depth = curr_ise->physical_depth;
+#if DEBUG
+      source_window_stats.resumptions++;
+      if (reader->window != -1) {
+        source_window_stats.resumptions_with_window++;
+      }  /* if */
+#endif /* DEBUG */
+      if (reader->window == -1) {
+        acquire_window(curr_reader_depth);
+      }  /* if */
+      source_window_pool[reader->window].last_use = ++source_window_clock;
+      make_window_chars_available();
+#endif /* READ_SOURCE_FILES_IN_BLOCKS */
+      curr_input_stream = NULL;
+    } else if (curr_ise->file == NULL) {
       an_open_file_result	open_result;
 #if DEBUG
       if (debug_level >= 2) {
@@ -8587,7 +9449,9 @@ at the next level down.
                         &open_result);
       }  /* if */
     }  /* if */
-    curr_input_stream = curr_ise->file;
+    if (curr_input_buffer == NULL) {
+      curr_input_stream = curr_ise->file;
+    }  /* if */
 #if UNICODE_SOURCE_SUPPORTED
     curr_file_unicode_source_kind = curr_ise->unicode_source_kind;
     clear_getc_source_state(&curr_file_getc_source_state,
@@ -9588,7 +10452,7 @@ literals in C++11.
       base_ise->next_index_point = update_file_index(
                                         base_ise->assoc_actual_il_file,
                                         base_ise->actual_line,
-                                        ftell(base_ise->file) - 1);
+                                        curr_input_char_position());
     }  /* if */
     /* Read characters until the newline indicating end of line. */
     /* Every attempt is made to make this FAST, since every character of
@@ -9892,7 +10756,7 @@ line_loop:
     base_ise->next_index_point = update_file_index(
                                         base_ise->assoc_actual_il_file,
                                         base_ise->actual_line,
-                                        ftell(base_ise->file) - 1);
+                                        curr_input_char_position());
   }  /* if */
   /* Check for an empty line. */
   if (ch == '\n') {
@@ -31223,6 +32087,18 @@ done to determine whether a precompiled header may be used.
   at_end_of_source_file = FALSE;
   /* Static variables in lexical.c: */
   curr_input_stream = NULL;
+  curr_input_buffer = NULL;
+  curr_input_buffer_ptr = NULL;
+  curr_input_buffer_end = NULL;
+  curr_reader_depth = -1;
+#if READ_SOURCE_FILES_IN_BLOCKS
+  { int i;
+    /* All the windows are free (any data allocated for them is kept). */
+    for (i = 0; i < SOURCE_WINDOW_POOL_SIZE; i++) {
+      source_window_pool[i].owner = -1;
+    }  /* for */
+  }
+#endif /* READ_SOURCE_FILES_IN_BLOCKS */
   eof_read_on_curr_input_stream = FALSE;
   after_end_of_all_source = FALSE;
   init_do_not_put_curr_line_in_pp_output = TRUE;
@@ -31448,8 +32324,29 @@ the point at which the compilation was terminated.
       } else {
         close_file_if_open(&ise->file);
       }  /* if */
+      ise->window = -1;
     }  /* for */
   }  /* if */
+#if READ_SOURCE_FILES_IN_BLOCKS
+  { int i;
+    /* Free the windows for reading source files. */
+    for (i = 0; i < SOURCE_WINDOW_POOL_SIZE; i++) {
+      a_source_window_ptr swp = &source_window_pool[i];
+      if (swp->data != NULL) {
+        free_general(swp->data, (sizeof_t)SOURCE_WINDOW_SIZE +
+                                  SOURCE_WINDOW_GUARD_SIZE);
+        swp->data = NULL;
+      }  /* if */
+      swp->owner = -1;
+    }  /* for */
+  }
+  /* The debugging options may be different for the next compilation. */
+  source_window_settings_initialized = FALSE;
+#endif /* READ_SOURCE_FILES_IN_BLOCKS */
+  curr_reader_depth = -1;
+  curr_input_buffer = NULL;
+  curr_input_buffer_ptr = NULL;
+  curr_input_buffer_end = NULL;
   /* Make sure we don't go through the loop above if this routine is called
      again before input_stack has been reset. */
   depth_input_stack = -1;
