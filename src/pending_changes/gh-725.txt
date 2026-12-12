@@ -1,0 +1,17 @@
+[GH #725]
+C++-generating back end: parentheses around temporary template arguments
+
+In configurations with PARENS_IN_IL set to FALSE, the C++-generating back end
+could drop the parentheses around an explicit temporary expression used as a
+non-type template argument (including pack expansions).  The resulting code
+treated the argument as a function type instead of a value, which could select
+a different overload.  For example, with --c++11:
+
+  struct S { constexpr operator int() const { return 0; } };
+  template<typename T> void f();
+  template<int N> void f();
+  void g() {
+    f<(S())>();  // Previously generated as f<S()>().
+  }
+
+The generated code now preserves the parentheses.

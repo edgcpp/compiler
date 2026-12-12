@@ -554,6 +554,7 @@ Output the indicated template argument in the way described by octl.
           octl->output_str(error_text(ec_undetermined_constant), octl);
         } else {
           a_boolean        need_parens, saved_local_expr_ref;
+          a_boolean        parenthesize_temp;
           an_expr_node_ptr expr, saved_expr;
           a_type_ptr       saved_type;
           check_assertion(con != NULL);
@@ -635,14 +636,21 @@ Output the indicated template argument in the way described by octl.
           if (expr != NULL && octl->skip_implicit_steps != NULL) {
             expr = octl->skip_implicit_steps(expr);
           }  /* if */
-          /* See whether we need parentheses around the argument to prevent
-             a ">" operator from being interpreted as the end of the
-             argument list or to ensure that an ellipsis applies to the
-             entire expression.  (enk_temp_init nodes are exempted because
-             parentheses are not needed and because older versions of g++
-             have a bug that causes errors compiling the resulting code if
-             parentheses are used in that context.) */
-          need_parens = octl->gen_compilable_code &&
+          /* Decide whether to wrap the argument in parentheses.  Parentheses
+             around a temporary are significant ("(T())..."  versus "T()..."
+             select different overloads), so when there are no eok_parens
+             nodes, they are restored when the source had them.  Otherwise
+             parentheses are added only when needed: to protect a ">" or comma
+             operator, or to make an ellipsis apply to the entire expression.
+             Redundant parentheses around a temporary, an aggregate constant,
+             or a template parameter name in a pack expansion must be
+             suppressed: they are rejected by older versions of g++, and in
+             some cases by MSVC and clang, compiling the generated code. */
+          parenthesize_temp = !PARENS_IN_IL && octl->gen_compilable_code &&
+                              expr != NULL &&
+                              node_is(expr, enk_temp_init) &&
+                              expr->is_parenthesized;
+          need_parens = !parenthesize_temp && octl->gen_compilable_code &&
                         (octl->has_unprotected_gt_or_comma_operation == NULL ||
                          octl->has_unprotected_gt_or_comma_operation(expr) ||
                          (tap->is_pack &&
@@ -653,6 +661,7 @@ Output the indicated template argument in the way described by octl.
                                (node_constant_is(expr, ck_template_param) &&
                                 tpck_is(node_constant(expr),
                                         tpck_param))))))));
+          if (parenthesize_temp) octl->output_str("(", octl);
           if (is_any_reference_type(con->type)) {
             /* A reference parameter.  Display specially -- one level of
                indirection must be removed. */
@@ -684,6 +693,7 @@ Output the indicated template argument in the way described by octl.
             form_constant(con, need_parens, octl);
             con->implicit_cast = saved_implicit_cast;
           }  /* if */
+          if (parenthesize_temp) octl->output_str(")", octl);
           con->expr = saved_expr;
           con->local_expr_ref = saved_local_expr_ref;
           con->type = saved_type;
