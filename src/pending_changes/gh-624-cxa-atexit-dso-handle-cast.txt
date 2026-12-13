@@ -1,0 +1,24 @@
+[GH #624]
+Lowering: ill-typed arguments in calls of __cxa_atexit
+
+In configurations that do IL lowering with the IA-64 ABI, the lowered call
+that registers the destruction of a static object, __cxa_atexit or
+__cxa_thread_atexit, passed &__dso_handle (of type void**) to a parameter of
+type void* without a conversion.  When the address of the object was not a
+constant, the object pointer was likewise passed without a conversion.  A C
+compiler accepts such a call, but a back end that checks the argument types of
+the IL could reject it.  For example:
+
+  struct S { ~S(); };
+  void f() { static S s; }
+    // Previously, the lowered call was
+    //   __cxa_atexit((void (*)(void *))S::~S, (void *)&s, &__dso_handle)
+
+Here, __cxa_atexit is declared as
+int __cxa_atexit(void (*)(void *), void *, void *), so its third argument,
+&__dso_handle, of type void**, did not match the type of its parameter.  For
+instance, a back end generating LLVM IR with typed pointers (in which a call
+whose argument types differ from the parameter types is invalid) rejected the
+lowered code for this example, even though the source is well-formed.
+
+The arguments are now converted to the parameter types.

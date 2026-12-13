@@ -8016,6 +8016,10 @@ code at *insert_location and update *insert_location accordingly.
        argument to the runtime routine. */
     object_node = make_address_of_init_entity_node(ipdp,
                                                    /*using_as_dest=*/FALSE);
+    /* The parameter has type void* (see the prototype below); convert the
+       object pointer, as is done for the constant address in the other
+       case (implicit_cast above). */
+    object_node = add_cast_if_necessary(object_node, void_star_type());
   } else {
     object_node = alloc_node_for_constant(object_con);
   }  /* if */
@@ -8032,7 +8036,13 @@ code at *insert_location and update *insert_location accordingly.
     dso_handle_var->ELF_visibility = (an_ELF_visibility_kind)evk_hidden;
 #endif /* GNU_VISIBILITY_ATTRIBUTE_ALLOWED */
   }  /* if */
-  dso_handle_node = var_addr_expr(dso_handle_var);
+  /* &__dso_handle has type void**, but the DSO handle parameter has type
+     make_dso_handle_type() (void*): convert it, like the other two
+     arguments.  Without the cast the call in the IL is ill-typed, which a
+     back end that checks argument types (e.g., LLVM with typed pointers)
+     rejects. */
+  dso_handle_node = add_cast_if_necessary(var_addr_expr(dso_handle_var),
+                                          make_dso_handle_type());
   dtor_node->next = object_node;
   object_node->next = dso_handle_node;
   /* Make a call of __cxa_atexit or __cxa_thread_atexit as appropriate.

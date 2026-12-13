@@ -1,0 +1,228 @@
+fe_only -DTEST_NUMBER=1 --c++11 --g++ --gnu_version=150000 --no_exceptions --il_display Test_name.c
+func-scope expr-node#1
+type:                    file-scope type#1: unsigned long
+next:                    NULL
+variable:                file-scope variable#1
+
+func-scope expr-node#2
+type:                    file-scope type#2: unsigned long *
+next:                    NULL
+operation.kind:          eok_address_of
+operands:                func-scope expr-node#1
+
+func-scope expr-node#3
+type:                    file-scope type#3: char *
+next:                    NULL
+operation.kind:          eok_cast
+operands:                func-scope expr-node#2
+
+func-scope expr-node#4
+type:                    file-scope type#4: char
+next:                    func-scope expr-node#5
+operation.kind:          eok_indirect
+operands:                func-scope expr-node#3
+
+func-scope expr-node#5
+type:                    file-scope type#4: char
+next:                    NULL
+kind:                    enk_constant
+constant:                file-scope constant#1: '\000'
+
+func-scope expr-node#6
+type:                    file-scope type#5: int (*)(unsigned long *)
+next:                    func-scope expr-node#7
+kind:                    enk_routine
+routine:                 file-scope routine#1: __cxa_guard_acquire
+
+func-scope expr-node#8
+type:                    file-scope type#1: unsigned long
+next:                    NULL
+variable:                file-scope variable#1
+
+func-scope expr-node#7
+type:                    file-scope type#2: unsigned long *
+next:                    NULL
+operation.kind:          eok_address_of
+operands:                func-scope expr-node#8
+
+func-scope expr-node#9
+type:                    file-scope type#6: int
+kind:                    enk_operation
+operation.kind:          eok_call
+operands:                func-scope expr-node#6
+
+func-scope expr-node#10
+type:                    file-scope type#7: int (*)(void (*)(void *), void *, void *)
+next:                    func-scope expr-node#11
+kind:                    enk_routine
+routine:                 file-scope routine#2: __cxa_atexit
+
+func-scope expr-node#12
+type:                    file-scope type#8: void (*)(S *)
+next:                    NULL
+kind:                    enk_constant
+constant:                file-scope constant#2: &~S
+
+func-scope expr-node#11
+type:                    file-scope type#9: void (*)(void *)
+next:                    func-scope expr-node#13
+operation.kind:          eok_cast
+operands:                func-scope expr-node#12
+
+func-scope expr-node#13
+type:                    file-scope type#10: void *
+next:                    func-scope expr-node#14
+kind:                    enk_constant
+constant:                file-scope constant#3: (void *)(&st_obj)
+
+func-scope expr-node#15
+type:                    file-scope type#10: void *
+next:                    NULL
+variable:                file-scope variable#2: __dso_handle
+
+func-scope expr-node#16
+type:                    file-scope type#11: void **
+next:                    NULL
+operation.kind:          eok_address_of
+operands:                func-scope expr-node#15
+
+func-scope expr-node#14
+type:                    file-scope type#10: void *
+next:                    NULL
+operation.kind:          eok_cast
+operands:                func-scope expr-node#16
+
+func-scope expr-node#17
+type:                    file-scope type#6: int
+kind:                    enk_operation
+operation.kind:          eok_call
+operands:                func-scope expr-node#10
+
+func-scope expr-node#18
+type:                    file-scope type#12: void (*)(unsigned long *)
+next:                    func-scope expr-node#7
+kind:                    enk_routine
+routine:                 file-scope routine#3: __cxa_guard_release
+
+func-scope expr-node#19
+type:                    file-scope type#13: void
+kind:                    enk_operation
+operation.kind:          eok_call
+operands:                func-scope expr-node#18
+
+func-scope expr-node#20
+type:                    file-scope type#1: unsigned long
+next:                    NULL
+variable:                file-scope variable#3
+
+func-scope expr-node#21
+type:                    file-scope type#2: unsigned long *
+next:                    NULL
+operation.kind:          eok_address_of
+operands:                func-scope expr-node#20
+
+func-scope expr-node#22
+type:                    file-scope type#3: char *
+next:                    NULL
+operation.kind:          eok_cast
+operands:                func-scope expr-node#21
+
+func-scope expr-node#23
+type:                    file-scope type#4: char
+next:                    func-scope expr-node#24
+operation.kind:          eok_indirect
+operands:                func-scope expr-node#22
+
+func-scope expr-node#24
+type:                    file-scope type#4: char
+next:                    NULL
+kind:                    enk_constant
+constant:                file-scope constant#1: '\000'
+
+func-scope expr-node#25
+type:                    file-scope type#14: int (*)(void (*)(void *), void *, void *)
+next:                    func-scope expr-node#26
+kind:                    enk_routine
+routine:                 file-scope routine#4: __cxa_thread_atexit
+
+func-scope expr-node#27
+type:                    file-scope type#8: void (*)(S *)
+next:                    NULL
+kind:                    enk_constant
+constant:                file-scope constant#2: &~S
+
+func-scope expr-node#26
+type:                    file-scope type#9: void (*)(void *)
+next:                    func-scope expr-node#28
+operation.kind:          eok_cast
+operands:                func-scope expr-node#27
+
+func-scope expr-node#29
+type:                    file-scope type#15: S
+next:                    NULL
+variable:                file-scope variable#4: _ZZ1gvE6tl_obj
+
+func-scope expr-node#30
+type:                    file-scope type#16: S *
+next:                    NULL
+operation.kind:          eok_address_of
+operands:                func-scope expr-node#29
+
+func-scope expr-node#28
+type:                    file-scope type#10: void *
+next:                    func-scope expr-node#31
+operation.kind:          eok_cast
+operands:                func-scope expr-node#30
+
+func-scope expr-node#32
+type:                    file-scope type#10: void *
+next:                    NULL
+variable:                file-scope variable#2: __dso_handle
+
+func-scope expr-node#33
+type:                    file-scope type#11: void **
+next:                    NULL
+operation.kind:          eok_address_of
+operands:                func-scope expr-node#32
+
+func-scope expr-node#31
+type:                    file-scope type#10: void *
+next:                    NULL
+operation.kind:          eok_cast
+operands:                func-scope expr-node#33
+
+func-scope expr-node#34
+type:                    file-scope type#6: int
+kind:                    enk_operation
+operation.kind:          eok_call
+operands:                func-scope expr-node#25
+
+func-scope expr-node#35
+type:                    file-scope type#1: unsigned long
+next:                    NULL
+variable:                file-scope variable#3
+
+func-scope expr-node#36
+type:                    file-scope type#2: unsigned long *
+next:                    NULL
+operation.kind:          eok_address_of
+operands:                func-scope expr-node#35
+
+func-scope expr-node#37
+type:                    file-scope type#3: char *
+next:                    NULL
+operation.kind:          eok_cast
+operands:                func-scope expr-node#36
+
+func-scope expr-node#38
+type:                    file-scope type#4: char
+next:                    func-scope expr-node#39
+operation.kind:          eok_indirect
+operands:                func-scope expr-node#37
+
+func-scope expr-node#39
+type:                    file-scope type#4: char
+next:                    NULL
+kind:                    enk_constant
+constant:                file-scope constant#4: '\001'
+
