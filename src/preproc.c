@@ -2390,6 +2390,7 @@ and may have extra operands at the end).
   a_boolean     from_system_include = FALSE;
   a_boolean     suppress_pop = FALSE;
   a_boolean     push_clone = FALSE;
+  a_boolean     entering_file = FALSE;
   a_boolean     suppress_push = FALSE;
   a_boolean     leave_to_includer = FALSE;
 
@@ -2518,6 +2519,7 @@ and may have extra operands at the end).
              stack. */
           suppress_pop = TRUE;
           push_clone = TRUE;
+          entering_file = TRUE;
         } else if (*start_of_curr_token == '2') {
           if (curr_ise->assoc_il_file != curr_ise->assoc_actual_il_file) {
             /* Resuming the previous file on the stack, do not push it. */
@@ -2626,6 +2628,7 @@ and may have extra operands at the end).
     if (push_clone) {
       /* Track the tree structure implied by the #line directives. */
       push_cloned_input_stack_entry();
+      curr_ise->entered_by_line_directive = entering_file;
       parent_sfp = curr_ise->assoc_il_file;
     } else {
       /* Just record the transition to a new file; the "parent" will be

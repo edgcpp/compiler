@@ -1,0 +1,14 @@
+[GH #743]
+Diagnose a module declaration in an included file
+
+A module declaration that came from a file entered by a #include directive
+or by a line marker was accepted.  The module directive must be in the main
+source file ([cpp.pre]), so this is now an error.  For example:
+
+  // m.h
+  export module m;
+
+  // main.cpp
+  #include "m.h"    // Now an error: "a module declaration cannot appear in
+                    // an included file".
+  export int f();
