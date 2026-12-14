@@ -3,12 +3,8 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
   __thread templated_struct                  bar6; // expected-error{{no viable constructor or deduction guide for deduction of template arguments of 'templated_struct'}}
                                              ^
 
-"Test_name.c", line 79: error: thread-local storage class is not valid here
-    template<int J> static inline thread_local int b alignas(J) = J; // expected-error{{alignment (64) of thread-local variable}}
-                    ^
-
 "Test_name.c", line 86: warning: variable "s_instance" was declared but never referenced
       S<64> s_instance; // expected-note{{in instantiation of template class 'S<64>' requested here}}
             ^
 
-2 errors detected in the compilation of "Test_name.c".
+1 error detected in the compilation of "Test_name.c".
