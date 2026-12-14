@@ -1,5 +1,80 @@
 Version 7.1
 
+12/13/26 [GH #725]
+C++-generating back end: parentheses around temporary template arguments
+
+In configurations with PARENS_IN_IL set to FALSE (the default), the
+C++-generating back end could drop the parentheses around an explicit temporary
+expression used as a non-type template argument (including pack expansions).
+Without the parentheses, the argument could be parsed as a function type rather
+than as an expression, which could select a different overload.  For example,
+with --c++11:
+
+  struct S { constexpr operator int() const { return 0; } };
+  template<typename T> void f();
+  template<int N> void f();
+  void g() {
+    f<(S())>();  // Previously generated as f<S()>().
+  }
+
+The generated code now preserves the parentheses.
+
+
+12/13/26 [GH #602]
+Freeing over-aligned array new storage on an exception (non-IA-64 ABI)
+
+With the non-IA-64 ABI, when an element constructor threw during the
+initialization of an array new of an over-aligned class from a braced or
+parenthesized initializer list, e.g.,
+
+  struct alignas(64) A { A(); ~A(); };
+  new A[n]{};
+
+the storage was freed using the default array new prefix size instead of the
+alignment of the class: The wrong pointer was passed to operator delete[].
+The default prefix was also used by the array length overflow check.  It now
+uses the allocation's prefix in both cases.
+
+
+12/13/26 [GH #711]
+GCC/Clang compatibility: Pointee definitions for __builtin_clear_padding
+
+In GCC and Clang emulation modes, when a call to __builtin_clear_padding was
+the only use requiring the definition of a class template specialization, the
+C-generating back end could emit a forward declaration.  This caused GCC or
+Clang to reject the generated C.  For example, with --gnu_version=150200:
+
+  template<typename T> struct C { T x; };
+  void f(C<int>* p) {
+    __builtin_clear_padding(p);  // Previously, GCC rejected the generated C.
+  }
+
+The front end now also diagnoses calls to __builtin_clear_padding in GCC and
+Clang emulation modes when the argument does not point to a complete,
+non-const object type, and diagnoses function-pointer arguments to
+__builtin_zero_non_value_bits in Microsoft emulation mode.
+
+
+12/13/26 [GH #605]
+Rows of multidimensional arrays of an empty class in generated C
+
+In configurations in which the C-generating back end represents an empty
+class by an empty struct (USE_EMPTY_STRUCT_IN_GENERATED_C, which is TRUE by
+default for 64-bit GCC targets and for Clang targets), pointer arithmetic on
+pointers to arrays of such a class (e.g., to the rows of a multidimensional
+array) did not take into account that the struct has size zero in the
+generated code.  The rows all had the same address, and the difference of two
+pointers to rows did not compile.  That is now fixed, including for rows that
+are GNU variable-length arrays.  For example:
+
+  struct Z {};
+  void f() {
+    Z a[3][2];
+    Z (*p)[2] = a + 1;  // Previously the address of a[0].
+    long n = p - a;     // Previously an error in the generated C.
+  }
+
+
 12/11/26 [GH #536]
 Instances of "__thread" variable templates are thread-local
 
