@@ -18826,31 +18826,42 @@ prototype instantiation context.
         var->is_initonly ||
 #endif /* MICROSOFT_EXTENSIONS_ALLOWED */
         ((nonreal_context || is_template) &&
-         is_template_param_type(var->is_constexpr ? skip_array_types(type)
-                                                  : type))) {
+         has_dependent_type_kind(var->is_constexpr ? skip_array_types(type)
+                                                   : type))) {
     result = TRUE;
   }  /* if */
   return result;
 }  /* is_valid_static_member_constant_type */
 
 
-a_type_ptr report_invalid_member_constant(a_decl_parse_state_ptr  dps,
-                                          a_type_ptr              type,
-                                          a_source_position_ptr   pos)
+a_boolean reject_invalid_member_constant(a_decl_parse_state_ptr  dps,
+                                         a_type_ptr              &type,
+                                         a_source_position_ptr   pos)
 /*
-Check whether type is a valid type for a const static data member or
-variable template.  Issue an error, if appropriate.  *dps tracks general
-information about the current declaration.  pos is the position to be
-used for an error, if any.  Return the original type, or an error type
-if an error is detected.
+Diagnose an in-class initializer for an invalid static data member type at
+pos and return TRUE if the initializer must be discarded.  If necessary for
+error recovery, replace type with an error type and invalidate the type in
+*dps, which describes the member declaration.
 */
 {
+  a_boolean  reject = TRUE;
+
   if (!is_error_type(type)) {
     if (!is_const_qualified_type(type)) {
       pos_error(ec_member_constant_not_const, pos);
     } else {
-      pos_ty_error(ec_invalid_member_constant_type, pos, type);
-      if (dps->has_deduced_type) {
+      an_error_code      ec = ec_invalid_member_constant_type;
+      an_error_severity  sev = es_error;
+
+      if (gpp_mode && !clang_mode) {
+        /* Only in C++11 and later can a literal type make the diagnostic
+           discretionary. */
+        complete_type_is_needed(type);
+        if (cpp11_mode && is_literal_type(type)) sev = es_discretionary_error;
+      }  /* if */
+      pos_ty_diagnostic(sev, ec, pos, type);
+      reject = is_effective_error(ec, sev, pos);
+      if (reject && dps->has_deduced_type) {
         /* Set the member type to an error type to avoid a spurious
            "auto without an initializer" error. */
         type = error_type();
@@ -18858,8 +18869,8 @@ if an error is detected.
       }  /* if */
     }  /* if */
   }  /* if */
-  return type;
-}  /* report_invalid_member_constant */
+  return reject;
+}  /* reject_invalid_member_constant */
 
 
 static void decl_static_data_member(a_symbol_locator        *locator,
@@ -19255,12 +19266,15 @@ template declaration and is NULL otherwise.
     } else if (delay_initializer_scan) {
       record_inclass_initializer_fixup(class_state, decl_state);
       var->storage_class = (a_storage_class)sc_unspecified;
-    } else if (var->is_inline ||
-               is_valid_static_member_constant_type(
+    } else if (!var->is_inline &&
+               !is_valid_static_member_constant_type(
                                       member_type, var, constant_member,
                                       decl_info->is_member_template,
-                                      class_state->is_nonreal_instantiation)) {
-      /* An in-class initializer is valid. */
+                                      class_state->is_nonreal_instantiation) &&
+               reject_invalid_member_constant(decl_state, member_type,
+                                              &init_pos)) {
+      scan_and_discard_init_component(decl_state);
+    } else {
       decl_info->decl_pos_block.var_init_range.start = init_pos;
       if (var->is_constexpr || var->is_inline) {
         /* If this is a constexpr or inline member, more initialization
@@ -19290,11 +19304,6 @@ template declaration and is NULL otherwise.
       if (!var->is_inline) {
         check_constant_valued_variable(decl_state);
       }  /* if */
-    } else {
-      /* Issue a diagnostic for an invalid member constant type. */
-      member_type = report_invalid_member_constant(decl_state, member_type,
-                                                   &init_pos);
-      scan_and_discard_init_component(decl_state);
     }  /* if */
     if (restore_member_visibility) {
       /* Restore the member's visibility. */
@@ -19311,6 +19320,8 @@ template declaration and is NULL otherwise.
               (curr_token == tok_assign &&
                next_token() == tok_removed_expr))) {
     /* The initializer was extracted for "on-demand" instantiation. */
+    a_source_position init_pos = pos_curr_token;
+    a_boolean         reject_initializer = FALSE;
     initializer_delayed = TRUE;
     decl_state->has_initializer = TRUE;
     var->has_explicit_initializer = TRUE;
@@ -19320,7 +19331,24 @@ template declaration and is NULL otherwise.
     if (curr_token == tok_assign) {
       (void)get_token();
     }  /* if */
-    if (!decl_info->is_member_template) {
+    /* GCC emulation also defers initializers of ordinary static const
+       members, bypassing the type check above.  Check the substituted type
+       here without instantiating the initializer. */
+    if (gpp_mode && !clang_mode && !decl_info->is_member_template &&
+        !var->is_inline && !var->is_constexpr &&
+        !is_valid_static_member_constant_type(
+                                      member_type, var,
+                                      is_const_qualified_type(member_type),
+                                      /*is_template=*/FALSE,
+                                      class_state->is_nonreal_instantiation)) {
+      reject_initializer = reject_invalid_member_constant(decl_state,
+                                                          member_type,
+                                                          &init_pos);
+    }  /* if */
+    if (reject_initializer) {
+      var->init_kind = initk_static;
+      var->initializer.constant = alloc_error_constant();
+    } else if (!decl_info->is_member_template) {
       a_static_data_member_supplement_ptr sdmsp;
       /* Retrieve the initializer tokens from the prototype instantiation. */
       find_inclass_sdm_initializer_for_instance(
@@ -20827,7 +20855,7 @@ be updated on return.  Any diagnostics are issued at the given position.
      in the Common Extensions appendix).  pcc and C++ (ARM 9.6) allow any
      integral or enum type. */
   bit_field_type = skip_typerefs(base_type);
-  if (is_template_param_type(bit_field_type)) {
+  if (has_dependent_type_kind(bit_field_type)) {
     templated_type = TRUE;
   } else if (!is_integral_or_enum_type(bit_field_type)) {
     /* Diagnostic has already been issued. */
@@ -21339,7 +21367,7 @@ declarations.
     /* Bit-field declaration -- be sure the type is okay. */
     if (!is_integral_or_enum_type(ufield_type)) {
       /* Error, not an integral or enum type. */
-      if (is_template_param_type(ufield_type)) {
+      if (has_dependent_type_kind(ufield_type)) {
         /* We're in a prototype instantiation -- don't issue an error. */
       } else {
         /* Invalid type. */

@@ -1823,27 +1823,6 @@ Return TRUE if the given type is a C++/CLI managed class type.
 }  /* is_managed_class_type */
 
 
-a_boolean is_nonreal_template_template_param_instance(a_type_ptr tp)
-/*
-Return TRUE if the given type is a nonreal instance of a template template
-parameter.
-*/
-{
-  a_boolean  result = FALSE;
-
-  tp = skip_typerefs(tp);
-  if (is_immediate_class_type(tp)) {
-    a_template_ptr  templ = tp->variant.class_struct_union.extra_info
-                              ->assoc_template;
-    if (templ != NULL &&
-        templ->kind == (a_template_kind)templk_template_template_param) {
-      result = TRUE;
-    }  /* if */
-  }  /* if */
-  return result;
-}  /* is_nonreal_template_template_param_instance */
-
-
 a_boolean is_cli_interface_type(a_type_ptr tp)
 /*
 Return TRUE if the given type is a C++/CLI interface class type.
@@ -18778,6 +18757,26 @@ Lower the dimension expressions of any VLA type component in tp.
 
 #endif /* !STANDALONE_UTILITY_PROGRAM */
 
+a_boolean is_nonreal_template_template_param_instance(a_type_ptr tp)
+/*
+Return TRUE if the given type is a nonreal instance of a template template
+parameter.
+*/
+{
+  a_boolean  result = FALSE;
+
+  tp = skip_typerefs(tp);
+  if (is_immediate_class_type(tp)) {
+    a_template_ptr  templ = tp->variant.class_struct_union.extra_info
+                              ->assoc_template;
+    if (templ != NULL && templ->kind == templk_template_template_param) {
+      result = TRUE;
+    }  /* if */
+  }  /* if */
+  return result;
+}  /* is_nonreal_template_template_param_instance */
+
+
 a_boolean could_be_dependent_class_type(a_type_ptr tp)
 /*
 Return TRUE if the given type is dependent and might be a class type when
@@ -18792,6 +18791,40 @@ instantiated (for a template parameter "T", this includes types such as "T",
 }  /* could_be_dependent_class_type */
 
 #if !STANDALONE_UTILITY_PROGRAM
+
+a_boolean has_dependent_type_kind(a_type_ptr tp)
+/*
+Return TRUE if the underlying type kind of tp depends on substitution.  This
+includes template parameter types and, when alias templates are enabled,
+specializations of template template parameters or unknown member templates.
+Without alias templates, such specializations always name class types.
+*/
+{
+  a_boolean       result = FALSE;
+  a_template_ptr  templ;
+
+  tp = skip_typerefs(tp);
+  if (is_template_param(tp)) {
+    result = TRUE;
+  } else if (alias_declarations_enabled &&
+             is_immediate_class_type(tp) &&
+             tp->variant.class_struct_union.is_nonreal_class) {
+    /* With alias templates, a specialization of a template template parameter
+       or of a dependent member template may name something other than a
+       class type; without them, both always name class types. */
+    if (is_nonreal_template_template_param_instance(tp)) {
+      result = TRUE;
+    } else {
+      templ = class_type_supp(tp)->assoc_template;
+      if (templ != NULL && templ->template_info != NULL &&
+          templ->template_info->is_nonreal_member) {
+        result = TRUE;
+      }  /* if */
+    }  /* if */
+  }  /* if */
+  return result;
+}  /* has_dependent_type_kind */
+
 
 a_boolean is_overloadable_type(a_type_ptr type)
 /*

@@ -17680,9 +17680,9 @@ a_boolean is_potentially_constant_valued_variable(a_variable_ptr var)
 Return TRUE if var is a constant variable potentially usable in
 constant expressions.  Such a variable has non-volatile const integral
 or enum type, and possibly some other const types in some modes.  In a
-prototype instantiation, it could instead have a template parameter
-type.  The other half of this check, that the variable has an
-initializer, is done in var_constant_value[_full].
+prototype instantiation, its type kind could instead be dependent.  The
+other half of this check, that the variable has an initializer, is done in
+var_constant_value[_full].
 */
 {
   a_boolean  is_const = FALSE;
@@ -17691,7 +17691,7 @@ initializer, is done in var_constant_value[_full].
   if (((is_integral_or_enum_type(var_type) ||
         (gcc_version_is(>=80000) && gcc_const_variables_allowed)) &&
        is_const_qualified_type(var_type)) ||
-      (is_template_param_type(var_type) &&
+      (has_dependent_type_kind(var_type) &&
        (!is_auto_type(var_type) || is_decltype_auto_type(var_type)))) {
     is_const = TRUE;
   } else if (var->is_constexpr &&
