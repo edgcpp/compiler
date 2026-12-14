@@ -1,9 +1,9 @@
 fe_only -DTEST_NUMBER=2 --clang -tused -e 200 --no_wrap_diagnostics --clang_version 999999 --c++20 Test_name.c
-"", line 7: warning: using-declaration ignored -- it refers to the current namespace
+"Test_name.c", line 7: warning: using-declaration ignored -- it refers to the current namespace
   export using ::A;
                ^
 
-"", line 11: error: a module cannot have an interface dependency on itself
+"Test_name.c", line 11: error: a module cannot have an interface dependency on itself
   import X;
          ^
 

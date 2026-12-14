@@ -2391,6 +2391,7 @@ and may have extra operands at the end).
   a_boolean     suppress_pop = FALSE;
   a_boolean     push_clone = FALSE;
   a_boolean     suppress_push = FALSE;
+  a_boolean     leave_to_includer = FALSE;
 
   /* The ULTRIX C compiler has trouble with the type of folded compile-time
      unsigned expressions, so we use a variable for this value. */
@@ -2521,6 +2522,12 @@ and may have extra operands at the end).
           if (curr_ise->assoc_il_file != curr_ise->assoc_actual_il_file) {
             /* Resuming the previous file on the stack, do not push it. */
             suppress_push = TRUE;
+            if (*temp_file == '\0' && curr_ise->cloned_for_line_directive) {
+              /* As in GCC, returning to "" means returning to the
+                 including file, whatever its name. */
+              leave_to_includer = TRUE;
+              temp_file = file_name_below_cloned_input_stack_entry();
+            }  /* if */
           } else {
             /* This  appears  to  be  a broken  preprocessed  file  --  the
                physical  file is  the  top of  the stack,  so  there is  no
@@ -2543,7 +2550,7 @@ and may have extra operands at the end).
      this entry is not for a file, but instead represents the remapping
      caused by the #line. */
   /* Note that full_name stays pointing to the actual input file name. */
-  if (cpp_output_form &&
+  if (cpp_output_form && !leave_to_includer && !push_clone &&
       curr_ise->assoc_il_file != curr_ise->assoc_actual_il_file &&
       strcmp(curr_ise->file_name, temp_file) == 0) {
     /* This directive is just positioning within the same mapped file, no
@@ -2551,7 +2558,9 @@ and may have extra operands at the end).
        numbers.  A push is required, however, if the directive names the
        physical source file; such a directive must introduce a child in
        order to provide a mapping back to the physical line numbers.  This
-       requirement is enforced by the check for assoc_actual_il_file. */
+       requirement is enforced by the check for assoc_actual_il_file.  (A
+       directive that enters a file of the same name, e.g., "# 4 __FILE__
+       1", is not just positioning.) */
     suppress_pop = TRUE;
     suppress_push = TRUE;
     record_resumption_of_source_file((a_source_file_ptr)NULL,
@@ -2565,8 +2574,13 @@ and may have extra operands at the end).
     /* We may pop several files with a single #line directive. */
     do {
       record_end_of_source_file(curr_ise->assoc_il_file, seq_number_last_read);
-      if (cpp_output_form && curr_ise->cloned_for_line_directive &&
-          strcmp(curr_ise->file_name, temp_file) != 0) {
+      if (leave_to_includer) {
+        /* Return to the including file (which may have the same name as
+           the file being left). */
+        pop_cloned_input_stack_entry();
+        done_popping = TRUE;
+      } else if (cpp_output_form && curr_ise->cloned_for_line_directive &&
+                 strcmp(curr_ise->file_name, temp_file) != 0) {
         pop_cloned_input_stack_entry();
         /* If the top of the input stack now corresponds to the file in the
            current #line directive, we are done; otherwise, we need to keep
@@ -2578,7 +2592,12 @@ and may have extra operands at the end).
         done_popping = TRUE;
       }  /* if */
     } while (!done_popping);
-    if (cpp_output_form && strcmp(curr_ise->file_name, temp_file) == 0) {
+    if (cpp_output_form && strcmp(curr_ise->file_name, temp_file) == 0 &&
+        (!leave_to_includer ||
+         curr_ise->assoc_il_file != curr_ise->assoc_actual_il_file)) {
+      /* (When returning to an including file that is not itself the
+         subject of a #line directive, a new entry is pushed below in order
+         to provide the mapping to the physical line numbers.) */
       /* We found the file to which this directive applies, so record the
          fact that the succeeding text belongs to it. */
       record_resumption_of_source_file((a_source_file_ptr)NULL,

@@ -1,0 +1,17 @@
+fe_only -DTEST_NUMBER=1 --gnu_version=130000 --c++17 Test_name.c
+"inner.h", line 31: warning: #warning directive: this should be reported at line 31 of inner.h
+  #warning this should be reported at line 31 of inner.h
+   ^
+
+"outer.h", line 23: warning: #warning directive: this should be reported at line 23 of outer.h
+  #warning this should be reported at line 23 of outer.h
+   ^
+
+"Test_name.c", line 16: warning: #warning directive: this should be reported at line 16 of the main file
+  #warning this should be reported at line 16 of the main file
+   ^
+
+"Test_name.c", line 31: warning: #warning directive: this should be reported at line 31 of the main file
+  #warning this should be reported at line 31 of the main file
+   ^
+

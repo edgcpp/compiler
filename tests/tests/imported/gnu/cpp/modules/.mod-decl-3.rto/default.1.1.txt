@@ -3,19 +3,19 @@ fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_d
   export void Foo (); // { dg-error "after a module interface" }
   ^
 
-"", line 11: error: an export declaration cannot contain an export declaration (previous declaration at line 10)
+"Test_name.c", line 11: error: an export declaration cannot contain an export declaration (previous declaration at line 10)
   export // { dg-error "occur once" }
   ^
 
-"", line 16: error: an export declaration cannot contain an export declaration (previous declaration at line 14)
+"Test_name.c", line 16: error: an export declaration cannot contain an export declaration (previous declaration at line 14)
     export // { dg-error "occur once" }
     ^
 
-"", line 22: warning: "import" is parsed as an identifier rather than a keyword because the tokens that follow it do not match those of a preprocessor directive
+"Test_name.c", line 22: warning: "import" is parsed as an identifier rather than a keyword because the tokens that follow it do not match those of a preprocessor directive
     import  // { dg-error "does not name" }
     ^
 
-"", line 22: error: identifier "import" is undefined
+"Test_name.c", line 22: error: identifier "import" is undefined
     import  // { dg-error "does not name" }
     ^
 
