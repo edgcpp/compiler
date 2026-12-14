@@ -1,0 +1,19 @@
+[GH #742]
+Implement P2615R1: Exported declarations need not introduce names
+
+P2615R1 ("Meaningful exports", a defect report against C++20) removed the
+rule that an exported declaration must introduce at least one name.  The
+front end no longer reports "an exported declaration must introduce a name"
+for an empty export block, an exported static_assert-declaration, an
+exported empty declaration, or an exported using-directive that nominates a
+namespace with no members.  For example, this is now accepted:
+
+  export module m;
+  namespace n {}
+  export {}
+  export static_assert(true);
+  export ;
+  export using namespace n;
+
+Exporting an unnamed namespace, or something that is not a declaration, is
+still an error.
