@@ -8215,12 +8215,13 @@ Do the output in the way described by octl.
       octl->output_str("__attribute__((cleanup(", octl);
       a_source_correspondence_ptr cleanup_scp =
                                          &var->cleanup_routine->source_corresp;
-      if (C_mode() || !is_for_c_gen_be(octl)) {
-        form_unqualified_name(cleanup_scp, iek_routine, octl);
+      if (is_for_c_gen_be(octl)) {
+        /* Use the name that the declaration of the routine gets in the
+           generated C (e.g., a mangled name, or a renamed C reserved
+           word). */
+        form_name(cleanup_scp, iek_routine, octl);
       } else {
-        /* Need mangled name. */
-        check_assertion(cleanup_scp->name_has_been_mangled);
-        octl->output_str(cleanup_scp->name, octl);
+        form_unqualified_name(cleanup_scp, iek_routine, octl);
       }  /* if */
       octl->output_str(")))", octl);
     }  /* if */
