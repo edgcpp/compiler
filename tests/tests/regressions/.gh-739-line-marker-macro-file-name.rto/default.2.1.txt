@@ -1,0 +1,10 @@
+fe_only -DTEST_NUMBER=2 --gnu_version=130000 --c++17 -DFLAG Test_name.c
+"renamed.h", line 21: warning: #warning directive: this should be reported at line 21 of renamed.h
+  #warning this should be reported at line 21 of renamed.h
+   ^
+
+"main.cpp", line 32: error: extra text after expected end of preprocessing directive
+  # 40 "other.h" ENTER_FLAG
+                 ^
+
+1 error detected in the compilation of "Test_name.c".

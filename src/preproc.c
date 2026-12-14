@@ -2469,6 +2469,11 @@ and may have extra operands at the end).
   /* After the line number, there may be a file name as a string literal. */
   /* Note that since in_pp_if_expression is FALSE, the constant will
      be returned in character form rather than converted. */
+  if (cpp_output_form && gnu_mode) {
+    /* GCC macro-expands the file name operand of the cpp-output form too
+       (e.g., "# 6 __FILE__ 1"), but not the flags that follow it. */
+    expand_macros = TRUE;
+  }  /* if */
   if (get_token() == tok_newline) {
     /* The optional file name is missing, so keep the same name. */
     temp_file = curr_ise->file_name;
@@ -2486,6 +2491,9 @@ and may have extra operands at the end).
        (see the ISO C standard -- it uses "s-char-sequence" for #line
        and "h-char-sequence" for #include). */
     temp_file = copy_header_name(/*process_escapes=*/!pcc_preprocessing_mode);
+    if (cpp_output_form) {
+      expand_macros = FALSE;
+    }  /* if */
     /* Move past the string literal. */
     (void)get_token();
   } else {

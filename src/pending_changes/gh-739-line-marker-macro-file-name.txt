@@ -1,0 +1,11 @@
+[GH #739]
+GNU line markers: Macro-expand the file name operand
+
+In GNU mode, a line marker (the cpp-output form of a #line directive) whose
+file name operand was a macro, such as __FILE__, was rejected with "expected a
+file name".  As in GCC, the file name operand is now macro-expanded; the flags
+that follow it are not.  For example, with --gnu_version=130000:
+
+  #define FILE_NAME "renamed.h"
+  # 6 __FILE__ 1          // Previously an error.
+  # 20 FILE_NAME 1        // Previously an error.
