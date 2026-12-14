@@ -2589,7 +2589,7 @@ Enter the given class, struct, or union type into the IFC output state.  Return
 the type index for the class type.
 */
 {
-  check_assertion(is_class_or_struct(type));
+  check_assertion(is_immediate_class_type(type));
   an_ifc_type_index
                 result;
   a_template_arg_ptr
