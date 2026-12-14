@@ -1,0 +1,30 @@
+fe_only -DTEST_NUMBER=5 --c++11 --gnu_version 150200 --diag_warning=invalid_member_constant_type Test_name.c
+"Test_name.c", line 7: error: a member of type "const invalid_static_member_type::C<int>" cannot have an in-class initializer
+      static const TT<int> value = 0;
+                                 ^
+          detected during instantiation of class "invalid_static_member_type::S<TT> [with TT=invalid_static_member_type::C]" at line 11
+
+"Test_name.c", line 16: error: invalid type for a bit field
+      typename T::template Alias<int> bits : 3;
+      ^
+          detected during instantiation of class "invalid_bit_field_type::S<T> [with T=invalid_bit_field_type::C]" at line 22
+
+"Test_name.c", line 32: warning: a member of type "const known_class_type::C<T>" cannot have an in-class initializer
+      static const C<T> value = 0;
+                              ^
+
+"Test_name.c", line 33: error: invalid type for a bit field
+      C<T> bits : 3;
+      ^
+
+"Test_name.c", line 41: error: a member of type "const nonliteral_class_type::X" cannot have an in-class initializer
+      static const T value = 0;
+                           ^
+          detected during instantiation of class "nonliteral_class_type::S<T> [with T=nonliteral_class_type::X]" at line 43
+
+"Test_name.c", line 53: warning: a member of type "const literal_class_type::L" cannot have an in-class initializer
+      static const T value = 0;
+                           ^
+          detected during instantiation of class "literal_class_type::S<T> [with T=literal_class_type::L]" at line 55
+
+4 errors detected in the compilation of "Test_name.c".

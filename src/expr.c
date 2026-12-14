@@ -22639,7 +22639,7 @@ an acceptable result.
        (will_cast && con->kind == (a_constant_repr_kind)ck_float)) &&
       ((will_cast && !is_nullptr_type(con->type)) ||
        is_integral_or_enum_type(con->type) ||
-       is_template_param_type(con->type))) {
+       has_dependent_type_kind(con->type))) {
     okay = TRUE;
   }  /* if */
   return okay;
@@ -57207,6 +57207,14 @@ standard form).  Assumes copy-initialization ("="-form).
           (dip->kind == (a_dynamic_init_kind)dik_expression ||
            dip->kind == (a_dynamic_init_kind)dik_class_result_via_ctor)) {
         make_template_param_expr_constant(dip->variant.expression, constant);
+      } else if (is_template_dependent_context() &&
+                 dyn_init_is(dip, dik_constructor) &&
+                 is_template_dependent_type(dps->type)) {
+        an_expr_node_ptr  expr = alloc_temp_init_node(
+                                                   skip_typerefs(dps->type),
+                                                   dip, /*is_lvalue=*/FALSE,
+                                                   /*is_explicit_cast=*/FALSE);
+        make_template_param_expr_constant(expr, constant);
       } else {
         a_diag_list     diag_list;
         clear_diag_list(&diag_list);
@@ -57325,6 +57333,14 @@ constants; assumes copy-initialization ("="-form).
       }  /* if */
       extract_constant_from_operand(&result, constant);
     }  /* if */
+  } else if (is_template_dependent_context() &&
+             is_class_struct_union_type(required_type) &&
+             has_dependent_type_kind(required_type) &&
+             !is_error_operand(&result)) {
+    /* Do not attempt class initialization for a type that may not be a class
+       after substitution (e.g., a Clang C++03 alias template). */
+    make_template_param_constant_from_operand(&result, constant,
+                                              required_type);
   } else {
     /* Not the array special case. */
     /* Convert to the required type. */
