@@ -1,0 +1,29 @@
+eccp -DTEST_NUMBER=1 --c++14 --gnu_version 150200 --diag_warning=invalid_member_constant_type Test_name.c
+"Test_name.c", line 14: warning: a member of type "const permissive_initializer::C<int>" cannot have an in-class initializer
+      static const T value = 3;
+                           ^
+          detected during instantiation of class "permissive_initializer::S<T> [with T=permissive_initializer::C<int>]" at line 22
+
+"Test_name.c", line 25: warning: a member of type "const permissive_initializer::L" cannot have an in-class initializer
+      static const L ordinary = 4;
+                              ^
+
+"Test_name.c", line 27: warning: a member of type "const permissive_initializer::L" cannot have an in-class initializer
+      template<typename> static const L nondependent = 6;
+                                                       ^
+
+"Test_name.c", line 43: warning: a member of type "const permissive_dynamic_initializer::L" cannot have an in-class initializer
+      static const T value = f();
+                           ^
+          detected during instantiation of class "permissive_dynamic_initializer::S<T> [with T=permissive_dynamic_initializer::L]" at line 47
+
+"Test_name.c", line 14: warning: a member of type "const permissive_initializer::L" cannot have an in-class initializer
+      static const T value = 3;
+                           ^
+          detected during instantiation of class "permissive_initializer::S<T> [with T=permissive_initializer::L]" at line 61
+
+"Test_name.c", line 26: warning: a member of type "const permissive_initializer::L" cannot have an in-class initializer
+      template<typename T> static const T dependent = 5;
+                                                      ^
+          detected during instantiation of "const T permissive_initializer::M::dependent [with T=permissive_initializer::L]" at line 26
+

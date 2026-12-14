@@ -316,7 +316,6 @@ extern a_boolean is_value_class_type(a_type_ptr tp);
 extern a_boolean is_simple_value_class_type(a_type_ptr tp);
 extern a_boolean is_standard_class_type(a_type_ptr tp);
 extern a_boolean is_managed_class_type(a_type_ptr tp);
-extern a_boolean is_nonreal_template_template_param_instance(a_type_ptr tp);
 extern a_boolean is_cli_interface_type(a_type_ptr tp);
 extern a_boolean is_cli_ref_or_interface_class_type(a_type_ptr tp);
 extern a_boolean is_cli_generic_definition_argument_type(a_type_ptr type);
@@ -1865,6 +1864,7 @@ extern a_boolean type_contains_specific_template_param_constant(
 					a_constant_ptr	cp,
 					a_boolean	deduced_only,
 					a_boolean	exclude_parents);
+extern a_boolean is_nonreal_template_template_param_instance(a_type_ptr tp);
 extern a_boolean could_be_dependent_class_type(a_type_ptr tp);
 
 /*
@@ -1875,6 +1875,7 @@ same test: template parameter type or nonreal class type.
   could_be_dependent_class_type(tp)
 
 #if !STANDALONE_UTILITY_PROGRAM
+extern a_boolean has_dependent_type_kind(a_type_ptr tp);
 extern a_boolean is_overloadable_type(a_type_ptr type);
 extern a_boolean is_overloadable_handle_type(a_type_ptr type);
 extern a_boolean is_potential_conv_function_source(a_type_ptr type);

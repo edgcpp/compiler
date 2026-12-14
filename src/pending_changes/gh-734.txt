@@ -1,0 +1,24 @@
+[GH #734]
+Type checking for bit-fields and static data member initializers
+
+Previously, the front end rejected in-class initializers of static const data
+members and declarations of bit-fields when their types came from a template
+template parameter or a dependent member template.  The type might not be known
+to be integral until instantiation.  For example, with --c++11:
+
+  template<template<typename> class T> struct S {
+    static const T<int> n = 0;  // Previously a spurious error, now okay.
+    T<int> b : 3;               // Previously a spurious error, now okay.
+  };
+  template<typename T> using A = T;
+  S<A> s;
+
+In C++14 and later, the front end could likewise reject a valid initializer of
+a static constexpr member variable template of such a type, even when the type
+resolved to a class with a suitable constexpr constructor.
+
+GNU C++ emulation could previously accept an in-class initializer for a
+non-inline, non-constexpr static const data member even when the substituted
+member type did not permit one.  These initializers are now diagnosed at
+instantiation.  In C++11 and later, the error is discretionary for literal
+types other than arrays of unknown bound.  Otherwise, it is a hard error.
