@@ -8168,8 +8168,11 @@ Do the output in the way described by octl.
       if (C_mode() || !is_for_c_gen_be(octl)) {
         form_unqualified_name(cleanup_scp, iek_routine, octl);
       } else {
-        /* Need mangled name. */
-        check_assertion(cleanup_scp->name_has_been_mangled);
+        /* Need mangled name.  (The name of a routine with C linkage is not
+           mangled.) */
+        check_assertion(cleanup_scp->name_has_been_mangled ||
+                        cleanup_scp->name_linkage ==
+                                          (a_name_linkage_kind)nlk_external);
         octl->output_str(cleanup_scp->name, octl);
       }  /* if */
       octl->output_str(")))", octl);
