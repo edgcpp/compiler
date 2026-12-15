@@ -831,8 +831,12 @@ floating point types.
   int_field_alignments[(int)ik_int128] = targ_int128_field_alignment;
   int_field_alignments[(int)ik_unsigned_int128] = targ_int128_field_alignment;
 #endif /* INT128_EXTENSIONS_ALLOWED */
-  int_field_alignments[ik_bit_precise] = targ_int_field_alignment;
-  int_field_alignments[ik_unsigned_bit_precise] = targ_int_field_alignment;
+  /* For bit-precise integer types, field_alignment_for also limits this to
+     the alignment of the type. */
+  int_field_alignments[ik_bit_precise] =
+                                       targ_alignof_wide_bit_precise_integer;
+  int_field_alignments[ik_unsigned_bit_precise] =
+                                       targ_alignof_wide_bit_precise_integer;
 #if CHECKING
   for (k = 0; k<(int)ik_last; ++k) {
     if (int_field_alignments[k] == 0) {
@@ -876,6 +880,12 @@ Return the field alignment for the given type.
     switch (type->kind) {
       case tk_integer:
         result = int_field_alignments[type->variant.integer.int_kind];
+        if (is_bit_precise_kind(type->variant.integer.int_kind) &&
+            type->alignment < result) {
+          /* A narrow bit-precise integer type (e.g., _BitInt(7)) is
+             aligned as a field as it is as an object. */
+          result = type->alignment;
+        }  /* if */
         break;
       case tk_float:
 #if C99_IL_EXTENSIONS_SUPPORTED
@@ -1045,6 +1055,20 @@ file.  Called after target configuration (if any) has been determined.
   character_size[(int)chk_char8_t] = 1;
   character_size[(int)chk_char16_t] = targ_sizeof_char16_t;
   character_size[(int)chk_char32_t] = targ_sizeof_char32_t;
+  if (targ_alignof_wide_bit_precise_integer == 0) {
+    /* By default, use the alignment of a long long field. */
+#if LONG_LONG_ALLOWED
+    targ_alignof_wide_bit_precise_integer =
+                               targ_dual_alignments_for_builtin_types ?
+                                 targ_long_long_field_alignment :
+                                 targ_alignof_long_long;
+#else /* !LONG_LONG_ALLOWED */
+    targ_alignof_wide_bit_precise_integer =
+                               targ_dual_alignments_for_builtin_types ?
+                                 targ_long_field_alignment :
+                                 targ_alignof_long;
+#endif /* LONG_LONG_ALLOWED */
+  }  /* if */
   if (targ_dual_alignments_for_builtin_types) {
     init_field_alignment_tables();
   }  /* if */

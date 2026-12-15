@@ -12332,7 +12332,8 @@ operand stored in arg2_bytes as the result.  Return FALSE in case of failure
       goto done;
     }  /* if */
   }  /* if */
-  n_bits = arg_tp->size*targ_char_bit;
+  /* Count only the value bits (a _BitInt can have padding bits). */
+  n_bits = integer_value_bit_size_for_type(arg_tp);
   for (k = 0; k < n_bits; ++k) {
     a_boolean         bit, ovflo;
     an_integer_value  mask = one_int;

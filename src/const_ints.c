@@ -2484,7 +2484,10 @@ void get_bit_precise_integer_size_and_alignment(a_targ_size_t    bit_width,
                                                 a_targ_alignment *p_alignment)
 /*
 Determine and return the size and alignment of a bit-precise integer type
-with the indicated width.
+with the indicated width.  A type that fits in a long long has the size and
+alignment of the smallest standard integer type that holds it.  A wider type
+has alignment targ_alignof_wide_bit_precise_integer and a size that is a
+multiple of it.
 */
 {
   a_targ_size_t     size;
@@ -2495,27 +2498,23 @@ with the indicated width.
   if (size <= 1) {
     alignment = 1;
   } else if (size <= targ_sizeof_short) {
+    size = targ_sizeof_short;
     alignment = targ_alignof_short;
   } else if (size <= targ_sizeof_int) {
+    size = targ_sizeof_int;
     alignment = targ_alignof_int;
   } else if (size <= targ_sizeof_long) {
+    size = targ_sizeof_long;
     alignment = targ_alignof_long;
 #if LONG_LONG_ALLOWED
   } else if (size <= targ_sizeof_long_long) {
+    size = targ_sizeof_long_long;
     alignment = targ_alignof_long_long;
 #endif /* LONG_LONG_ALLOWED */
-#if INT128_EXTENSIONS_ALLOWED
-  } else if (size <= targ_sizeof_int128) {
-    alignment = targ_alignof_int128;
-#endif /* INT128_EXTENSIONS_ALLOWED */
   } else {
-    alignment = targ_alignof_long;
-#if LONG_LONG_ALLOWED
-    alignment = targ_alignof_long_long;
-#endif /* LONG_LONG_ALLOWED */
-#if INT128_EXTENSIONS_ALLOWED
-    alignment = targ_alignof_int128;
-#endif /* INT128_EXTENSIONS_ALLOWED */
+    alignment = targ_alignof_wide_bit_precise_integer;
+    check_assertion(alignment != 0);
+    size = ((size + alignment - 1) / alignment) * alignment;
   }  /* if */
   *p_size = size;
   *p_alignment = alignment;

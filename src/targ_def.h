@@ -1186,6 +1186,12 @@ Integer types:
 			/* Default value, used to initialize global variable
 			   bitint_maxwidth_value. */
 #endif /* !defined(DEFAULT_BITINT_MAXWIDTH_VALUE) */
+#ifndef TARG_ALIGNOF_WIDE_BIT_PRECISE_INTEGER
+#define TARG_ALIGNOF_WIDE_BIT_PRECISE_INTEGER 0
+			/* Default value (0: that of a long long field), used
+			   to initialize global variable
+			   targ_alignof_wide_bit_precise_integer. */
+#endif /* !defined(TARG_ALIGNOF_WIDE_BIT_PRECISE_INTEGER) */
 
 /* Specify the size of the largest integer.  Note that this will constrain
    how targ_sizeof_long, targ_sizeof_long_long, and targ_sizeof_largest_integer

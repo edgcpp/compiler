@@ -2,6 +2,10 @@
 TYPE_FOR_PREFIX_ENTRY_NUMBER=unsigned int
 TARG_SIZE_T_MAX=((a_targ_size_t)(2147483647 * 2U + 1U))
 TARG_SIZEOF_LARGEST_INTEGER=8
+# A _BitInt wider than 64 bits is aligned to 4 bytes (as for i386).  The
+# default, the alignment of a long long field, would give 8 here, since
+# TARG_LONG_LONG_FIELD_ALIGNMENT is not set.
+TARG_ALIGNOF_WIDE_BIT_PRECISE_INTEGER=4
 
 # Configuration definitions determined by dettarg.c:
 HOST_ALIGNMENT_REQUIRED=4

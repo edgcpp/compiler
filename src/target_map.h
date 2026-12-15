@@ -135,6 +135,8 @@ The minimum criteria for a configuration macro to be included in this list are:
 #endif /* FIXED_POINT_ALLOWED */
   TARGET_MAP_MACRO(TARG_ALIGNOF_VIRTUAL_FUNCTION_INFO,
                    targ_alignof_virtual_function_info, _TC)
+  TARGET_MAP_MACRO(TARG_ALIGNOF_WIDE_BIT_PRECISE_INTEGER,
+                   targ_alignof_wide_bit_precise_integer, _TC)
   TARGET_MAP_MACRO(TARG_ALL_POINTERS_SAME_SIZE,
                    targ_all_pointers_same_size, _TC)
   TARGET_MAP_MACRO(TARG_BIT_FIELD_AFFECTS_UNION_ALIGNMENT,

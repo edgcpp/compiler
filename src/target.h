@@ -195,6 +195,10 @@ EXTERN_THREAD a_targ_size_t
 		bitint_maxwidth_value;
 			/* The maximum width accepted for _BitInt. */
 
+EXTERN_THREAD a_targ_alignment
+		targ_alignof_wide_bit_precise_integer;
+			/* Alignment of a _BitInt wider than long long. */
+
 EXTERN_THREAD a_targ_size_t
 		targ_sizeof_largest_integer;
 			/* Size of the longest integer in the configuration.
@@ -1375,6 +1379,7 @@ EXTERN_THREAD an_integer_kind
 #undef TARG_SIZEOF_INT128
 #undef TARG_ALIGNOF_INT128
 #endif /* INT128_EXTENSIONS_ALLOWED */
+#undef TARG_ALIGNOF_WIDE_BIT_PRECISE_INTEGER
 /* TARG_SIZEOF_LARGEST_INTEGER and TARG_SIZEOF_LARGEST_FIXED_POINT are not
    #undef'ed here (their definitions are used in MAX_SIZEOF_LARGEST_INTEGER and
    MAX_SIZEOF_LARGEST_FIXED_POINT. */

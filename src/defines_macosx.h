@@ -97,6 +97,8 @@ architecture from the host compiler.
 #define TARG_JMP_BUF_NUM_ELEMENTS 48
 #define USE_LONG_DOUBLE_FOR_HOST_FP_VALUE 0
 #define FP_LONG_DOUBLE_IS_BINARY64 1
+/* A _BitInt wider than 64 bits is aligned to 16 bytes (as for Arm64). */
+#define TARG_ALIGNOF_WIDE_BIT_PRECISE_INTEGER 16
 #elif TARG_SUPPORTS_X64_64
 /* 64-bit x86. */
 #define TARG_SIZEOF_LONG_DOUBLE 16

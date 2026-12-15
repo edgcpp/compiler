@@ -403,14 +403,6 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
           S t; //expected-error{{field has incomplete type 'S'}}
             ^
 
-"Test_name.c", line 3834: error: static assertion failed with "BitInt:"
-  static_assert(!__has_unique_object_representations(_BitInt(7)), "BitInt:");
-  ^
-
-"Test_name.c", line 3836: error: static assertion failed with "BitInt:"
-  static_assert(!__has_unique_object_representations(_BitInt(127)), "BitInt:");
-  ^
-
 "Test_name.c", line 3845: error: static assertion failed
   static_assert(__has_unique_object_representations(Foo<0>[]));
   ^
@@ -595,5 +587,5 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
   #error Programming model currently unsupported; please add a new entry.
    ^
 
-114 errors and 1 catastrophic error detected in the compilation of "Test_name.c".
+112 errors and 1 catastrophic error detected in the compilation of "Test_name.c".
 Compilation terminated.

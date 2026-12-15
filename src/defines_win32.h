@@ -124,6 +124,8 @@ architecture from the host compiler.
 /* 64-bit ARM. */
 #define TARG_JMP_BUF_NUM_ELEMENTS 24
 #define TARG_JMP_BUF_ELEMENT_INT_KIND ((an_integer_kind)ik_long_long)
+/* A _BitInt wider than 64 bits is aligned to 16 bytes (as for Arm64). */
+#define TARG_ALIGNOF_WIDE_BIT_PRECISE_INTEGER 16
 #elif TARG_SUPPORTS_ARM32
 /* 32-bit ARM. */
 #define TARG_JMP_BUF_NUM_ELEMENTS 28
@@ -296,6 +298,7 @@ ones can be created with --dump_legacy_as_target).
 #define TARG_ALIGNOF_PTR_TO_VIRTUAL_BASE_CLASS_win32 4
 #define TARG_ALIGNOF_SHORT_win32 2
 #define TARG_ALIGNOF_VIRTUAL_FUNCTION_INFO_win32 4
+#define TARG_ALIGNOF_WIDE_BIT_PRECISE_INTEGER_win32 0
 #define TARG_ALL_POINTERS_SAME_SIZE_win32 1
 #define TARG_BIT_FIELD_AFFECTS_UNION_ALIGNMENT_win32 0
 #define TARG_BIT_FIELD_CONTAINER_SIZE_win32 (-1)
@@ -462,6 +465,7 @@ ones can be created with --dump_legacy_as_target).
 #define TARG_ALIGNOF_PTR_TO_VIRTUAL_BASE_CLASS_win64 8
 #define TARG_ALIGNOF_SHORT_win64 2
 #define TARG_ALIGNOF_VIRTUAL_FUNCTION_INFO_win64 8
+#define TARG_ALIGNOF_WIDE_BIT_PRECISE_INTEGER_win64 0
 #define TARG_ALL_POINTERS_SAME_SIZE_win64 1
 #define TARG_BIT_FIELD_AFFECTS_UNION_ALIGNMENT_win64 0
 #define TARG_BIT_FIELD_CONTAINER_SIZE_win64 (-1)
@@ -639,6 +643,7 @@ ones can be created with --dump_legacy_as_target).
 #define TARG_ALIGNOF_UNSIGNED_SHORT_ACCUM_linux_x86_64 2
 #define TARG_ALIGNOF_UNSIGNED_SHORT_FRACT_linux_x86_64 1
 #define TARG_ALIGNOF_VIRTUAL_FUNCTION_INFO_linux_x86_64 8
+#define TARG_ALIGNOF_WIDE_BIT_PRECISE_INTEGER_linux_x86_64 0
 #define TARG_ALL_POINTERS_SAME_SIZE_linux_x86_64 1
 #define TARG_BIT_FIELD_AFFECTS_UNION_ALIGNMENT_linux_x86_64 1
 #define TARG_BIT_FIELD_CONTAINER_SIZE_linux_x86_64 (-1)
@@ -801,6 +806,7 @@ ones can be created with --dump_legacy_as_target).
 #define TARG_ALIGNOF_UNSIGNED_SHORT_ACCUM_linux_i686 2
 #define TARG_ALIGNOF_UNSIGNED_SHORT_FRACT_linux_i686 1
 #define TARG_ALIGNOF_VIRTUAL_FUNCTION_INFO_linux_i686 4
+#define TARG_ALIGNOF_WIDE_BIT_PRECISE_INTEGER_linux_i686 0
 #define TARG_ALL_POINTERS_SAME_SIZE_linux_i686 1
 #define TARG_BIT_FIELD_AFFECTS_UNION_ALIGNMENT_linux_i686 1
 #define TARG_BIT_FIELD_CONTAINER_SIZE_linux_i686 (-1)
@@ -963,6 +969,7 @@ ones can be created with --dump_legacy_as_target).
 #define TARG_ALIGNOF_UNSIGNED_SHORT_ACCUM_cygwin 2
 #define TARG_ALIGNOF_UNSIGNED_SHORT_FRACT_cygwin 1
 #define TARG_ALIGNOF_VIRTUAL_FUNCTION_INFO_cygwin 4
+#define TARG_ALIGNOF_WIDE_BIT_PRECISE_INTEGER_cygwin 0
 #define TARG_ALL_POINTERS_SAME_SIZE_cygwin 1
 #define TARG_BIT_FIELD_AFFECTS_UNION_ALIGNMENT_cygwin 0
 #define TARG_BIT_FIELD_CONTAINER_SIZE_cygwin -1

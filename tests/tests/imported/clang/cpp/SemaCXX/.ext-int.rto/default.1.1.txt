@@ -133,10 +133,6 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
     ExtIntTemplParam<b> e;
                         ^
 
-"Test_name.c", line 94: error: vector size must be a multiple of the element size
-  typedef _BitInt(37) __attribute__((vector_size(16))) VecTy4;
-                                     ^
-
 "Test_name.c", line 99: error: _Complex can only be used with floating-point types
   _Complex _BitInt(3) Cmplx;
   ^
@@ -285,13 +281,6 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
     x4_s > 33; // expected-warning {{result of comparison of constant 33 with expression of type '_BitInt(4)' is always false}}
     ^
 
-"Test_name.c", line 196: error: static assertion failed with ""
-    static_assert(sizeof(x43_s) == 8, "");
-    ^
-"Test_name.c", line 196: note: the final comparison was 6 == 8
-    static_assert(sizeof(x43_s) == 8, "");
-                                ^
-
 "Test_name.c", line 114: warning: variable "y32_s" was declared but never referenced
     _BitInt(sizeof(int) * 8) x32_s = 1, y32_s = 1;
                                         ^
@@ -336,6 +325,10 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
     overloaded2(i); // expected-error{{call to 'overloaded2' is ambiguous}}
     ^
 
+"Test_name.c", line 252: warning: declared size for bit field is larger than the size of the bit field type; truncated to 4 bits
+    _BitInt(4) A : 8; // expected-warning {{width of bit-field 'A' (8 bits) exceeds the width of its type; value will be truncated to 4 bits}}
+                   ^
+
 "Test_name.c", line 272: warning: expression has no effect
     b ? s30 : s31a;
     ^
@@ -372,4 +365,4 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
     char c = 3;
          ^
 
-30 errors detected in the compilation of "Test_name.c".
+28 errors detected in the compilation of "Test_name.c".
