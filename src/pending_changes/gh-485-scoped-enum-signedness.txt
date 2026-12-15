@@ -1,0 +1,31 @@
+[GH #485]
+Signedness of scoped enumerations and enumeration bit fields
+
+The C-generating back end emitted a scoped enumeration as a C enum type.  The
+C compiler could give that enum type an unsigned representation, so a negative
+value of a scoped enumeration whose underlying type is signed (int, when no
+enum-base is specified) was converted to a large positive value.  The
+underlying integer type is now used instead, as it already was for enums with
+an explicit enum-base.  For example:
+
+  enum class E { ZERO = 0 };
+  int main() {
+    E e = static_cast<E>(-1);
+    long widened = static_cast<long>(e);  // Was 4294967295, now -1.
+  }
+
+Bit fields of enumerations with a fixed underlying type now take their
+signedness from that type, as in GCC and Clang.  This affects all back ends
+and constant evaluation.  Previously, a bit field of a scoped enumeration
+without an explicit enum-base was usually unsigned if no enumerator was
+negative.  For example, with --c++17:
+
+  enum class F { a, b, c, d };
+  struct S { F f : 2; };  // Now warns that the bit field is too small.
+  constexpr int g() { S s{}; s.f = F::d; return (int)s.f; }
+  static_assert(g() == -1);  // g() previously returned 3.
+
+A one-bit field of an enumeration with underlying type bool was signed, so
+true converted to int as -1.  It now converts to 1.  The warning that a bit
+field cannot hold all enumerator values now also applies to enumerations
+with an explicit enum-base.

@@ -1808,7 +1808,10 @@ setting is irrelevant in that case.
 #endif /* TARG_FORCE_ONE_BIT_BIT_FIELD_TO_BE_UNSIGNED */
 
 /* Flags controlling the signedness for enum bit fields (an extension in C).
-   If TARG_ENUM_BIT_FIELDS_ARE_ALWAYS_UNSIGNED is TRUE, enum bit fields
+   An enumeration with a fixed underlying type gives its bit fields the
+   signedness of that type regardless of these settings, with bool treated
+   as unsigned.  For other enumerations, if
+   TARG_ENUM_BIT_FIELDS_ARE_ALWAYS_UNSIGNED is TRUE, enum bit fields
    are always unsigned.  If FALSE, the rules are: (a) if the enum contains
    any negative values, the field is signed; otherwise (b) if the enum
    contains values large enough that they won't fit if one bit is allocated
