@@ -152,10 +152,21 @@ class Normalizer:
     mono_repo_dir = edgutil.try_find_mono_repo(
       Path(env['RUN_TEST_CURR_DIR'])
     )
-    if mono_repo_dir is not None:
+    in_dev_env = (edgdocker.is_running_in_docker() and
+                  mono_repo_dir == Path('/edg/workspace'))
+    if not in_dev_env:
+      # The dev-env uses the canonical checkout path already.  Other hosts,
+      # including CI containers, can have runtime debug paths relative to the
+      # object directory; match those to the existing canonical recordings.
       self.replacements.append((
         re.escape(mono_repo_dir.as_posix()),
         '/edg/workspace'
+      ))
+
+      self.replacements.append((
+        r'(?<![\w./-])build/lib_src/edg-cpp-rt(?:-[\w-]+)?-cache/'
+        r'(?:\./)?lib_src/(?=[\w]+\.[ch]:[0-9])',
+        '/edg/workspace/lib_src/'
       ))
 
     if stack_addr_cleanup:
