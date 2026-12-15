@@ -10111,6 +10111,129 @@ parts were not filled out (unlike those processed by lower_constant).
 #endif /* IA64_ABI */
 
 
+static void copy_struct_binding_initializers_to_function_memory_region(
+                                                     a_variable_ptr  container)
+/*
+container is the container variable of a structured binding declaration whose
+(file-scope) dynamic initialization includes the initializations of its
+bindings (see includes_struct_binding_inits in il_def.h), which is being
+lowered in the file-scope initialization routine.  Copy the bindings'
+initializer expressions to the function scope, as is done for the
+container's, before the lifetime of the temporaries of the container's
+initialization begins.  (A binding's initialization with an init_expr_lifetime
+of its own is copied when it is lowered, like any other initialization.)
+*/
+{
+  an_il_entity_list_entry_ptr  ielep = container->variant.bindings;
+
+  for (; ielep != NULL; ielep = ielep->next) {
+    a_variable_ptr  vp = (a_variable_ptr)ielep->entity.ptr;
+    if (vp->init_kind == initk_dynamic &&
+        dyn_init_is(vp->initializer.dynamic, dik_expression) &&
+        vp->initializer.dynamic->init_expr_lifetime == NULL) {
+      a_dynamic_init_ptr  bdip = vp->initializer.dynamic;
+      if (in_file_scope(bdip->variant.expression)) {
+        bdip->variant.expression =
+               copy_expr_to_function_memory_region(bdip->variant.expression);
+      }  /* if */
+    }  /* if */
+  }  /* for */
+}  /* copy_struct_binding_initializers_to_function_memory_region */
+
+
+static an_object_lifetime_ptr enclosing_non_temporary_lifetime(
+                                                   an_object_lifetime_ptr  olp)
+/*
+olp is an olk_expr_temporary lifetime.  Return its innermost ancestor that is
+not an olk_expr_temporary lifetime.
+*/
+{
+  do {
+    olp = olp->parent_lifetime;
+  } while (olp != NULL && lifetime_is(olp, olk_expr_temporary));
+  return olp;
+}  /* enclosing_non_temporary_lifetime */
+
+
+static void update_cleanup_state_for_struct_binding_inits(
+                                    an_object_lifetime_ptr  init_expr_lifetime,
+                                    an_insert_location_ptr  insert_location)
+/*
+The initialization of the container of a structured binding declaration, or
+that of one of its bindings, has just been lowered in the context of
+init_expr_lifetime, the lifetime of the temporaries of the container's
+initializer (see includes_struct_binding_inits in il_def.h).  Unlike in other
+initializations, these temporaries are not destroyed right away, because the
+initializations of (other) bindings follow.  So set the cleanup state to one
+that includes the temporaries followed by the objects constructed so far
+(e.g., the container and the temporaries bound to the bindings), and insert
+code at *insert_location to establish that state.
+*/
+{
+  a_dynamic_init_ptr  latest = curr_context->latest_initialization;
+
+  if (exceptions_enabled && init_expr_lifetime != NULL &&
+      curr_context->lifetime == init_expr_lifetime && latest != NULL) {
+    a_dynamic_init_ptr  first_temp;
+    first_temp = adjust_cleanup_state_for_inner_lifetime_temporaries(latest);
+#if GENERATE_EH_TABLES
+    if (first_temp != NULL && latest == first_temp->lifetime->destructions) {
+      /* adjust_cleanup_state_for_inner_lifetime_temporaries does not clone
+         the region table entry of the first temporary to be destroyed, but
+         that entry must now lead to the objects constructed so far. */
+      a_destructible_entity_descr_ptr  dedp =
+                                         first_temp->destructible_entity_descr;
+      clone_region_table_entry_list(first_temp, dedp->next_in_region_table);
+    }  /* if */
+#endif /* GENERATE_EH_TABLES */
+    insert_code_to_indicate_cleanup_state(curr_context->curr_cleanup_state,
+                                          insert_location,
+                                          /*unreachable=*/FALSE);
+  }  /* if */
+}  /* update_cleanup_state_for_struct_binding_inits */
+
+
+static void lower_struct_binding_inits(
+                                    a_variable_ptr          container,
+                                    an_object_lifetime_ptr  init_expr_lifetime,
+                                    an_insert_location_ptr  insert_location)
+/*
+container is the container variable of a structured binding declaration whose
+dynamic initialization includes the initializations of its bindings (see
+includes_struct_binding_inits in il_def.h), and init_expr_lifetime is the
+lifetime of the temporaries of that initialization (or NULL).  Lower the
+initializations of the bindings, inserting the code at *insert_location
+(which is updated).
+*/
+{
+  an_il_entity_list_entry_ptr  ielep = container->variant.bindings;
+
+  update_cleanup_state_for_struct_binding_inits(init_expr_lifetime,
+                                                insert_location);
+
+  for (; ielep != NULL; ielep = ielep->next) {
+    a_variable_ptr      vp = (a_variable_ptr)ielep->entity.ptr;
+    a_dynamic_init_ptr  bdip = NULL;
+    if (vp->init_kind == initk_dynamic) {
+      bdip = vp->initializer.dynamic;
+    }  /* if */
+    if (bdip != NULL && !dyn_init_is(bdip, dik_none)) {
+      an_init_pos_descr  ipd;
+      set_var_init_pos_descr(vp, &ipd);
+      lower_dynamic_init(bdip, &ipd,
+                         (an_implied_copy_source *)NULL,
+                         (a_variable_ptr)NULL,
+                         LDIO_FULL_EXPR,
+                         /*others_follow_in_aggr=*/FALSE,
+                         insert_location, (a_boolean *)NULL,
+                         (a_constant **)NULL);
+      update_cleanup_state_for_struct_binding_inits(init_expr_lifetime,
+                                                    insert_location);
+    }  /* if */
+  }  /* for */
+}  /* lower_struct_binding_inits */
+
+
 void lower_dynamic_init(a_dynamic_init_ptr     dip,
                         an_init_pos_descr_ptr  ipdp,
                         an_implied_copy_source *source_desc,
@@ -10362,10 +10485,14 @@ C99 mode for the same reason.
       pop_context();
     } else if (curr_object_lifetime->kind ==
                                  (an_object_lifetime_kind)olk_expr_temporary &&
-               curr_object_lifetime->parent_lifetime == lifetime) {
+               enclosing_non_temporary_lifetime(curr_object_lifetime) ==
+                                                                   lifetime) {
       /* This is a case where a temporary has had its lifetime extended because
          a reference was bound to it.  The temporary is in a lifetime outside
-         of the current one, and a context outside the current one. */
+         of the current one, and a context outside the current one.  (The
+         current lifetime can be nested in another expression temporary
+         lifetime for the initialization of a structured binding; see
+         includes_struct_binding_inits in il_def.h.) */
       eff_context = context_for_lifetime(lifetime);
     } else if (processing_file_scope_init_routine &&
                lifetime->kind == (an_object_lifetime_kind)olk_global_static) {
@@ -10504,6 +10631,12 @@ C99 mode for the same reason.
                                                CE_UNLINK_SOURCE_DESTRUCTIONS |
                                                CE_TRANSFER_DESTR_ENTITY_DESCR);
       }  /* if */
+    }  /* if */
+    if (dip->includes_struct_binding_inits) {
+      /* Copy the initializers of the bindings too, because the destructions
+         of their temporaries can be in this initialization's lifetime. */
+      copy_struct_binding_initializers_to_function_memory_region(
+                                                                dip->variable);
     }  /* if */
   }  /* if */
   if (init_expr_lifetime != NULL) {
@@ -11187,6 +11320,13 @@ do_keep_constant:
                                             eff_insert_location,
                                             /*unreachable=*/FALSE);
     }  /* if */
+  }  /* if */
+  if (dip->includes_struct_binding_inits) {
+    /* Initialize the bindings before the temporaries of the initialization
+       are destroyed. */
+    lower_struct_binding_inits(dip->variable, init_expr_lifetime,
+                               eff_insert_location);
+    dip->includes_struct_binding_inits = FALSE;
   }  /* if */
   /* If the dynamic init defines a lifetime that surrounds the initialization,
      pop the context for that lifetime. */
@@ -13758,6 +13898,10 @@ eff_insert_location specifies the insert location for any added statements
   } else if (dip->init_expr_lifetime != NULL) {
     /* Initialization that wraps a lifetime around the initialization (because
        there are temporaries created in it). */
+    non_C_case = TRUE;
+  } else if (dip->includes_struct_binding_inits) {
+    /* Initialization of a structured binding container that includes the
+       initializations of the bindings. */
     non_C_case = TRUE;
   } else if (var_has_static_or_thread_storage_duration(var)) {
     /* Initialization of a local static variable cannot be dynamic in C.

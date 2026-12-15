@@ -1,6 +1,5 @@
 //type:rp
 //options_all:--c++23 -A 
-//remark: Test passes, but output is not correct
 //Expected outcome
 //get 0
 //get 1

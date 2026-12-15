@@ -7415,6 +7415,9 @@ Display the indicated dynamic_init structure.
   if (ptr->is_top_temporary_for_constexpr_reference_param) {
     disp_boolean("is_top_temporary_for_constexpr_reference_param", TRUE);
   }  /* if */
+  if (ptr->includes_struct_binding_inits) {
+    disp_boolean("includes_struct_binding_inits", TRUE);
+  }  /* if */
 #if BACK_END_IS_CP_GEN_BE
   if (ptr->suppress_template_arguments_for_cast) {
     disp_boolean("suppress_template_arguments_for_cast", TRUE);
