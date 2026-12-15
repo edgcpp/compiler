@@ -10527,8 +10527,22 @@ C99 mode for the same reason.
     case dik_zero:
       /* Initialize to zero. */
       if (variable != NULL) {
-        /* Entire variable initialized to zero.  Do nothing here.
-           Processing is below (setting init_kind to initk_zero). */
+        /* Entire variable initialized to zero.  Unless it is zeroed here,
+           processing is below (setting init_kind to initk_zero). */
+        if (!static_var_init && dip->follows_an_exec_statement) {
+          /* An automatic variable whose initialization follows an
+             executable statement.  The back end does initk_zero zeroing
+             where the block is entered, which a backward goto past the
+             declaration would skip; zero the variable here instead. */
+          insert_call_to_zero_entity(variable->type,
+                                     have_complete_object,
+                                     make_address_of_init_entity_node(ipdp,
+                                                       /*using_as_dest=*/TRUE),
+                                     ipdp->num_elem_node,
+                                     (a_targ_size_t)0,
+                                     eff_insert_location);
+          entity_is_wholly_initialized = TRUE;
+        }  /* if */
       } else {
         /* Not entire variable. */
         a_type_ptr entity_type = type_from_init_pos_descr(ipdp);
@@ -10804,11 +10818,16 @@ do_assignment:;
       }  /* if */
       break;
     case dik_nonconstant_aggregate:
-      {
+      { a_boolean constant_is_partial;
         /* Initialization with a nonconstant aggregate constant.  This is
            usually a whole-variable initialization, but can be used in a
            ctor-initializer or lambda capture to iterate over an array
            initialization, etc. */
+        /* Note whether the constant itself omits elements (elements
+           initialized by a ck_dynamic_init count as initialized); lowering
+           it below changes that flag. */
+        constant_is_partial =
+                          dip->variant.constant.ptr->is_partially_initialized;
         if (!C_mode()) {
           latest_initialization_on_entry = eff_context->latest_initialization;
         }  /* if */
@@ -10860,14 +10879,21 @@ do_assignment:;
                                               eff_insert_location,
                                               &keep_constant,
                                               options);
-        if (variable == NULL && dip->is_partially_initialized &&
-            !remainder_zeroed) {
+        if (dip->is_partially_initialized && !remainder_zeroed &&
+            (variable == NULL ||
+             (!static_var_init && dip->follows_an_exec_statement &&
+              constant_is_partial && !is_vla_type(variable->type)))) {
           /* The entity is part of a variable or (through a "?" or ","
              operator) a variable initialized elsewhere, so zeroing the
              variable does not cover the elements this initializer omits,
              e.g., "k" in:
                struct P { C c; int k; };  // C has a constructor.
                P a[2] = { P{}, P{} };
+             Or the entity is an automatic variable whose initialization
+             follows an executable statement and whose constant omits
+             elements, which the zeroing for initk_zero (done where the
+             block is entered) does not cover when a backward goto reaches
+             the declaration again.
              Keep the constant, whose implicit zero elements initialize them
              ahead of the code for the dynamic parts. */
           keep_constant = TRUE;
@@ -11239,7 +11265,7 @@ do_keep_constant:
         set_dynamic_init_kind(dip, (a_dynamic_init_kind)dik_constant);
         dip->variant.constant.ptr = simple_constant;
       }  /* if */
-    } else if (dip->kind == (a_dynamic_init_kind)dik_zero) {
+    } else if (dyn_init_is(dip, dik_zero) && !entity_is_wholly_initialized) {
       /* Initialization to zero. */
       variable->init_kind = (an_init_kind)initk_zero;
     } else {
