@@ -137,13 +137,15 @@ struct an_expensive_check_config {
 };  /* an_expensive_check_config */
 
 static const an_expensive_check_config expensive_check_configs[] = {
-  {"checking_pragmas",          1,   200000},
-  {"find_pragma_validation", 1000,  1000000},
-  {"class_instantiation",     500,   500000},
-  {"base_path_consistency",   300,   100000},
-  {"member_parent_scope",    2000, 10000000},
-  {"symbol_table",            300,  1000000},
-  {"binary_search_order",    3000,  1000000}
+  {"checking_pragmas",           1,   200000},
+  {"find_pragma_validation",  1000,  1000000},
+  {"class_instantiation",      500,   500000},
+  {"base_path_consistency",    300,   100000},
+  {"member_parent_scope",     2000, 10000000},
+  {"symbol_table",             300,  1000000},
+  {"binary_search_order",     3000,  1000000},
+  {"temporary_naming_region", 1000,  1000000},
+  {"front_end_allocation",    1000,  1000000}
 };
 
 static_assert(sizeof(expensive_check_configs) /

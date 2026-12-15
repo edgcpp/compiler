@@ -672,9 +672,15 @@ several checks, or use ``all`` to disable all optional expensive checks.
 Unknown names are rejected.  Known names are accepted even when a build omits
 a check.  The check names are ``checking_pragmas``,
 ``find_pragma_validation``, ``class_instantiation``, ``base_path_consistency``,
-``member_parent_scope``, ``symbol_table``, and ``binary_search_order``.
-Symbol tracking, memory-region validation, and translation-unit validation
-share one check because the validation phases depend on each other.
+``member_parent_scope``, ``symbol_table``, ``binary_search_order``,
+``temporary_naming_region``, and ``front_end_allocation``.  The last two
+checks validate region ownership of temporary names and freed front-end
+allocations.  Their work counts include each memory block visited; temporary
+validation also counts the active regions visited.  Region lookups required
+to assign temporary names run regardless of the optional validation setting.
+The ``symbol_table`` check combines symbol tracking with validation of
+symbols' memory regions and translation-unit ownership because those phases
+depend on each other.
 
 Reporting builds keep active check identifiers in a per-thread ``Dyn_array``.
 An enabled guard pushes its identifier and pops it on destruction, restoring

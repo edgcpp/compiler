@@ -8775,11 +8775,9 @@ push_temporary_naming_region is complete.
 }  /* pop_temporary_naming_region */
 
 
-#if EXPENSIVE_CHECKING
-
 static a_boolean temporary_is_in_naming_region(void *ptr)
 /*
-Return TRUE if the IL entry at ptr may be given a temporary name now: a
+Return TRUE if the IL entry at ptr may be given a temporary name now: A
 file-scope entry must be in the file scope memory region, and any other entry
 must be in the memory region of a function whose definition is being
 generated.
@@ -8793,14 +8791,13 @@ generated.
     size_t i;
 
     for (i = temporary_naming_regions->length(); i > 0 && !result; --i) {
+      tally_expensive_op(1);
       result = is_in_memory_region((char*)ptr, 1,
                                    (*temporary_naming_regions)[i-1].region);
     }  /* for */
   }  /* if */
   return result;
 }  /* temporary_is_in_naming_region */
-
-#endif /* EXPENSIVE_CHECKING */
 
 
 static uintptr_t generate_unique_id_for_temporary(void *ptr)
@@ -8818,9 +8815,9 @@ before assigning a new name, and assign it in the region that owns the entry.
   } else {
     a_temporary_key key = (a_temporary_key)(uintptr_t)ptr;
 
-#if EXPENSIVE_CHECKING
-    check_assertion(temporary_is_in_naming_region(ptr));
-#endif /* EXPENSIVE_CHECKING */
+    if (expensive_checking(eck_temporary_naming_region)) {
+      check_assertion(temporary_is_in_naming_region(ptr));
+    }  /* if */
     if (in_file_scope(ptr)) {
       result = ptr_to_unique_id->get(key);
       if (result == 0) {

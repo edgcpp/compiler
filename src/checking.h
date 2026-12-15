@@ -122,6 +122,12 @@ enum an_expensive_check_kind {
   eck_binary_search_order,
                 /* Verify that input elements are ordered before a binary
                    search. */
+  eck_temporary_naming_region,
+                /* Verify that a named temporary belongs to file scope or
+                   an active function memory region. */
+  eck_front_end_allocation,
+                /* Verify that an allocation returned to front-end storage
+                   belongs to the front-end memory region. */
   eck_last
                 /* End of the valid check kinds and configuration array
                    size. */

@@ -1,0 +1,11 @@
+[GH #644]
+Faster compilation with huge pages on Linux
+
+The front end now uses huge pages on Linux when the system supports them,
+which typically makes compilation noticeably faster, with or without
+precompiled headers.  Peak memory use may grow slightly.
+
+This optimization is enabled by default on Linux and can be disabled by
+setting the configuration macro USE_HUGE_PAGES_FOR_MEMORY_REGIONS to FALSE.
+Whether huge pages are used depends on the system's transparent huge page
+settings.
