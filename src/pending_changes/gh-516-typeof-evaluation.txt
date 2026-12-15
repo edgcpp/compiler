@@ -1,0 +1,17 @@
+[GH #516]
+GNU C: typeof operands of variably modified type were not evaluated
+
+The front end lost side effects by treating the operand of a GNU C typeof
+(or C23 typeof) operator as unevaluated even when its type was variably
+modified.  In a block-scope declaration outside a function prototype, the
+operand is now evaluated once per declaration rather than once per declarator,
+as in GCC 17.  It is also evaluated at the point of a cast, compound literal,
+va_arg, or sizeof of a variable-length array type.  Using a typedef does not
+repeat the evaluation.  If the type's array bounds also have side effects,
+side effects in the operand outside those bounds can still be lost.  For
+example, in GNU C mode:
+
+  int n = 1, a[8];
+  void f(void) {
+    typeof (++n, (int (*)[n])a) p, q;  /* n is now 2. */
+  }
