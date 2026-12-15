@@ -1,4 +1,28 @@
 eccp -DTEST_NUMBER=1 --gnu_version=999999 -e 200 --no_wrap --no_wrap_diagnostics --gcc --c23 Test_name.c
+"./bitint-29.c", line 201: error: integer constant is too large
+    check_inexact (testflt_135 (0xffffffp+104f) == 340282346638528859811704183484516925440wb, 0);
+                                                   ^
+
+"./bitint-29.c", line 202: error: integer constant is too large
+    check_inexact (testflt_135 (-0xffffffp+104f) == -340282346638528859811704183484516925440wb, 0);
+                                                     ^
+
+"./bitint-29.c", line 214: error: integer constant is too large
+    check_inexact (testflt_192 (0xffffffp+104f) == 340282346638528859811704183484516925440wb, 0);
+                                                   ^
+
+"./bitint-29.c", line 215: error: integer constant is too large
+    check_inexact (testflt_192 (-0xffffffp+104f) == -340282346638528859811704183484516925440wb, 0);
+                                                     ^
+
+"./bitint-29.c", line 226: error: integer constant is too large
+    check_inexact (testflt_575 (0xffffffp+104f) == 340282346638528859811704183484516925440wb, 0);
+                                                   ^
+
+"./bitint-29.c", line 227: error: integer constant is too large
+    check_inexact (testflt_575 (-0xffffffp+104f) == -340282346638528859811704183484516925440wb, 0);
+                                                     ^
+
 "./bitint-29.c", line 240: error: integer constant is too large
     check_inexact (testdbl_135 (0x1fffffffffffffp+81) == 21778071482940059243804335646374816120832wb, 0);
                                                          ^
@@ -107,4 +131,4 @@ eccp -DTEST_NUMBER=1 --gnu_version=999999 -e 200 --no_wrap --no_wrap_diagnostics
     check_inexact (testflt128u_575 (0x1ffffffffffffffffffffffffffffp+462F128) == 123665200736552267030251260509823583109040015691382625196910259609382321703205880084139100878686099119204739263096493893361507622851117457450619080485887320927390302851825664uwb, 0);
                                                                                  ^
 
-27 errors detected in the compilation of "Test_name.c".
+33 errors detected in the compilation of "Test_name.c".

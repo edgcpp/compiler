@@ -414,6 +414,13 @@ affects the handling of some overflow cases.
         set_error_constant(&const_for_curr_token);
         goto wrapup;
       }  /* if */
+      if (width > BITS_IN_AN_INTEGER_VALUE) {
+        /* The value needs the sign bit of an_integer_value, so the signed
+           constant would be negative. */
+        check_assertion(!bit_precise_suffix_is_unsigned);
+        ovflo = TRUE;
+        goto bit_precise_literal_done;
+      }  /* if */
       clear_constant(&const_for_curr_token,
                      (a_constant_repr_kind)ck_integer);
       const_for_curr_token.type = bit_precise_integer_type(

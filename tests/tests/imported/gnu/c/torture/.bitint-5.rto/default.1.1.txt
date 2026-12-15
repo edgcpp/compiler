@@ -7,10 +7,6 @@ eccp -DTEST_NUMBER=1 --gnu_version=999999 -e 200 --no_wrap --no_wrap_diagnostics
     j[1] = b[7] == 41066216447087484049564603714591595841626uwb;
                    ^
 
-"Test_name.c", line 22: warning: integer conversion resulted in a change of sign
-      b[10] = -1;
-              ^
-
 "Test_name.c", line 23: error: integer constant is too large
     v135 = b[11] + 42953568208323086417402824216666875252142uwb;
                    ^
@@ -183,10 +179,6 @@ eccp -DTEST_NUMBER=1 --gnu_version=999999 -e 200 --no_wrap --no_wrap_diagnostics
     j[1] = (b[7] - b[6]) == 255187001951392025884741936737034599050205342889367592965uwb;
                             ^
 
-"Test_name.c", line 106: warning: integer conversion resulted in a change of sign
-      b[10] = -1;
-              ^
-
 "Test_name.c", line 107: error: integer constant is too large
     v192 = b[11] + 2163738967454769289750177070635481073128375537642482578981uwb;
                    ^
@@ -343,10 +335,6 @@ eccp -DTEST_NUMBER=1 --gnu_version=999999 -e 200 --no_wrap --no_wrap_diagnostics
     a = 4334425031127766761089651540568319387961460796342206894467uwb;
         ^
 
-"Test_name.c", line 164: warning: integer conversion resulted in a change of sign
-    s192[1].d = -1;
-                ^
-
 "Test_name.c", line 166: error: integer constant is too large
     if (s192[0].c != 4413371480577316434238862115941009972672800653387470086858uwb
                      ^
@@ -382,10 +370,6 @@ eccp -DTEST_NUMBER=1 --gnu_version=999999 -e 200 --no_wrap --no_wrap_diagnostics
 "Test_name.c", line 188: error: integer constant is too large
     j[1] = (b[7] - b[6]) == 35079516404010817908112229771536766101092256322770268596592519563335917296247uwb;
                             ^
-
-"Test_name.c", line 190: warning: integer conversion resulted in a change of sign
-      b[10] = -1;
-              ^
 
 "Test_name.c", line 191: error: integer constant is too large
     v255 = b[11] + 9589198606702369375056479928174941699714421508271337355764754830579779054882uwb;
@@ -582,10 +566,6 @@ eccp -DTEST_NUMBER=1 --gnu_version=999999 -e 200 --no_wrap --no_wrap_diagnostics
 "Test_name.c", line 272: error: integer constant is too large
     j[1] = (b[7] - b[6]) == 100099038883167575868168369054142100716577408309486879759875338591874183239821uwb;
                             ^
-
-"Test_name.c", line 274: warning: integer conversion resulted in a change of sign
-      b[10] = -1;
-              ^
 
 "Test_name.c", line 275: error: integer constant is too large
     v256 = b[11] + 105302399496355811946682562261964785380738245520086820947909580844925217183297uwb;

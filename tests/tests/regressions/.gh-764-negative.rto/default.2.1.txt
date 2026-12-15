@@ -1,0 +1,58 @@
+fe_only -DTEST_NUMBER=2 --c23 --clang --clang_version=210000 Test_name.c
+"Test_name.c", line 12: error: expression must have a constant value
+  _Static_assert((u256)-1 > 0, "");                       // Error.
+                       ^
+
+"Test_name.c", line 13: error: expression must have a constant value
+  _Static_assert(~(u256)0 > 0, "");                       // Error.
+                 ^
+
+"Test_name.c", line 14: error: expression must have a constant value
+  _Static_assert(-(u256)1 > 0, "");                       // Error.
+                 ^
+
+"Test_name.c", line 15: error: expression must have a constant value
+  _Static_assert((u256)0 - 1 > 0, "");                    // Error.
+                         ^
+
+"Test_name.c", line 16: error: expression must have a constant value
+  _Static_assert(((u256)1 << 200) > 0, "");               // Error.
+                             ^
+
+"Test_name.c", line 17: error: expression must have a constant value
+  _Static_assert(((_BitInt(129))1 << 127) > 0, "");       // Error.
+                                     ^
+
+"Test_name.c", line 18: error: expression must have a constant value
+  _Static_assert((u256)1e40 > 0, "");                     // Error.
+                       ^
+
+"Test_name.c", line 19: error: integer constant is too large
+  _Static_assert(0x80000000000000000000000000000000wb > 0, "");  // Error.
+                 ^
+
+"Test_name.c", line 20: error: expression must have a constant value
+  unsigned _BitInt(1024) a = -5wb;                        // Error.
+                             ^
+
+"Test_name.c", line 21: warning: floating-point value does not fit in required integral type
+  _BitInt(256) d = 0x1p300;                               // Warning, error.
+                   ^
+
+"Test_name.c", line 21: error: expression must have a constant value
+  _BitInt(256) d = 0x1p300;                               // Warning, error.
+                   ^
+
+"Test_name.c", line 22: error: expression must have a constant value
+  int b[(u256)-1 > 0];                                    // Error.
+              ^
+
+"Test_name.c", line 23: error: expression must have a constant value
+  enum { c = (u256)-1 > 0 };                              // Error.
+                   ^
+
+"Test_name.c", line 27: error: expression must have a constant value
+      case -1:                                            // Error.
+           ^
+
+13 errors detected in the compilation of "Test_name.c".

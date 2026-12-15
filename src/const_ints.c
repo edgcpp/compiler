@@ -524,8 +524,6 @@ Return TRUE if value fits in the representable range of the indicated integer
 type.  is_signed describes how value itself should be interpreted.
 */
 {
-  an_integer_value min_value, max_value;
-  a_boolean        type_is_signed;
   a_boolean        in_range;
 
   type = skip_typerefs(type);
@@ -535,18 +533,39 @@ type.  is_signed describes how value itself should be interpreted.
                        !int_kind_is_signed[type->variant.integer.int_kind];
     an_integer_value zero_value;
     set_integer_value(&zero_value, (a_host_large_integer)0);
-    return !type_is_unsigned || !is_signed ||
-           cmp_integer_values(value, is_signed, &zero_value,
-                              /*op_2_signed=*/FALSE) >= 0;
+    in_range = !type_is_unsigned || !is_signed ||
+               cmp_integer_values(value, is_signed, &zero_value,
+                                  /*op_2_signed=*/FALSE) >= 0;
+  } else {
+    in_range = integer_value_representable_in_type(value, is_signed, type);
   }  /* if */
-  integer_value_range_for_type(type, &min_value, &max_value);
-  type_is_signed = int_kind_is_signed[type->variant.integer.int_kind];
-  in_range = cmp_integer_values(value, is_signed, &min_value,
-                                type_is_signed) >= 0 &&
-             cmp_integer_values(value, is_signed, &max_value,
-                                type_is_signed) <= 0;
   return in_range;
 }  /* integer_value_in_range_for_type */
+
+
+a_boolean integer_value_representable_in_type(an_integer_value *value,
+                                              a_boolean        is_signed,
+                                              a_type_ptr       type)
+/*
+Return TRUE if a constant of the indicated integer type can hold value
+exactly.  is_signed describes how value itself should be interpreted.  For a
+type wider than an_integer_value, this range is narrower than the type's.
+*/
+{
+  an_integer_value min_value, max_value;
+  a_boolean        type_is_signed;
+  a_boolean        representable;
+
+  type = skip_typerefs(type);
+  check_assertion(type_is(type, tk_integer));
+  integer_value_range_for_type(type, &min_value, &max_value);
+  type_is_signed = int_kind_is_signed[type->variant.integer.int_kind];
+  representable = cmp_integer_values(value, is_signed, &min_value,
+                                     type_is_signed) >= 0 &&
+                  cmp_integer_values(value, is_signed, &max_value,
+                                     type_is_signed) <= 0;
+  return representable;
+}  /* integer_value_representable_in_type */
 
 
 a_boolean integer_constant_in_range_for_type(a_constant *min_con,

@@ -107,6 +107,10 @@ eccp -DTEST_NUMBER=1 --gnu_version=999999 -e 200 --no_wrap --no_wrap_diagnostics
       -1666960912074801530926062313122413146603wb,
        ^
 
+"Test_name.c", line 104: error: integer constant is too large
+      264462353975419400604468749561884442664wb,
+      ^
+
 "Test_name.c", line 105: error: integer constant is too large
       50826882861731683785919742135963976479884717145067744452535625618737864973658554226615085532399945662542810296565555980855512176679463978891752486331179893311834461777517318uwb,
       ^
@@ -135,19 +139,15 @@ eccp -DTEST_NUMBER=1 --gnu_version=999999 -e 200 --no_wrap --no_wrap_diagnostics
       3635377841759794164811391623635227990564259993543952474130713407348044048553863186uwb,
       ^
 
-"Test_name.c", line 101: warning: integer conversion resulted in a change of sign
+"Test_name.c", line 101: error: expression must have a constant value
       -136538663022088871346045694473572wb,
       ^
 
-"Test_name.c", line 103: warning: integer conversion resulted in a change of sign
+"Test_name.c", line 103: error: expression must have a constant value
       -15940673946961553912565090695396320wb,
       ^
 
-"Test_name.c", line 104: warning: integer conversion resulted in a change of sign
-      264462353975419400604468749561884442664wb,
-      ^
-
-"Test_name.c", line 112: warning: integer conversion resulted in a change of sign
+"Test_name.c", line 112: error: expression must have a constant value
       -139845735971wb
       ^
 
@@ -155,4 +155,4 @@ eccp -DTEST_NUMBER=1 --gnu_version=999999 -e 200 --no_wrap --no_wrap_diagnostics
     if (baz_574 (u574[30], u574[31]) != 1212103790378493380735221770817318414499452864884443699768488049528961780122040714uwb)
                                         ^
 
-35 errors detected in the compilation of "Test_name.c".
+39 errors detected in the compilation of "Test_name.c".

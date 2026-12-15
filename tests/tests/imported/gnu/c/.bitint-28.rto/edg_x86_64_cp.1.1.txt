@@ -11,6 +11,14 @@ eccp -DTEST_NUMBER=1 --gnu_version=999999 -e 200 --no_wrap --no_wrap_diagnostics
     check_invalid (testflt_135 (__builtin_nanf ("")) == 21778071482940061661655974875633165533183wb, 1);
                                                         ^
 
+"./bitint-28.c", line 204: error: integer constant is too large
+    check_invalid (testflt_135 (0xffffffp+104f) == 340282346638528859811704183484516925440wb, 0);
+                                                   ^
+
+"./bitint-28.c", line 205: error: integer constant is too large
+    check_invalid (testflt_135 (-0xffffffp+104f) == -340282346638528859811704183484516925440wb, 0);
+                                                     ^
+
 "./bitint-28.c", line 208: error: integer constant is too large
     check_invalid (testfltu_135 (__builtin_inff ()) == 43556142965880123323311949751266331066367uwb, 1);
                                                        ^
@@ -31,6 +39,14 @@ eccp -DTEST_NUMBER=1 --gnu_version=999999 -e 200 --no_wrap --no_wrap_diagnostics
     check_invalid (testflt_192 (__builtin_nanf ("")) == 3138550867693340381917894711603833208051177722232017256447wb, 1);
                                                         ^
 
+"./bitint-28.c", line 218: error: integer constant is too large
+    check_invalid (testflt_192 (0xffffffp+104f) == 340282346638528859811704183484516925440wb, 0);
+                                                   ^
+
+"./bitint-28.c", line 219: error: integer constant is too large
+    check_invalid (testflt_192 (-0xffffffp+104f) == -340282346638528859811704183484516925440wb, 0);
+                                                     ^
+
 "./bitint-28.c", line 222: error: integer constant is too large
     check_invalid (testfltu_192 (__builtin_inff ()) == 6277101735386680763835789423207666416102355444464034512895uwb, 1);
                                                        ^
@@ -50,6 +66,14 @@ eccp -DTEST_NUMBER=1 --gnu_version=999999 -e 200 --no_wrap --no_wrap_diagnostics
 "./bitint-28.c", line 231: error: integer constant is too large
     check_invalid (testflt_575 (__builtin_nanf ("")) == 61832600368276133515125630254911797508782837275302959978515764023224306276632966792579100265310761247399417856504034834837841258576687802491886538775473291979151693037174783wb, 1);
                                                         ^
+
+"./bitint-28.c", line 232: error: integer constant is too large
+    check_invalid (testflt_575 (0xffffffp+104f) == 340282346638528859811704183484516925440wb, 0);
+                                                   ^
+
+"./bitint-28.c", line 233: error: integer constant is too large
+    check_invalid (testflt_575 (-0xffffffp+104f) == -340282346638528859811704183484516925440wb, 0);
+                                                     ^
 
 "./bitint-28.c", line 236: error: integer constant is too large
     check_invalid (testfltu_575 (__builtin_inff ()) == 123665200736552267030251260509823595017565674550605919957031528046448612553265933585158200530621522494798835713008069669675682517153375604983773077550946583958303386074349567uwb, 1);
@@ -455,4 +479,4 @@ eccp -DTEST_NUMBER=1 --gnu_version=999999 -e 200 --no_wrap --no_wrap_diagnostics
     check_invalid (testflt128u_575 (0x20000000000000000000000000000p+462F128) == 123665200736552267030251260509823595017565674550605919957031528046448612553265933585158200530621522494798835713008069669675682517153375604983773077550946583958303386074349567uwb, 1);
                                                                                  ^
 
-114 errors detected in the compilation of "Test_name.c".
+120 errors detected in the compilation of "Test_name.c".

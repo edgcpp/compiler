@@ -1,5 +1,5 @@
 eccp -DTEST_NUMBER=1 --gnu_version=999999 -e 200 --no_wrap --no_wrap_diagnostics --gcc --c23 Test_name.c
-"Test_name.c", line 11: warning: integer conversion resulted in a change of sign
+"Test_name.c", line 11: error: expression must have a constant value
   unsigned _BitInt(1024) a = -5wb;
                              ^
 
@@ -7,7 +7,4 @@ eccp -DTEST_NUMBER=1 --gnu_version=999999 -e 200 --no_wrap --no_wrap_diagnostics
   __attribute__((noipa)) void
                  ^
 
-"Test_name.c", line 30: warning: integer conversion resulted in a change of sign
-    foo (-6wb);
-         ^
-
+1 error detected in the compilation of "Test_name.c".

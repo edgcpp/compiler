@@ -1,0 +1,30 @@
+fe_only -DTEST_NUMBER=2 --c23 --clang --clang_version=210000 Test_name.c
+"Test_name.c", line 14: error: expression must have a constant value
+  _Static_assert((s200)0x80000000000000000000000000000000uwb > 0, "");  // Error.
+                       ^
+
+"Test_name.c", line 15: error: integer constant is too large
+  _Static_assert(0xfffa46471e7c2dd60000000000000000wb > 0, "");         // Error.
+                 ^
+
+"Test_name.c", line 16: error: expression must have a constant value
+  _Static_assert((u300)0xffffffffffffffffffffffffffffffffuwb + 1 > 0,
+                                                             ^
+
+"Test_name.c", line 18: error: expression must have a constant value
+  _Static_assert((u300)0x10000000000000000uwb * 0x10000000000000000uwb > 0,
+                                              ^
+
+"Test_name.c", line 20: error: expression must have a constant value
+  _Static_assert((s200)-170141183460469231731687303715884105727wb - 2 < 0,
+                                                                  ^
+
+"Test_name.c", line 22: error: expression must have a constant value
+  _Static_assert(((s200)-170141183460469231731687303715884105727wb - 1) /
+                                                                        ^
+
+"Test_name.c", line 24: error: expression must have a constant value
+  _Static_assert((s200)1e39 > 0, "");                                  // Error.
+                       ^
+
+7 errors detected in the compilation of "Test_name.c".

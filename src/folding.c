@@ -2133,6 +2133,128 @@ is TRUE if the cast is implicit.
 }  /* conv_integer_to_ptr_to_member */
 
 
+static int compare_float_magnitude_with_power_of_2(
+                                      a_float_kind            float_kind,
+                                      an_internal_float_value *float_value,
+                                      a_targ_size_t           exponent)
+/*
+Compare the magnitude of the finite floating-point value *float_value (of
+kind float_kind, which must be able to represent 2**30) with 2**exponent.
+Return a negative value, zero, or a positive value if it is less than, equal
+to, or greater than 2**exponent.
+*/
+{
+  an_internal_float_value magnitude, one, divisor;
+  a_boolean               err, depends_on_fp_mode, unordered;
+  a_targ_size_t           step;
+  int                     result;
+
+  magnitude = *float_value;
+  if (fp_is_negative(float_kind, &magnitude)) {
+    fp_negate(float_kind, &magnitude, &magnitude, &err, &depends_on_fp_mode);
+  }  /* if */
+  fp_host_large_integer_to_float(float_kind, (a_host_large_integer)1, &one,
+                                 &err);
+  /* Divide the magnitude by 2**exponent in exact steps, rather than make
+     2**exponent, which can overflow the floating-point type.  Stop when the
+     magnitude falls below 1. */
+  result = fp_compare(float_kind, &magnitude, &one, &unordered);
+  while (exponent != 0 && result >= 0) {
+    step = exponent < 30 ? exponent : 30;
+    fp_host_large_integer_to_float(float_kind,
+                                   (a_host_large_integer)1 << step,
+                                   &divisor, &err);
+    fp_divide(float_kind, &magnitude, &divisor, &magnitude, &err,
+              &depends_on_fp_mode);
+    exponent -= step;
+    result = fp_compare(float_kind, &magnitude, &one, &unordered);
+  }  /* while */
+  return result;
+}  /* compare_float_magnitude_with_power_of_2 */
+
+
+static a_boolean decline_float_to_wide_integer(a_constant        *constant,
+                                               a_type_ptr        new_type,
+                                               an_error_code     *err_code,
+                                               an_error_severity err_severity)
+/*
+Return TRUE if converting the floating-point constant to new_type, an integer
+type wider than an_integer_value, gave *err_code (with err_severity) only
+because of the range of an_integer_value: the finite value fits new_type
+(then set *err_code to ec_no_error), or it was saturated to a wrong bound.
+*/
+{
+  a_boolean               decline = FALSE;
+  a_type_ptr              float_tp = skip_typerefs(constant->type);
+  an_internal_float_value *float_value;
+  a_float_kind            float_kind;
+  a_boolean               is_signed, is_negative;
+  a_boolean               in_range = FALSE, saturated_to_zero = FALSE;
+  a_targ_size_t           width;
+  int                     cmp;
+#if C99_IL_EXTENSIONS_SUPPORTED
+  an_internal_complex_value
+                          cx;
+#endif /* C99_IL_EXTENSIONS_SUPPORTED */
+
+  new_type = skip_typerefs(new_type);
+  if (*err_code == ec_float_to_integer_conversion &&
+      type_is(new_type, tk_integer) &&
+      !integer_value_can_represent_type_width(new_type) &&
+      (constant_is(constant, ck_float)
+#if C99_IL_EXTENSIONS_SUPPORTED
+       || constant_is(constant, ck_complex)
+#endif /* C99_IL_EXTENSIONS_SUPPORTED */
+                                           )) {
+    float_kind = float_tp->variant.float_kind;
+#if C99_IL_EXTENSIONS_SUPPORTED
+    if (constant_is(constant, ck_complex)) {
+      /* The imaginary part is discarded. */
+      get_complex_val(constant, &cx);
+      float_value = &cx.real;
+    } else
+#endif /* C99_IL_EXTENSIONS_SUPPORTED */
+    /* Do not insert code here. */
+    {
+      float_value = &constant->variant.float_value;
+    }  /* if */
+    is_signed = int_kind_is_signed[new_type->variant.integer.int_kind];
+    is_negative = fp_is_negative(float_kind, float_value);
+#if TARG_HAS_IEEE_FLOATING_POINT
+    if (fp_is_nan(float_value, float_kind) ||
+        fp_is_infinity(float_value, float_kind)) {
+      /* in_range = FALSE; */
+    } else
+#endif /* TARG_HAS_IEEE_FLOATING_POINT */
+    /* Do not insert code here. */
+    if (is_signed || !is_negative) {
+      /* The range of new_type is from -2**(N-1) to below 2**(N-1) for a
+         signed type of N bits, and below 2**N for an unsigned one. */
+      width = integer_value_bit_size_for_type(new_type);
+      cmp = compare_float_magnitude_with_power_of_2(
+                                         float_kind, float_value,
+                                         is_signed ? width - 1 : width);
+      in_range = cmp < 0 || (cmp == 0 && is_signed && is_negative);
+    } else {
+      /* A negative value converted to an unsigned type is out of range.  It
+         is saturated (in some modes) to 0, the right bound. */
+      saturated_to_zero = TRUE;
+    }  /* if */
+    if (in_range) {
+      /* Leave the conversion to be done at run time. */
+      decline = TRUE;
+      *err_code = ec_no_error;
+    } else if (err_severity != es_error && !saturated_to_zero) {
+      /* An out-of-range value gets only a warning (in some modes), and is
+         saturated to a bound of an_integer_value, not one of new_type.
+         Leave the conversion to be done at run time. */
+      decline = TRUE;
+    }  /* if */
+  }  /* if */
+  return decline;
+}  /* decline_float_to_wide_integer */
+
+
 static void issue_folding_diagnostic(an_error_code     err_code,
                                      an_error_severity err_severity,
                                      a_boolean         constant_context,
@@ -2490,8 +2612,20 @@ for any diagnostics issued.
       switch(new_type->kind) {
         case tk_integer:
           /* Converting integer to integer. */
-          conv_integer_to_integer(constant, new_constant, is_implicit_cast,
-                                  &err_code, &err_severity);
+          if (constant->kind == (a_constant_repr_kind)ck_integer &&
+              !integer_value_can_represent_type_width(new_type) &&
+              !integer_value_representable_in_type(
+                                           &constant->variant.integer_value,
+                                           int_constant_is_signed(constant),
+                                           new_type)) {
+            /* an_integer_value cannot hold the converted value of a type
+               wider than an_integer_value: leave the conversion to be done
+               at run time. */
+            *did_not_fold = TRUE;
+          } else {
+            conv_integer_to_integer(constant, new_constant, is_implicit_cast,
+                                    &err_code, &err_severity);
+          }  /* if */
           break;
         case tk_float:
 #if C99_IL_EXTENSIONS_SUPPORTED
@@ -2738,6 +2872,10 @@ for any diagnostics issued.
     default:
       unexpected_condition_str("type_change_constant_full: from bad type");
   }  /* switch */
+  if (decline_float_to_wide_integer(constant, new_type, &err_code,
+                                    err_severity)) {
+    *did_not_fold = TRUE;
+  }  /* if */
 
 done_with_folding:
   if (!new_constant->null_pointer_constant_ruled_out) {
@@ -3036,12 +3174,34 @@ Do a debug print giving the result of folding a one-operand constant operation.
 #endif /* DEBUG */
 
 
+static a_boolean decline_inexact_wide_result(a_boolean  overflow,
+                                             a_constant *result,
+                                             a_boolean  *did_not_fold)
+/*
+If overflow is TRUE (an integer operation overflowed an_integer_value) and
+the type of result is wider than an_integer_value, an_integer_value cannot
+hold the exact result: set *did_not_fold to TRUE, so that the operation is
+done at run time, and return TRUE.  Otherwise, return FALSE.
+*/
+{
+  a_boolean declined = FALSE;
+
+  if (overflow && !integer_value_can_represent_type_width(result->type)) {
+    *did_not_fold = TRUE;
+    declined = TRUE;
+  }  /* if */
+  return declined;
+}  /* decline_inexact_wide_result */
+
+
 static void do_inegate(a_constant        *constant,
 		       a_constant        *result,
+		       a_boolean         *did_not_fold,
 		       an_error_code     *err_code,
 		       an_error_severity *err_severity)
 /*
-Do the negate operation on all types of integers.
+Do the negate operation on all types of integers.  Set *did_not_fold to TRUE
+if an_integer_value cannot hold the result.
 */
 {
   an_integer_value result_value;
@@ -3055,6 +3215,11 @@ Do the negate operation on all types of integers.
   is_signed = int_constant_is_signed(constant);
   subtract_integer_values(&result_value, &constant->variant.integer_value,
                           is_signed, &err);
+  if (decline_inexact_wide_result(err, result, did_not_fold)) {
+    /* The negation of a nonzero unsigned value, or of the most negative
+       signed value. */
+    goto end_of_folding;
+  }  /* if */
   if (is_signed) {
     /* Negation of a signed integer. */
     if (err) {
@@ -3082,6 +3247,7 @@ Do the negate operation on all types of integers.
     /* Do not make this an error in Microsoft mode. */
     *err_severity = es_warning;
   }  /* if */
+end_of_folding:;
 #if DEBUG
   db_unary_operation("i-", constant, result, *err_code);
 #endif /* DEBUG */
@@ -3188,10 +3354,12 @@ Do the negate operation on all types of complex.
 
 static void do_complement(a_constant        *constant,
 		          a_constant        *result,
+		          a_boolean         *did_not_fold,
 			  an_error_code     *err_code,
 			  an_error_severity *err_severity)
 /*
-Do the complement operation on all types of integers.
+Do the complement operation on all types of integers.  Set *did_not_fold to
+TRUE if an_integer_value cannot hold the result.
 */
 {
   an_integer_value result_value;
@@ -3199,12 +3367,20 @@ Do the complement operation on all types of integers.
   *err_code = ec_no_error;
   *err_severity = es_warning;
 
+  if (!int_constant_is_signed(constant) &&
+      !integer_value_can_represent_type_width(result->type)) {
+    /* The complement of an unsigned value of a type wider than
+       an_integer_value has bits set above those an_integer_value holds. */
+    *did_not_fold = TRUE;
+    goto end_of_folding;
+  }  /* if */
   result_value = constant->variant.integer_value;
   complement_integer_value(&result_value);
   trunc_and_set_integer(&result_value, result, /*check_overflow=*/FALSE,
                         /*saturate_on_overflow=*/FALSE,
                         err_code, err_severity);
   result->non_arithmetic = TRUE;
+end_of_folding:;
 
 #if DEBUG
   db_unary_operation("~", constant, result, *err_code);
@@ -3493,7 +3669,8 @@ for any diagnostics issued.
         case eok_negate:
           switch (type_kind) {
             case tk_integer:
-              do_inegate(constant, result, &err_code, &err_severity);
+              do_inegate(constant, result, did_not_fold, &err_code,
+                         &err_severity);
               break;
 #if FIXED_POINT_ALLOWED
             case tk_fixed_point:
@@ -3521,7 +3698,8 @@ for any diagnostics issued.
           copy_constant(constant, result);
           break;
         case eok_complement:
-          do_complement(constant, result, &err_code, &err_severity);
+          do_complement(constant, result, did_not_fold, &err_code,
+                        &err_severity);
           break;
         case eok_not:
           do_not(constant, result, did_not_fold);
@@ -3605,10 +3783,12 @@ Do a debug print giving the result of folding a two-operand constant operation.
 static void do_iadd(a_constant        *constant_1,
 		    a_constant        *constant_2,
 		    a_constant        *result,
+		    a_boolean         *did_not_fold,
 		    an_error_code     *err_code,
 		    an_error_severity *err_severity)
 /*
-Do the addition operation on all types of integers.
+Do the addition operation on all types of integers.  Set *did_not_fold to TRUE
+if an_integer_value cannot hold the result.
 */
 {
   an_integer_value result_value;
@@ -3621,6 +3801,9 @@ Do the addition operation on all types of integers.
   is_signed = int_constant_is_signed(constant_1);
   add_integer_values(&result_value, &constant_2->variant.integer_value,
                      is_signed, &err);
+  if (decline_inexact_wide_result(err, result, did_not_fold)) {
+    goto end_of_folding;
+  }  /* if */
   if (err && is_signed) {
     *err_code = ec_integer_overflow;
     *err_severity = ES_INT_OVERFLOW;
@@ -3628,6 +3811,7 @@ Do the addition operation on all types of integers.
   trunc_and_set_integer(&result_value, result, /*check_overflow=*/is_signed,
                         /*saturate_on_overflow=*/FALSE,
                         err_code, err_severity);
+end_of_folding:;
 
 #if DEBUG
   db_binary_operation("i+", constant_1, constant_2, result, *err_code);
@@ -3638,10 +3822,12 @@ Do the addition operation on all types of integers.
 static void do_isubtract(a_constant        *constant_1,
 		         a_constant        *constant_2,
 		         a_constant        *result,
+		         a_boolean         *did_not_fold,
 		         an_error_code     *err_code,
 			 an_error_severity *err_severity)
 /*
-Do the subtract operation on all types of integers.
+Do the subtract operation on all types of integers.  Set *did_not_fold to TRUE
+if an_integer_value cannot hold the result.
 */
 {
   an_integer_value result_value;
@@ -3654,6 +3840,9 @@ Do the subtract operation on all types of integers.
   is_signed = int_constant_is_signed(constant_1);
   subtract_integer_values(&result_value, &constant_2->variant.integer_value,
                           is_signed, &err);
+  if (decline_inexact_wide_result(err, result, did_not_fold)) {
+    goto end_of_folding;
+  }  /* if */
   if (err && is_signed) {
     *err_code = ec_integer_overflow;
     *err_severity = ES_INT_OVERFLOW;
@@ -3661,6 +3850,7 @@ Do the subtract operation on all types of integers.
   trunc_and_set_integer(&result_value, result, /*check_overflow=*/is_signed,
                         /*saturate_on_overflow=*/FALSE,
                         err_code, err_severity);
+end_of_folding:;
 
 #if DEBUG
   db_binary_operation("i-", constant_1, constant_2, result, *err_code);
@@ -3671,10 +3861,12 @@ Do the subtract operation on all types of integers.
 static void do_imultiply(a_constant        *constant_1,
 		         a_constant        *constant_2,
 		         a_constant        *result,
+		         a_boolean         *did_not_fold,
 		         an_error_code     *err_code,
 			 an_error_severity *err_severity)
 /*
-Do the multiply operation on all types of integers.
+Do the multiply operation on all types of integers.  Set *did_not_fold to TRUE
+if an_integer_value cannot hold the result.
 */
 {
   an_integer_value result_value;
@@ -3687,6 +3879,9 @@ Do the multiply operation on all types of integers.
   is_signed = int_constant_is_signed(constant_1);
   multiply_integer_values(&result_value, &constant_2->variant.integer_value,
                           is_signed, &err);
+  if (decline_inexact_wide_result(err, result, did_not_fold)) {
+    goto end_of_folding;
+  }  /* if */
   if (err && is_signed) {
     *err_code = ec_integer_overflow;
     *err_severity = ES_INT_OVERFLOW;
@@ -3694,6 +3889,7 @@ Do the multiply operation on all types of integers.
   trunc_and_set_integer(&result_value, result, /*check_overflow=*/is_signed,
                         /*saturate_on_overflow=*/FALSE,
                         err_code, err_severity);
+end_of_folding:;
 
 #if DEBUG
   db_binary_operation("i*", constant_1, constant_2, result, *err_code);
@@ -3704,10 +3900,12 @@ Do the multiply operation on all types of integers.
 static void do_idivide(a_constant        *constant_1,
 		       a_constant        *constant_2,
 		       a_constant        *result,
+		       a_boolean         *did_not_fold,
 		       an_error_code     *err_code,
 		       an_error_severity *err_severity)
 /*
-Do the divide operation on all types of integers.
+Do the divide operation on all types of integers.  Set *did_not_fold to
+TRUE if an_integer_value cannot hold the result.
 */
 {
   an_integer_value result_value;
@@ -3720,6 +3918,12 @@ Do the divide operation on all types of integers.
   is_signed = int_constant_is_signed(constant_1);
   divide_integer_values(&result_value, &constant_2->variant.integer_value,
                         is_signed, &err);
+  if (err &&
+      cmplit_integer_constant(constant_2, (a_host_large_integer)0) != 0 &&
+      decline_inexact_wide_result(err, result, did_not_fold)) {
+    /* The most negative value divided by -1. */
+    goto end_of_folding;
+  }  /* if */
   if (err) {
     if (cmplit_integer_constant(constant_2, (a_host_large_integer)0) == 0) {
       /* Division by zero. */
@@ -3734,6 +3938,7 @@ Do the divide operation on all types of integers.
   trunc_and_set_integer(&result_value, result, /*check_overflow=*/is_signed,
                         /*saturate_on_overflow=*/FALSE,
                         err_code, err_severity);
+end_of_folding:;
 
 #if DEBUG
   db_binary_operation("i/", constant_1, constant_2, result, *err_code);
@@ -3744,10 +3949,12 @@ Do the divide operation on all types of integers.
 static void do_remainder(a_constant        *constant_1,
 		         a_constant        *constant_2,
 		         a_constant        *result,
+		         a_boolean         *did_not_fold,
 		         an_error_code     *err_code,
 			 an_error_severity *err_severity)
 /*
-Do the remainder operation ("%") on all types of integers.
+Do the remainder operation ("%") on all types of integers.  Set *did_not_fold
+to TRUE if an_integer_value cannot hold the result.
 */
 {
   an_integer_value result_value;
@@ -3760,6 +3967,12 @@ Do the remainder operation ("%") on all types of integers.
   is_signed = int_constant_is_signed(constant_1);
   remainder_integer_values(&result_value, &constant_2->variant.integer_value,
                            is_signed, &err);
+  if (err &&
+      cmplit_integer_constant(constant_2, (a_host_large_integer)0) != 0 &&
+      decline_inexact_wide_result(err, result, did_not_fold)) {
+    /* The remainder of the most negative value divided by -1. */
+    goto end_of_folding;
+  }  /* if */
   if (err) {
     if (cmplit_integer_constant(constant_2, (a_host_large_integer)0) == 0) {
       /* Division (remainder) by zero. */
@@ -3774,6 +3987,7 @@ Do the remainder operation ("%") on all types of integers.
   trunc_and_set_integer(&result_value, result, /*check_overflow=*/is_signed,
                         /*saturate_on_overflow=*/FALSE,
                         err_code, err_severity);
+end_of_folding:;
 
 #if DEBUG
   db_binary_operation("%", constant_1, constant_2, result, *err_code);
@@ -3854,10 +4068,60 @@ if not, return *err_code set to the proper error code.
 }  /* check_shift_count */
 
 
+a_boolean shift_wide_integer_value(an_integer_value *value,
+                                   int              count,
+                                   a_boolean        is_signed,
+                                   a_boolean        shift_right,
+                                   a_type_ptr       type)
+/*
+Shift *value, whose integer type (type) is wider than an_integer_value, by
+count bits: right if shift_right is TRUE, left otherwise.  count can exceed
+the width of an_integer_value.  Return FALSE if an_integer_value cannot hold
+the exact result.
+*/
+{
+  a_boolean        exact = TRUE;
+  a_boolean        negative = is_signed && sign_of(*value);
+  an_integer_value orig_value = *value, check_value, zero;
+  a_boolean        err;
+
+  set_integer_value(&zero, (a_host_large_integer)0);
+  if (shift_right) {
+    if (negative && !targ_right_shift_is_arithmetic) {
+      /* A logical shift brings in the zero bits above the width of the
+         type, which an_integer_value does not hold. */
+      exact = (count == 0);
+    } else if (count >= (int)BITS_IN_AN_INTEGER_VALUE) {
+      set_integer_value(value, (a_host_large_integer)(negative ? -1 : 0));
+    } else {
+      shift_right_integer_value(value, count, is_signed,
+                                /*sign_extend=*/TRUE);
+    }  /* if */
+  } else if (count >= (int)integer_value_bit_size_for_type(type)) {
+    /* Every bit is shifted out (in modes that allow such a count). */
+    *value = zero;
+  } else if (count >= (int)BITS_IN_AN_INTEGER_VALUE) {
+    exact = cmp_integer_values(value, is_signed, &zero,
+                               /*op_2_signed=*/FALSE) == 0;
+  } else {
+    shift_left_integer_value(value, count, &err);
+    /* Shifting back gives the original value unless bits were lost or the
+       sign changed. */
+    check_value = *value;
+    shift_right_integer_value(&check_value, count, is_signed,
+                              /*sign_extend=*/TRUE);
+    exact = cmp_integer_values(&check_value, is_signed,
+                               &orig_value, is_signed) == 0;
+  }  /* if */
+  return exact;
+}  /* shift_wide_integer_value */
+
+
 static void do_shift(a_constant        *constant_1,
 		     a_constant        *constant_2,
 		     a_constant        *result,
 		     a_boolean         shift_right,
+		     a_boolean         *did_not_fold,
 		     an_error_code     *err_code,
 		     an_error_severity *err_severity)
 /*
@@ -3865,7 +4129,8 @@ Low-level routine to do a left or right shift on an integer.  Shift
 *constant_1 by *constant_2 (right if shift_right is TRUE, left otherwise),
 and put the result in *result.  *err_code and *err_severity are set to
 indicate any error/warning detected, or *err_code == ec_no_error if
-everything went fine.
+everything went fine.  *did_not_fold is set to TRUE if an_integer_value
+cannot hold the result.
 */
 {
   an_integer_value result_value;
@@ -3927,7 +4192,16 @@ everything went fine.
       /* No need to check err because check_shift_count has already
          established that the shift count is reasonable. */
     }  /* if */
-    if (shift_right) {
+    if (!integer_value_can_represent_type_width(result->type)) {
+      /* The type is wider than an_integer_value. */
+      if (!shift_wide_integer_value(&result_value,
+                                    shift_count + extra_shift_count,
+                                    int_constant_is_signed(constant_1),
+                                    shift_right, result->type)) {
+        *did_not_fold = TRUE;
+        goto end_of_folding;
+      }  /* if */
+    } else if (shift_right) {
       /* Shift right. */
       is_signed = int_constant_is_signed(constant_1);
       /* If the operation is signed but the shift is unsigned, mask off the
@@ -3959,11 +4233,6 @@ everything went fine.
       if (extra_shift_count != 0) {
         shift_left_integer_value(&result_value, extra_shift_count, &err);
       }  /* if */
-      if (err && !integer_value_can_represent_type_width(result->type)) {
-        *err_code = ec_integer_overflow;
-        *err_severity = ES_INT_OVERFLOW;
-        goto end_of_folding;
-      }  /* if */
     }  /* if */
     trunc_and_set_integer(&result_value, result, /*check_overflow=*/FALSE,
                           /*saturate_on_overflow=*/FALSE,
@@ -3976,14 +4245,16 @@ end_of_folding:;
 static void do_shiftr(a_constant        *constant_1,
 		      a_constant        *constant_2,
 		      a_constant        *result,
+		      a_boolean         *did_not_fold,
 		      an_error_code     *err_code,
 		      an_error_severity *err_severity)
 /*
-Do the shift right operation on all types of integers.
+Do the shift right operation on all types of integers.  Set *did_not_fold to
+TRUE if an_integer_value cannot hold the result.
 */
 {
   do_shift(constant_1, constant_2, result, /*shift_right=*/TRUE,
-	   err_code, err_severity);
+	   did_not_fold, err_code, err_severity);
 
 #if DEBUG
   db_binary_operation(">>", constant_1, constant_2, result, *err_code);
@@ -3994,14 +4265,16 @@ Do the shift right operation on all types of integers.
 static void do_shiftl(a_constant        *constant_1,
 		      a_constant        *constant_2,
 		      a_constant        *result,
+		      a_boolean         *did_not_fold,
 		      an_error_code     *err_code,
 		      an_error_severity *err_severity)
 /*
-Do the shift left operation on all types of integers.
+Do the shift left operation on all types of integers.  Set *did_not_fold to
+TRUE if an_integer_value cannot hold the result.
 */
 {
   do_shift(constant_1, constant_2, result, /*shift_right=*/FALSE,
-	   err_code, err_severity);
+	   did_not_fold, err_code, err_severity);
 
 #if DEBUG
   db_binary_operation("<<", constant_1, constant_2, result, *err_code);
@@ -6291,8 +6564,8 @@ error.  *err_pos is used as the position for any diagnostics issued.
         case eok_add:
           switch (operation_type_kind) {
             case tk_integer:
-              do_iadd(constant_1, constant_2, result, &err_code,
-                      &err_severity);
+              do_iadd(constant_1, constant_2, result, did_not_fold,
+                      &err_code, &err_severity);
               break;
 #if FIXED_POINT_ALLOWED
             case tk_fixed_point:
@@ -6320,8 +6593,8 @@ error.  *err_pos is used as the position for any diagnostics issued.
         case eok_subtract:
           switch (operation_type_kind) {
             case tk_integer:
-              do_isubtract(constant_1, constant_2, result, &err_code,
-                           &err_severity);
+              do_isubtract(constant_1, constant_2, result, did_not_fold,
+                           &err_code, &err_severity);
               break;
 #if FIXED_POINT_ALLOWED
             case tk_fixed_point:
@@ -6349,8 +6622,8 @@ error.  *err_pos is used as the position for any diagnostics issued.
         case eok_multiply:
           switch (operation_type_kind) {
             case tk_integer:
-              do_imultiply(constant_1, constant_2, result, &err_code,
-                           &err_severity);
+              do_imultiply(constant_1, constant_2, result, did_not_fold,
+                           &err_code, &err_severity);
               break;
 #if FIXED_POINT_ALLOWED
             case tk_fixed_point:
@@ -6378,8 +6651,8 @@ error.  *err_pos is used as the position for any diagnostics issued.
         case eok_divide:
           switch (operation_type_kind) {
             case tk_integer:
-              do_idivide(constant_1, constant_2, result, &err_code,
-                         &err_severity);
+              do_idivide(constant_1, constant_2, result, did_not_fold,
+                         &err_code, &err_severity);
               break;
 #if FIXED_POINT_ALLOWED
             case tk_fixed_point:
@@ -6405,8 +6678,8 @@ error.  *err_pos is used as the position for any diagnostics issued.
           }  /* switch */
           break;
         case eok_remainder:
-          do_remainder(constant_1, constant_2, result, &err_code,
-                       &err_severity);
+          do_remainder(constant_1, constant_2, result, did_not_fold,
+                       &err_code, &err_severity);
           break;
         case eok_shiftl:
 #if FIXED_POINT_ALLOWED
@@ -6417,8 +6690,8 @@ error.  *err_pos is used as the position for any diagnostics issued.
 #endif /* FIXED_POINT_ALLOWED */
           /* Do not insert code here. */
           {
-            do_shiftl(constant_1, constant_2, result, &err_code,
-                      &err_severity);
+            do_shiftl(constant_1, constant_2, result, did_not_fold,
+                      &err_code, &err_severity);
           }  /* if */
           break;
         case eok_shiftr:
@@ -6430,8 +6703,8 @@ error.  *err_pos is used as the position for any diagnostics issued.
 #endif /* FIXED_POINT_ALLOWED */
           /* Do not insert code here. */
           {
-            do_shiftr(constant_1, constant_2, result, &err_code,
-                      &err_severity);
+            do_shiftr(constant_1, constant_2, result, did_not_fold,
+                      &err_code, &err_severity);
           }  /* if */
           break;
         case eok_eq:

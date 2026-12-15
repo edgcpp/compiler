@@ -226,6 +226,11 @@ extern a_boolean integer_value_in_range_for_type(an_integer_value *value,
                                                  a_boolean        is_signed,
                                                  a_type_ptr       type);
 
+extern a_boolean integer_value_representable_in_type(
+                                                 an_integer_value *value,
+                                                 a_boolean        is_signed,
+                                                 a_type_ptr       type);
+
 extern a_boolean integer_constant_in_range_for_type(a_constant *min_con,
                                                     a_constant *max_con,
                                                     a_type_ptr type);
