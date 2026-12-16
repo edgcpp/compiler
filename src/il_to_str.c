@@ -7649,8 +7649,16 @@ do_sizeof_cases:
     case ck_designator:
       if (constant->variant.designator.is_field_designator) {
         a_const_char  *name;
+        a_boolean     render_direct_init = FALSE;
         if (constant->variant.designator.is_generic) {
           name = constant->variant.designator.variant.field_name;
+#if BACK_END_IS_CP_GEN_BE
+          /* Generic direct-initializers retain their braces.  A resolved
+             initializer may have been folded to a scalar constant. */
+          render_direct_init =
+                        constant->variant.designator.uses_direct_init_syntax &&
+                        octl->gen_compilable_code;
+#endif /* BACK_END_IS_CP_GEN_BE */
         } else {
           name = unmangled_name_of(&constant->variant.designator.variant.field
                                             ->source_corresp);
@@ -7658,10 +7666,9 @@ do_sizeof_cases:
 #if BACK_END_IS_CP_GEN_BE
         if (il_header.source_language == sl_Cplusplus &&
             gcc_or_clang_is_generated_code_target &&
-            octl->gen_compilable_code) {
-          /* g++ does not accept the C99 syntax for designated initializers
-             but does accept a nonstandard variant:
-                 struct S s = { m: 0 }; */
+            octl->gen_compilable_code && !render_direct_init) {
+          /* Older g++ versions accept "m: 0" instead of the C99 syntax.
+             That form cannot express direct-list initialization. */
           check_assertion(name != NULL);
           octl->output_str(name, octl);
           octl->output_str(": ", octl);
@@ -7681,7 +7688,9 @@ do_sizeof_cases:
           } else {
             octl->output_str(name, octl);
           }  /* if */
-          octl->output_str(" = ", octl);
+          if (!render_direct_init) {
+            octl->output_str(" = ", octl);
+          }  /* if */
         }  /* if */
       } else {
         octl->output_str("[", octl);
