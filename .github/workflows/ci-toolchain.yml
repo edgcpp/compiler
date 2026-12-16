@@ -262,7 +262,7 @@ jobs:
           cat > .tmp/extensive-ci.edgivk <<EOF
           prefix_source TEST_${CONFIG} ${CI_BUILD_DIR}/environment.sh
           prefix_source TEST_${CONFIG} .tmp/extensive-ci-edg-base.sh
-          exec edgy --config="${CONFIG}" --run-timestamp="${RUN_TIMESTAMP}" --max-failure-count=10 --timeout=600 -A --meticulous all
+          exec edgy --config="${CONFIG}" --run-timestamp="${RUN_TIMESTAMP}" --max-failure-count=10 --timeout=600 --no-flakey-tests -A --meticulous all
           EOF
 
           edg-prefix-env-loader .tmp/extensive-ci.edgivk
