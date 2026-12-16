@@ -1,0 +1,20 @@
+[GH #785]
+Braced-init-list arguments for class parameters passed via copy constructor
+
+When a braced-init-list argument for a parameter of a class type with a
+nontrivial copy constructor folded to a constant (e.g., "{}" calling a
+constexpr default constructor), the generated code passed every call a
+pointer to the same static object.  A change the callee made to its
+parameter was then seen by the next call.  For example, with --c++20:
+
+  struct S {
+    int v;
+    constexpr S() : v(0) {}
+    S(const S &o) : v(o.v) {}
+  };
+  int f(S s) { int r = s.v; s.v = 1; return r; }
+  int g() { return f({}); }  // Returned 1 on the second call.
+
+This regression was introduced by the changes for
+EDGcpfe/26060,EDGcpfe/26203,EDGcpfe/26533 in version 6.6.  Each call now
+initializes its own temporary, as for "f(S{})".
