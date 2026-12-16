@@ -1,0 +1,16 @@
+[GH #735]
+Nested designated initializers in dependent decltype expressions
+
+Previously, a nested designated initializer in a dependent aggregate
+construction could cause template argument deduction to fail when the
+construction appeared in a decltype return type.  The front end now accepts
+such initializers.  For example, with --c++20:
+
+  struct A { int x; };
+  template<typename T> struct B { A a; T b; };
+  template<typename T> auto f(T x) -> decltype(B<T>{{.x = 1}, x});
+  using R = decltype(f(2));  // Previously rejected; now accepted.
+
+The front end now also distinguishes direct-list initialization (".x{v}") from
+copy-list initialization (".x = {v}") when comparing dependent decltype
+expressions in function template declarations.
