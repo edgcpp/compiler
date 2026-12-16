@@ -35719,6 +35719,9 @@ that follows.
           }  /* if */
         }
 #endif /* GENERATE_SOURCE_SEQUENCE_LISTS */
+#if GNU_EXTENSIONS_ALLOWED
+        if (!rp->is_specialized) drop_template_inline_attrs(rp);
+#endif /* GNU_EXTENSIONS_ALLOWED */
         if (!rp->is_specialized || !rp->is_inline) {
           /* If this is the first specialization, or if a previous
              declaration of the specialization was not inline, set the

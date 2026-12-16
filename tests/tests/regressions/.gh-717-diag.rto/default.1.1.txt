@@ -1,0 +1,57 @@
+fe_only -DTEST_NUMBER=1 --g++ Test_name.c
+"Test_name.c", line 18: warning: calls to a non-inline function with "always_inline" might not be inlined
+  __attribute__((always_inline)) void ni() { baz(); }
+                 ^
+
+"Test_name.c", line 19: warning: calls to a non-inline function with "always_inline" might not be inlined
+  __attribute__((always_inline)) static void sni() { baz(); }
+                 ^
+
+"Test_name.c", line 23: warning: attribute "always_inline" conflicts with earlier attribute "noinline"
+  __attribute__((noinline, always_inline)) void na() { baz(); }
+                           ^
+
+"Test_name.c", line 24: warning: calls to a non-inline function with "always_inline" might not be inlined
+  __attribute__((always_inline, noinline)) void an() { baz(); }
+                 ^
+
+"Test_name.c", line 24: warning: attribute "noinline" conflicts with earlier attribute "always_inline"
+  __attribute__((always_inline, noinline)) void an() { baz(); }
+                                ^
+
+"Test_name.c", line 26: warning: attribute "always_inline" conflicts with earlier attribute "noinline"
+  __attribute__((always_inline)) void dna() { baz(); }
+                 ^
+
+"Test_name.c", line 28: warning: attribute "noinline" conflicts with earlier attribute "always_inline"
+  __attribute__((noinline)) void dan() { baz(); }
+                 ^
+
+"Test_name.c", line 29: warning: calls to a non-inline function with "always_inline" might not be inlined
+  template <class T> __attribute__((always_inline)) void ta() { baz(); }
+                                    ^
+
+"Test_name.c", line 32: warning: calls to a non-inline function with "always_inline" might not be inlined
+  template <> __attribute__((always_inline)) void tn<int>() { baz(); }
+                             ^
+
+"Test_name.c", line 34: warning: attribute "always_inline" conflicts with earlier attribute "noinline"
+  template <> __attribute__((noinline, always_inline)) void ts<int>() { baz(); }
+                                       ^
+
+"Test_name.c", line 41: warning: attribute "noinline" conflicts with earlier attribute "always_inline"
+  __attribute__((noinline)) void daan() { baz(); }
+                 ^
+
+"Test_name.c", line 44: warning: attribute "always_inline" conflicts with earlier attribute "noinline"
+  __attribute__((always_inline)) void dnna() { baz(); }
+                 ^
+
+"Test_name.c", line 47: warning: calls to a non-inline function with "always_inline" might not be inlined
+  template <> __attribute__((always_inline)) void tnn<int>() { baz(); }
+                             ^
+
+"Test_name.c", line 50: warning: attribute "always_inline" conflicts with earlier attribute "noinline"
+  template <> __attribute__((always_inline)) void tsn<int>() { baz(); }
+                             ^
+
