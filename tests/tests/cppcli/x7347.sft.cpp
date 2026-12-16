@@ -1,0 +1,11 @@
+//type:fp
+//options_all:--cppcli
+// EDGcpfe/11367
+// static conversion functions
+ref struct A {
+  static operator int(A %);
+};
+int main() {
+  A ^h = nullptr;
+  (void)int(*h);
+}
