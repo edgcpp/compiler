@@ -5857,21 +5857,43 @@ an_arg_list_elem_ptr rescan_expr_as_arg_list_elem(
 /*
 Rescan the given expression, producing an argument list element as the
 result.  rcblock gives the rescan control information, including
-information on the template parameter substitutions to be done.
+information on the template parameter substitutions to be done.  Restore
+any generic designator as a designator component rather than an expression.
 */
 {
   an_arg_list_elem_ptr alep;
-  an_operand           rescanned_operand;
 
-  make_rescan_operand(expr, rcblock, &rescanned_operand);
-  if (is_braced_init_list_operand(&rescanned_operand)) {
-    /* The operand returned is for a braced-init-list, so just
-       use the entry contained therein.  We can do that because we just
-       created the copy, so we know it's not shared. */
-    alep = rescanned_operand.variant.braced_init_list;
-    rescanned_operand.variant.braced_init_list = NULL;
+  if (is_constant_node(expr) && node_constant_is(expr, ck_designator)) {
+    const a_constant  *con = node_constant(expr);
+
+    check_assertion(con->variant.designator.is_generic);
+    alep = alloc_init_component(ick_designator);
+    alep->variant.designator.position = expr->position;
+    alep->direct_init_designator =
+                               con->variant.designator.uses_direct_init_syntax;
+    if (con->variant.designator.is_field_designator) {
+      a_const_char  *name = con->variant.designator.variant.field_name;
+
+      alep->variant.designator.field_name =
+                                 find_il_symbol_header(name,
+                                                       (sizeof_t)strlen(name));
+    } else {
+      a_constant_ptr  index = con->variant.designator.variant.subscript;
+
+      alep->variant.designator.element_index = index;
+      alep->variant.designator.last_element_index =
+                                     index->next != NULL ? index->next : index;
+    }  /* if */
   } else {
-    alep = alloc_arg_list_elem_for_operand(&rescanned_operand);
+    an_operand  rescanned_operand;
+
+    make_rescan_operand(expr, rcblock, &rescanned_operand);
+    if (is_braced_init_list_operand(&rescanned_operand)) {
+      /* Use the freshly copied braced-init-list directly. */
+      alep = rescanned_operand.variant.braced_init_list;
+    } else {
+      alep = alloc_arg_list_elem_for_operand(&rescanned_operand);
+    }  /* if */
   }  /* if */
   return alep;
 }  /* rescan_expr_as_arg_list_elem */
@@ -5888,6 +5910,7 @@ do not require substitution.
 
   check_assertion(is_designator_component(icp));
   copy_icp->variant.designator = icp->variant.designator;
+  copy_icp->direct_init_designator = icp->direct_init_designator;
   return copy_icp;
 }  /* copy_designator_init_component */
 
@@ -16367,6 +16390,7 @@ constant pointed to by con.
 {
   con->type = void_type();
   con->variant.designator.is_generic = TRUE;
+  con->variant.designator.uses_direct_init_syntax =icp->direct_init_designator;
   if (icp->variant.designator.field_name != NULL) {
     con->variant.designator.is_field_designator = TRUE;
     con->variant.designator.variant.field_name =
@@ -16399,12 +16423,15 @@ list.
   } else if (is_designator_component(arg)) {
     /* Change arg to an expression component representing a ck_designator
        constant. */
-    a_constant_ptr  des_con = local_constant();
+    a_constant_ptr     des_con = local_constant();
+    a_source_position  pos = *init_component_pos(arg);
+
     clear_constant(des_con, ck_designator);
     make_generic_designator_constant(arg, des_con);
     des_con->type = type_of_unknown_templ_param_nontype;
     set_init_component_kind(arg, ick_expression);
     make_constant_operand(des_con, operand_of_arg_list_elem(arg));
+    operand_of_arg_list_elem(arg)->position = pos;
     release_local_constant(&des_con);
   } else {
     unexpected_condition();
