@@ -1,0 +1,5 @@
+cpfe -DTEST_NUMBER=1 --g++ Test_name.c
+"Test_name.c", line 9: warning: calls to a non-inline function with "always_inline" might not be inlined
+  template <class T> __attribute__((always_inline)) T tf(T x) { return x + 1; }
+                                    ^
+
