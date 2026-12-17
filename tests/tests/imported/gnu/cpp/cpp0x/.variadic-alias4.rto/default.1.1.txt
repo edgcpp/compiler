@@ -7,9 +7,3 @@ fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_d
               enable_if_t<conjunction<IsOneOf<OtherHolders>&...>::value>>
                                                                        ^
 
-"Test_name.c", line 37: error: incomplete type "conjunction<disjunction<> &...>" is not allowed
-              enable_if_t<conjunction<IsOneOf<OtherHolders>&...>::value>>
-                          ^
-          detected during instantiation of class "any_badge<<unnamed>...> [with <unnamed>=<>]" at line 45
-
-1 error detected in the compilation of "Test_name.c".

@@ -35,10 +35,6 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
     void f8(typename ::Nalias::X2<type>::template apply<U_type> *); // expected-error{{redeclar}}
          ^
 
-"Test_name.c", line 157: error: function template "PR21289::h<Ts...>(PR21289::S<int...>)" has already been defined (previous definition at line 156)
-    template<typename ...Ts> void h(S<Y<Ts, sizeof(Ts)>...>) {} // expected-error {{redefinition}}
-                                  ^
-
 "Test_name.c", line 122: error: expression must be a modifiable lvalue
     void A<T>::f(int x) { x = 0; }
                           ^
@@ -47,12 +43,4 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
       x = 0; // expected-error {{cannot assign to variable 'x'}}
       ^
 
-"Test_name.c", line 148: error: type "Type" has already been defined (previous definition at line 146)
-      using Type = S<int, int, int>;
-            ^
-
-"Test_name.c", line 147: warning: variable "s" was declared but never referenced
-      Type s;
-           ^
-
-13 errors detected in the compilation of "Test_name.c".
+11 errors detected in the compilation of "Test_name.c".

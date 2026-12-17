@@ -1,0 +1,20 @@
+[GH #788]
+Dependence of pack expansions in template argument lists
+
+A template argument that is a pack expansion is dependent even if its
+pattern is nondependent.  Previously, the front end could treat such an
+argument as nondependent, which could lead to a spurious diagnostic.
+For example, with --c++11:
+
+  template<class> using Ignored = int;
+  template<class...> struct Count;
+  template<class Head, class... Tail> struct Count<Head, Tail...> {
+    static constexpr unsigned size = 1 + sizeof...(Tail);
+  };
+  template<class... Ts> constexpr unsigned count() {
+    return Count<Ignored<Ts>...>::size;  // Previously rejected.
+  }
+  static_assert(count<char, double>() == 2, "");
+
+The C++-generating back end also preserves the original expansion pattern
+when an alias in the pattern names the pack.

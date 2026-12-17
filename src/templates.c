@@ -8960,7 +8960,10 @@ that is not used in the result type of an alias) is dependent.
                                       &tpp, &tap);
     for (; tap != NULL; advance_to_next_template_arg(&tpp, &tap)) {
       if (!have_params || tpp->used_in_alias) {
-        result = template_arg_is_dependent(tap);
+        /* A pack expansion is a dependent template argument even if its
+           pattern is nondependent (N5050 [temp.dep.temp]/4). */
+        result = tap->pack_expansion_descr != NULL ||
+                 template_arg_is_dependent(tap);
         if (result) break;
       }  /* if */
     }  /* for */
@@ -8977,7 +8980,8 @@ that is not used in the result type of an alias) is dependent.
         for (; tap != NULL; advance_to_next_template_arg(&tpp, &tap)) {
           check_assertion(tpp != NULL);
           if (!tpp->used_in_alias) {
-            any_dependent_args = template_arg_is_dependent(tap);
+            any_dependent_args = tap->pack_expansion_descr != NULL ||
+                                 template_arg_is_dependent(tap);
             if (any_dependent_args) break;
           }  /* if */
         }  /* for */

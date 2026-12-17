@@ -4575,9 +4575,24 @@ bare name and the explicit template argument list and to FALSE otherwise.
       } else {
         result = (tap != NULL);
       }  /* if */
-    } else if (type->kind == (a_type_kind)tk_typeref) {
-      tap = type->variant.typeref.extra_info->template_arg_list;
-      assoc_template = type->variant.typeref.extra_info->assoc_template;
+    } else if (type->kind == tk_typeref) {
+      a_typeref_type_supplement_ptr ttsp = typeref_supp(type);
+      tap = ttsp->template_arg_list;
+      assoc_template = ttsp->assoc_template;
+      if (in_prototype_instantiation_context &&
+          type->variant.typeref.is_dependent) {
+        for (a_template_arg_ptr arg = ttsp->orig_template_arg_list;
+             arg != NULL;
+             arg = arg->next) {
+          if (is_type_templ_arg(arg) &&
+              (arg->is_pack || arg->has_pack_ellipsis)) {
+            /* Use the original pack expansion pattern.  The instantiation
+               arguments can omit an alias that names the pack. */
+            tap = ttsp->orig_template_arg_list;
+            break;
+          }  /* if */
+        }  /* for */
+      }  /* if */
       result = (tap != NULL);
     }  /* if */
   } else if (entry_kind == iek_routine) {
