@@ -8778,11 +8778,13 @@ implementations (that match the function signature).
       name = "__builtin_isnanf";
       rp = isnanf_routine;
       break;
+    case fk_float32x:   /* Same format as "double". */
     case fk_double:
     case fk_std_float64:
       name = "__builtin_isnan";
       rp = isnan_routine;
       break;
+    case fk_float64x:   /* Same format as "long double". */
     case fk_long_double:
       name = "__builtin_isnanl";
       rp = isnanl_routine;
@@ -8806,8 +8808,6 @@ implementations (that match the function signature).
       name = "__builtin_isnanf80";
       rp = isnanf80_routine;
       break;
-    case fk_float32x:   /* mapped to "double" in the front end. */
-    case fk_float64x:   /* mapped to "long double" in the front end. */
     case fk_last:
       unexpected_condition();
     default_is_unexpected();
@@ -8815,6 +8815,11 @@ implementations (that match the function signature).
   /* For extended floating-point types that map to standard floating-point
      types, add a cast to the proper type. */
   new_kind = map_extended_float_kinds(tp->variant.float_kind);
+  if (new_kind == fk_float32x) {
+    new_kind = fk_double;
+  } else if (new_kind == fk_float64x) {
+    new_kind = fk_long_double;
+  }  /* if */
   if (new_kind != tp->variant.float_kind) {
     effective_type = alloc_type(tk_float);
     copy_type(tp, effective_type);
