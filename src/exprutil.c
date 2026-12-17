@@ -11670,24 +11670,25 @@ C mode.
     }  /* if */
   } else if (is_immediate_class_type(arg_type)) {
     /* Class.  No promotion needed. */
-    if (!C_mode()) {
-      if (is_ellipsis &&
-          is_nonPOD_or_has_nontrivial_copy_semantics(arg_type) &&
-          curr_expr_is_evaluated()) {
+    if (!C_mode() && is_ellipsis) {
+      a_boolean  nontrivial =
+                          is_nonPOD_or_has_nontrivial_copy_semantics(arg_type);
+
+      if (nontrivial && curr_expr_is_evaluated()) {
         /* Warn on passing a non-POD class (a class with non-trivial copy
            semantics, in modern C++) to an ellipsis. */
         expr_pos_warning(ec_non_pod_passed_to_ellipsis,
                          &argument_operand->position);
       }  /* if */
 #if USE_CCTOR_TO_PASS_CLASS_TO_ELLIPSIS
-      /* If configured that way, call the copy constructor for a class object,
-         and pass the address of the temporary into which the copy was placed.
-         This falls under undefined behavior.  The Sun CC compiler uses the
-         copy constructor in this case.  Note that if the class does
-         not have a copy constructor this does the right thing anyway. */
+      /* Check the copy initialization even for a trivial copy. */
       prep_arg_passed_via_copy_constructor(argument_operand, orig_arg_type,
                                            (a_conv_descr *)NULL,
                                            ec_no_suitable_copy_constructor);
+      if (!nontrivial) {
+        /* va_arg fetches objects of these types by value. */
+        conv_glvalue_to_prvalue(argument_operand);
+      }  /* if */
 #endif /* USE_CCTOR_TO_PASS_CLASS_TO_ELLIPSIS */
     }  /* if */
   } else {
