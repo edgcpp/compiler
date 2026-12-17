@@ -34,7 +34,12 @@ class SuiteNameTests(unittest.TestCase):
   def test_the_test_homes_suites_are_valid(self) -> None:
     config_path = REPO_DIR / 'tests' / '.edgy' / 'config.json'
     test_suites = json.loads(config_path.read_text())['test_suites']
-    for name in [*test_suites['primary'], *test_suites['secondary']]:
+    names = [
+      *test_suites['primary'],
+      *test_suites['secondary'],
+      *test_suites['opt_in'],
+    ]
+    for name in names:
       with self.subTest(name = name):
         self.assertTrue(edgtest.is_valid_suite_name(name))
 

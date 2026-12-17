@@ -5,9 +5,10 @@ Microsoft from the MSVC IntelliSense front-end test kit (`edg_tests`).
 Most tests are C++/CLI; a few exercise the C++ features the C++/CLI work
 relies on.
 
-This is a **secondary** suite (see `tests/.edgy/config.json`): `edgy` runs
-it only when named explicitly, because it needs a .NET `mscorlib` that is
-not part of this repository.
+This is an **opt-in** suite (see `tests/.edgy/config.json`): `edgy` runs
+it only when named explicitly (e.g. `edgy cppcli`), not for a bare `edgy`
+or `edgy all`, because it needs a .NET `mscorlib` that is not part of this
+repository.
 
 ## The mscorlib requirement
 

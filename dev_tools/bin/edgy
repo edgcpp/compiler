@@ -75,14 +75,26 @@ class EdgyConfig:
                configs: Dict[str, TestRunConfig],
                config_sets: Dict[str, Set[str]],
                primary_test_suites: List[str],
-               secondary_test_suites: List[str]) -> None:
+               secondary_test_suites: List[str],
+               opt_in_test_suites: List[str]) -> None:
     self.test_home = test_home
     self.configs = configs
     self.config_sets = config_sets
     self.primary_test_suites = primary_test_suites
     self.secondary_test_suites = secondary_test_suites
+    self.opt_in_test_suites = opt_in_test_suites
 
   def all_suites(self) -> List[str]:
+    '''Every configured suite, including opt-in suites.'''
+    return [
+      *self.primary_test_suites,
+      *self.secondary_test_suites,
+      *self.opt_in_test_suites,
+    ]
+
+  def suites_selected_by_all(self) -> List[str]:
+    '''The suites the "all" filter selects: opt-in suites run only when
+    named explicitly.'''
     return [*self.primary_test_suites, *self.secondary_test_suites]
 
 class TestSuiteExpectations:
@@ -257,9 +269,14 @@ def load_edgy_config(args: argparse.Namespace, test_home: Path) -> EdgyConfig:
     test_suites = config_file_dict.get('test_suites', {})
     primary_test_suites = test_suites.get('primary', [])
     secondary_test_suites = test_suites.get('secondary', [])
+    opt_in_test_suites = test_suites.get('opt_in', [])
     _validate_configured_suites(
       config_file_path,
-      {'primary': primary_test_suites, 'secondary': secondary_test_suites}
+      {
+        'primary': primary_test_suites,
+        'secondary': secondary_test_suites,
+        'opt_in': opt_in_test_suites,
+      }
     )
     config_sets = config_file_dict.get('config_sets', {})
     return EdgyConfig(
@@ -267,7 +284,8 @@ def load_edgy_config(args: argparse.Namespace, test_home: Path) -> EdgyConfig:
       loaded_configs,
       config_sets,
       primary_test_suites,
-      secondary_test_suites
+      secondary_test_suites,
+      opt_in_test_suites
     )
 
 def _validate_configured_suites(config_file_path: Path,
@@ -2381,7 +2399,7 @@ def parse_args() -> argparse.Namespace:
     'filters',
     nargs = '?',
     default = '',
-    help = 'the test filter to apply; "all" for all suites'
+    help = 'the test filter to apply; "all" for all but opt-in suites'
   )
   return parser.parse_args()
 
@@ -2408,7 +2426,7 @@ def preprocess_filter_args(args: argparse.Namespace,
   '''
   def _expand_raw_special_suite_name(filter_str: str) -> List[str]:
     if filter_str == 'all':
-      return edgy_config.all_suites()
+      return edgy_config.suites_selected_by_all()
     if filter_str == 'mine':
       # The user has requested "their" tests, configured by the EDGY_MY_TESTS
       # environment variable.
