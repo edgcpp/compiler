@@ -1,0 +1,10 @@
+//type:fn
+//options:--c++20 --g++ --gnu_version=150000:--ms_c++20 --microsoft_version 1950
+// Designators that name several members of an anonymous struct initialize
+// that one member, but these remain errors, as they are for g++.
+
+struct S { int k; struct { int x, y; }; };
+struct A { int k; union { int a; float b; }; };
+
+S s = {.y = 2, .x = 1};          // Error: out of order.
+A a = {.a = 1, .b = 2.0f};       // Error: two members of an anonymous union.
