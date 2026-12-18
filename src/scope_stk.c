@@ -2920,7 +2920,7 @@ the scope being pushed.
   expand_scope_stack_if_needed();
   /* Push the stack, initialize the new scope entry. */
   ssep = &scope_stack[++depth_scope_stack];
-  memzero((char*)ssep, sizeof(*ssep));
+  memzero_large((char*)ssep, sizeof(*ssep));
   /* Determine the scope number. */
   if ((scope_number_to_reuse != NO_SCOPE_NUMBER &&
        (kind == (a_scope_kind)sck_function ||
