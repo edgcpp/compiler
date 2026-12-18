@@ -1,5 +1,5 @@
 fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_diagnostics Test_name.c
-"Test_name.c", line 16: warning: the "always_inline" attribute is ignored on non-inline functions
+"Test_name.c", line 16: warning: attribute "always_inline" conflicts with earlier attribute "noinline"
   int __attribute__ ((always_inline))
                       ^
 

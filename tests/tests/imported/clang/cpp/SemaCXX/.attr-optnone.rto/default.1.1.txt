@@ -23,10 +23,6 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
   __attribute__((optnone)) int quz1(); // expected-note{{conflicting attribute is here}}
                  ^
 
-"Test_name.c", line 15: warning: the "always_inline" attribute is ignored on non-inline functions
-  __attribute__((always_inline)) int quz1() { return 1; } // expected-warning{{'always_inline' attribute ignored}}
-                 ^
-
 "Test_name.c", line 17: warning: unknown attribute "minsize"
   int bay() __attribute__((minsize)) __attribute__((optnone)); // expected-warning{{'minsize' attribute ignored}} expected-note{{conflicting}}
                            ^
