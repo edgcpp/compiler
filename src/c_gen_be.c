@@ -531,6 +531,49 @@ reused.
 STATIC_THREAD a_pending_typedef_ptr
 		avail_pending_typedefs;
 
+#if GNU_EXTENSIONS_ALLOWED
+/*
+Data structure used to record an adapter routine for the cleanup routine of
+a variable with char storage (see has_char_storage).  GCC and Clang require
+the parameter of a cleanup routine to accept a pointer to the variable, i.e.,
+to its char storage, which a pointer to the class type does not, so the
+generated code names an adapter routine that takes a "void *" and passes it
+on to the cleanup routine.  The adapters are put out just before the
+definition of each routine that needs them (see dump_cleanup_adapters).
+They are put out for all the variables in the scopes of the routine, even
+ones whose declarations are not put out (e.g., in the discarded branch of an
+"if constexpr"), so they are made inline: an unused static inline function
+is not compiled, and so does not require a definition of the cleanup
+routine.
+*/
+typedef struct a_cleanup_adapter *a_cleanup_adapter_ptr;
+typedef struct a_cleanup_adapter {
+  a_cleanup_adapter_ptr
+		next;	/* The next adapter on the list, or NULL. */
+  a_routine_ptr	cleanup_routine;
+			/* The cleanup routine called by the adapter. */
+  unsigned long	number;	/* The number that makes the name of the adapter
+			   unique within the generated C file. */
+} a_cleanup_adapter;
+
+/*
+Head of the list of cleanup adapters for the routine definition being
+generated.
+*/
+STATIC_THREAD a_cleanup_adapter_ptr
+		cleanup_adapters;
+/*
+Head of a list of cleanup adapter records that can be reused.
+*/
+STATIC_THREAD a_cleanup_adapter_ptr
+		avail_cleanup_adapters;
+/*
+The number of cleanup adapters put out so far in the generated C file.
+*/
+STATIC_THREAD unsigned long
+		num_cleanup_adapters;
+#endif /* GNU_EXTENSIONS_ALLOWED */
+
 /*
 Data structures used to create the prefix for the mangled name of a data
 member that is "promoted" out of a base class or no_unique_address
@@ -1599,6 +1642,48 @@ copied, as an empty class has no state.
   }  /* if */
   return result;
 }  /* param_has_char_storage */
+
+#if GNU_EXTENSIONS_ALLOWED
+
+static a_boolean needs_cleanup_adapter(a_variable_ptr variable)
+/*
+Return TRUE if the given variable has a cleanup routine that is called by way
+of an adapter (see a_cleanup_adapter).
+*/
+{
+  return variable->cleanup_routine != NULL &&
+         gcc_or_clang_is_generated_code_target &&
+         has_char_storage(variable);
+}  /* needs_cleanup_adapter */
+
+
+static a_cleanup_adapter_ptr find_cleanup_adapter(
+                                                 a_routine_ptr cleanup_routine)
+/*
+Return the adapter for the given cleanup routine that was put out for the
+routine definition being generated, or NULL if there is none.
+*/
+{
+  a_cleanup_adapter_ptr cap;
+
+  for (cap = cleanup_adapters; cap != NULL; cap = cap->next) {
+    if (cap->cleanup_routine == cleanup_routine) break;
+  }  /* for */
+  return cap;
+}  /* find_cleanup_adapter */
+
+
+static void dump_cleanup_adapter_name(a_cleanup_adapter_ptr cap)
+/*
+Print the name of the given cleanup adapter.
+*/
+{
+  ensure_enough_room_on_line(32);
+  write_str("__EDG_cleanup_adapter_");
+  write_unsigned_num((a_host_large_unsigned)cap->number);
+}  /* dump_cleanup_adapter_name */
+
+#endif /* GNU_EXTENSIONS_ALLOWED */
 
 
 static void dump_declared_variable_name(a_variable_ptr variable);
@@ -9208,9 +9293,25 @@ parameters.
         write_unsigned_num(alignment_of_type(var_type));
         write_tok_str(")))");
       }  /* if */
-      /* Emit attributes associated with this variable. */
-      (void)form_variable_attributes(variable, /*need_leading_space=*/TRUE,
-                                     &octl);
+      if (needs_cleanup_adapter(variable)) {
+        a_cleanup_adapter_ptr cap =
+                               find_cleanup_adapter(variable->cleanup_routine);
+        a_routine_ptr         cleanup_routine = variable->cleanup_routine;
+        check_assertion(cap != NULL);
+        write_tok_str(" __attribute__((cleanup(");
+        dump_cleanup_adapter_name(cap);
+        write_tok_str(")))");
+        /* Keep form_variable_attributes from naming the cleanup routine
+           itself. */
+        variable->cleanup_routine = NULL;
+        (void)form_variable_attributes(variable, /*need_leading_space=*/TRUE,
+                                       &octl);
+        variable->cleanup_routine = cleanup_routine;
+      } else {
+        /* Emit attributes associated with this variable. */
+        (void)form_variable_attributes(variable, /*need_leading_space=*/TRUE,
+                                       &octl);
+      }  /* if */
 #endif /* GNU_EXTENSIONS_ALLOWED */
       /* Dump the initializer if there is a constant one or if the
          variable should be initialized to zero. */
@@ -9241,6 +9342,27 @@ parameters.
 }  /* dump_variable_decl */
 
 #if GNU_EXTENSIONS_ALLOWED
+
+static void dump_asm_output_operand_expression(an_expr_node_ptr expr)
+/*
+Put out the expression of an output operand of an asm.  A variable with char
+storage (see has_char_storage and param_has_char_storage) is referred to by
+its storage rather than by the usual conversion to its own type: GCC rejects
+an operand with constraints such as "+g" that is an object of size zero
+accessed through a pointer.
+*/
+{
+  if (is_variable_node(expr) && has_char_storage(node_variable(expr))) {
+    dump_declared_variable_name(node_variable(expr));
+  } else if (is_variable_node(expr) &&
+             param_has_char_storage(node_variable(expr))) {
+    dump_declared_variable_name(node_variable(expr));
+    write_str("__s");
+  } else {
+    dump_expression(expr);
+  }  /* if */
+}  /* dump_asm_output_operand_expression */
+
 
 static void dump_asm_operands(an_asm_entry_ptr  aep)
 /*
@@ -9296,7 +9418,11 @@ Dump the GNU C operand descriptions for the given asm entry.
     m_write_ch('"');
 #endif /* RECORD_RAW_ASM_OPERAND_DESCRIPTIONS */
     write_tok_str(" (");
-    dump_expression(aop->expression);
+    if (output) {
+      dump_asm_output_operand_expression(aop->expression);
+    } else {
+      dump_expression(aop->expression);
+    }  /* if */
     m_write_ch(')');
     /* Move to the next operand (if any). */
     aop = aop->next;
@@ -10873,23 +10999,15 @@ parameter.  Returns TRUE if the expression was replaced.
 }  /* replace_call_to_master_routine */
 
 
-static void dump_routine_definition(a_routine_ptr rout)
+static a_routine_ptr wrapper_master_routine(a_routine_ptr rout)
 /*
-Generate the definition of the indicated routine.  The information preceding
-the return type specifier (e.g., storage class) has already been put out
-by dump_routine_decl.
+If rout is a wrapper routine whose definition expands the body of an
+underlying ("master") routine, return the master routine; otherwise, return
+NULL.
 */
 {
-  a_memory_region_number scope_region_number;
-  a_scope_ptr            scope, saved_curr_scope = curr_scope;
-  a_routine_ptr          master_routine = NULL;
-  a_memory_region_number master_scope_region_number = NO_SCOPE_NUMBER;
+  a_routine_ptr master_routine = NULL;
 
-  /* Get the top-level scope for the routine definition.  Read it in if
-     necessary. */
-  scope = get_scope_for_routine_definition(rout, &scope_region_number);
-  innermost_function_scope = curr_scope = scope;
-  skip_this_parameter = FALSE;
   if (skip_typerefs(rout->type)->variant.routine.extra_info->has_ellipsis) {
 #if ABI_CHANGES_FOR_COVARIANT_VIRTUAL_FUNC_RETURN
     /* Note that ABI_CHANGES_FOR_COVARIANT_VIRTUAL_FUNC_RETURN is always
@@ -10928,8 +11046,114 @@ by dump_routine_decl.
          a no-capture lambda with an ellipsis.  As above, we will need to
          expand the body of the call routine inline. */
       master_routine = rout->variant.lambda_call_operator;
-      skip_this_parameter = TRUE;
     }  /* if */
+  }  /* if */
+  return master_routine;
+}  /* wrapper_master_routine */
+
+#if GNU_EXTENSIONS_ALLOWED
+
+static void dump_cleanup_adapters_for_scope(a_scope_ptr scope)
+/*
+Put out the cleanup adapters (see a_cleanup_adapter) needed by the local
+variables of the given function or block scope, and of the block scopes
+nested in it, that have not been put out already for the routine definition
+being generated.
+*/
+{
+  a_variable_ptr variable;
+  a_scope_ptr    nested_scope;
+
+  for (variable = scope->nonstatic_variables; variable != NULL;
+       variable = variable->next) {
+    if (needs_cleanup_adapter(variable) &&
+        find_cleanup_adapter(variable->cleanup_routine) == NULL) {
+      a_cleanup_adapter_ptr cap;
+      if (avail_cleanup_adapters != NULL) {
+        /* Reuse a record from an earlier routine definition. */
+        cap = avail_cleanup_adapters;
+        avail_cleanup_adapters = cap->next;
+      } else {
+        cap = (a_cleanup_adapter_ptr)alloc_general(
+                                          (sizeof_t)sizeof(a_cleanup_adapter));
+      }  /* if */
+      cap->next = cleanup_adapters;
+      cap->cleanup_routine = variable->cleanup_routine;
+      cap->number = ++num_cleanup_adapters;
+      cleanup_adapters = cap;
+      end_output_line_if_begun();
+      write_tok_str("static __inline__ void ");
+      dump_cleanup_adapter_name(cap);
+      write_tok_str("(void *__p) { ");
+      dump_routine_name(cap->cleanup_routine);
+      write_tok_str("(__p); }");
+      end_output_line();
+    }  /* if */
+  }  /* for */
+  for (nested_scope = scope->scopes; nested_scope != NULL;
+       nested_scope = nested_scope->next) {
+    dump_cleanup_adapters_for_scope(nested_scope);
+  }  /* for */
+}  /* dump_cleanup_adapters_for_scope */
+
+
+static void dump_cleanup_adapters(a_routine_ptr rout)
+/*
+Put out the cleanup adapters (see a_cleanup_adapter) needed by the definition
+of the given routine, which is about to be generated.  This is done before
+the definition because C has no nested functions.
+*/
+{
+  a_memory_region_number region_number;
+  a_scope_ptr            scope;
+  a_routine_ptr          master_routine;
+
+  if (cleanup_adapters != NULL) {
+    /* Make the records for the previous routine definition available for
+       reuse. */
+    a_cleanup_adapter_ptr last_cap = cleanup_adapters;
+    while (last_cap->next != NULL) last_cap = last_cap->next;
+    last_cap->next = avail_cleanup_adapters;
+    avail_cleanup_adapters = cleanup_adapters;
+    cleanup_adapters = NULL;
+  }  /* if */
+  /* Reading the IL for the routine can fail with an internal error, which
+     should indicate the routine. */
+  error_position = rout->source_corresp.decl_position;
+  scope = get_scope_for_routine_definition(rout, &region_number);
+  dump_cleanup_adapters_for_scope(scope);
+  master_routine = wrapper_master_routine(rout);
+  if (master_routine != NULL) {
+    /* The body of the master routine is expanded in this definition. */
+    scope = get_scope_for_routine_definition(master_routine, &region_number);
+    dump_cleanup_adapters_for_scope(scope);
+  }  /* if */
+}  /* dump_cleanup_adapters */
+
+#endif /* GNU_EXTENSIONS_ALLOWED */
+
+
+static void dump_routine_definition(a_routine_ptr rout)
+/*
+Generate the definition of the indicated routine.  The information preceding
+the return type specifier (e.g., storage class) has already been put out
+by dump_routine_decl.
+*/
+{
+  a_memory_region_number scope_region_number;
+  a_scope_ptr            scope, saved_curr_scope = curr_scope;
+  a_routine_ptr          master_routine = NULL;
+  a_memory_region_number master_scope_region_number = NO_SCOPE_NUMBER;
+
+  /* Get the top-level scope for the routine definition.  Read it in if
+     necessary. */
+  scope = get_scope_for_routine_definition(rout, &scope_region_number);
+  innermost_function_scope = curr_scope = scope;
+  skip_this_parameter = FALSE;
+  master_routine = wrapper_master_routine(rout);
+  if (master_routine != NULL &&
+      rout->special_kind == (a_special_function_kind)sfk_lambda_entry_point) {
+    skip_this_parameter = TRUE;
   }  /* if */
   if (master_routine != NULL) {
     /* This is a wrapper routine.  Get the body of the underlying routine. */
@@ -11356,6 +11580,9 @@ if this routine has a body (dump nothing if it has no body).
 declare_routine:
 #endif /* USE_LAZY_INITIALIZATION_FOR_THREAD_LOCAL_VARIABLES */
     is_definition = (has_defn && dump_defn);
+#if GNU_EXTENSIONS_ALLOWED
+    if (is_definition) dump_cleanup_adapters(rout);
+#endif /* GNU_EXTENSIONS_ALLOWED */
 #if SGIC
     /* The SGI compiler uses a pragma to indicate "inline". */
     if (rout->is_inline && has_name(rout) && has_defn && !is_definition) {
@@ -12461,6 +12688,11 @@ The IL is already available when this routine is called.
   pending_typedefs = NULL;
   last_pending_typedef = NULL;
   avail_pending_typedefs = NULL;
+#if GNU_EXTENSIONS_ALLOWED
+  cleanup_adapters = NULL;
+  avail_cleanup_adapters = NULL;
+  num_cleanup_adapters = 0;
+#endif /* GNU_EXTENSIONS_ALLOWED */
   name_prefix_components = NULL;
   last_name_prefix_component = NULL;
   subobject_offset = 0;
