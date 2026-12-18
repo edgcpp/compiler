@@ -1,0 +1,7 @@
+[GH #776]
+Configuration check for Microsoft bit-field allocation
+
+When CHECKING is enabled, target configuration checking for code generation
+now rejects an MSVC generated-code target with Microsoft bit-field allocation
+disabled.  This ensures that the front end and MSVC use compatible bit-field
+layout rules.

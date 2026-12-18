@@ -448,6 +448,13 @@ typedef struct an_init_control_block {
    a_boolean	initializer_constants_started;
 			/* At least one constant has been put out in this
 			   initialization. */
+  a_boolean     initializer_comma_needed;
+                        /* Emit a comma before the next initializer value,
+                           unless its containing brace group ends first. */
+  a_host_large_unsigned
+                initializer_constant_count;
+                        /* Count of constant output requests, used to detect
+                           promoted subobjects that emit no values. */
   uint32_t	num_initializer_open_braces_deferred;
 			/* Count of the number of open braces deferred at the
 			   beginning of putting out a constant initializer.
@@ -3170,20 +3177,40 @@ which has a declared size that is larger than its base type.
 }  /* dump_bit_field_padding */
 
 
+static void dump_bit_field_byte_padding(a_field_ptr field)
+/*
+Finish the byte containing the end of field with an unnamed bit-field.  This
+preserves a byte boundary without adding an aggregate initializer slot.
+*/
+{
+  an_offset_bit_remainder  dummy_bits =
+            (an_offset_bit_remainder)((targ_char_bit -
+                                      (field->offset_bit_remainder +
+                                       field->declared_bit_size) %
+                                      targ_char_bit) % targ_char_bit);
+
+  if (dummy_bits != 0) {
+    write_tok_str("unsigned int:");
+    write_unsigned_num((a_host_large_unsigned)dummy_bits);
+    write_tok_ch(';');
+  }  /* if */
+}  /* dump_bit_field_byte_padding */
+
+
 static void track_microsoft_bit_field_allocation(a_field_ptr field)
 /*
-If field is a bit-field, update msvc_bit_field_tracker as needed to remember
-the offset of the container within which the bit-field is allocated.  If
-field is not a bit-field, reset the tracker so that the next bit-field will
-be recognized as the start of a new container.  This should be called for
-each field of a struct being declared, whether or not it is a bit-field, but
-only if the Microsoft compiler is the generated code target.
+If field is a nonzero-width bit-field, update msvc_bit_field_tracker as needed
+to remember the offset of its container.  Otherwise, reset the tracker so
+that the next bit-field will be recognized as the start of a new container.
+This should be called for each field of a struct being declared, whether or
+not it is a bit-field, but only if the Microsoft compiler is the generated
+code target.
 */
 {
   a_type_ptr field_type = skip_typerefs(field->type);
 
   check_assertion(msvc_is_generated_code_target);
-  if (field->is_bit_field) {
+  if (field->is_bit_field && field->bit_size != 0) {
     if (msvc_bit_field_tracker.container_type != NULL &&
         compatible_ms_bit_field_container_types(
                                       field_type,
@@ -3197,7 +3224,7 @@ only if the Microsoft compiler is the generated code target.
       msvc_bit_field_tracker.container_offset = field->offset;
     }  /* if */
   } else {
-    /* Clear container_type so a subsequent bit-field will start a new
+    /* A non-bit-field or a zero-width bit-field ends the current
        container. */
     msvc_bit_field_tracker.container_type = NULL;
   }  /* if */
@@ -3234,18 +3261,16 @@ Return the byte offset following the end of the indicated field.
       offset_after += field_type->size;
     }  /* if */
   } else if (msvc_is_generated_code_target &&
-             field->declared_bit_size <= field->bit_size &&
-             !(field->bit_size == 0 && field->next == NULL)) {
+             field->bit_size != 0 &&
+             field->declared_bit_size <= field->bit_size) {
     /* The Microsoft compiler treats bit-fields as being allocated within a
        container the size of the nominal type of the bit-field.  However,
        that does not affect a bit-field that is declared to be larger than
        the size of the declared type; in that case, because of the extra
        padding added following the container to fill out the declared width
-       of the bit-field, the normal calculation below applies, unless the
-       bit-field is the last field and has a zero width.  In that case, the
-       bit-field is ignored and the normal calculation gives the correct
-       answer. */
-    if (parent_class_of(field)->kind == (a_type_kind)tk_union) {
+       of the bit-field, the normal calculation below applies.  It also
+       applies to zero-width bit-fields, which do not allocate a container. */
+    if (parent_class_of(field)->kind == tk_union) {
       /* In a union, field tracking is irrelevant, since all fields begin
          at offset 0.  The offset is simply the size of the container, i.e.,
          the declared type of the bit-field. */
@@ -3284,29 +3309,296 @@ Return the pack alignment, or 0 if it is the default maximum member alignment.
 }  /* get_pack_alignment */
 
 
+#if GNU_EXTENSIONS_ALLOWED || MICROSOFT_EXTENSIONS_ALLOWED
+
+static a_boolean promotion_changes_packing(a_type_ptr        type,
+                                           a_targ_alignment  pack_alignment)
+/*
+Return TRUE if promoting subobject members of type would emit fields with
+a packing alignment different from pack_alignment.
+*/
+{
+  a_boolean    result = FALSE;
+  a_field_ptr  field;
+
+  for (field = type->variant.class_struct_union.field_list;
+       field != NULL; field = field->next) {
+    if (field->class_subobject_with_tail_padding) {
+      a_type_ptr field_type = skip_typerefs(field->type);
+      if (field->has_no_unique_address_attribute &&
+          class_type_supp(field_type)->has_subobject_type) {
+        field_type = class_type_supp(field_type)->subobject_partner;
+      }  /* if */
+      if (get_pack_alignment(field_type) != pack_alignment ||
+          promotion_changes_packing(field_type, pack_alignment)) {
+        result = TRUE;
+        break;
+      }  /* if */
+    }  /* if */
+  }  /* for */
+  return result;
+}  /* promotion_changes_packing */
+
+
+static a_boolean promotes_subobject_members(a_type_ptr type)
+/*
+Return TRUE if the members of a base class or no_unique_address subobject
+are emitted directly in type instead of as a subobject field.
+*/
+{
+  a_boolean    result = FALSE;
+  a_field_ptr  field;
+
+  for (field = type->variant.class_struct_union.field_list;
+       field != NULL && !result; field = field->next) {
+    result = field->class_subobject_with_tail_padding;
+  }  /* for */
+  return result;
+}  /* promotes_subobject_members */
+
+#endif /* GNU_EXTENSIONS_ALLOWED || MICROSOFT_EXTENSIONS_ALLOWED */
+
+
+static a_targ_alignment field_alignment_for_c_layout(a_field_ptr  field,
+                                                     a_type_ptr   type)
+/*
+Return the alignment used for field in type when computing padding in the
+C-generating back end.  Account for explicit field alignment and packing.
+*/
+{
+  a_targ_alignment  alignment = field_alignment_for(field->type);
+
+  if (field->alignment != 0) {
+    /* The alignment of the field was explicitly specified. */
+    alignment = field->alignment;
+#if GNU_EXTENSIONS_ALLOWED
+  } else if (field->is_packed) {
+    /* If no alignment is explicitly specified, the GNU "packed"
+       attribute implies an alignment of 1. */
+    alignment = 1;
+#endif /* GNU_EXTENSIONS_ALLOWED */
+  } else {
+    /* The field is not explicitly packed or aligned, but its type may
+       have a modified alignment for field layout purposes. */
+    a_targ_alignment  pack_alignment = get_pack_alignment(type);
+    if (pack_alignment != 0 && pack_alignment < alignment) {
+      alignment = pack_alignment;
+    }  /* if */
+  }  /* if */
+  return alignment;
+}  /* field_alignment_for_c_layout */
+
+
+static a_targ_alignment field_alignment_in_containing_class(
+                                                  a_field_ptr  field,
+                                                  a_type_ptr   type,
+                                                  a_type_ptr   containing_type,
+                                                  a_targ_alignment limit)
+/*
+Return the alignment of field, a member of type emitted in containing_type.
+A promoted member cannot impose a stronger alignment than its containing
+class or the placement limit inherited from intermediate bases.  GNU packing
+pragmas also cap explicit field alignment attributes.
+*/
+{
+  a_targ_alignment  alignment = field_alignment_for_c_layout(field, type);
+
+  if (alignment > containing_type->alignment) {
+    alignment = containing_type->alignment;
+  }  /* if */
+  if (alignment > limit) alignment = limit;
+  while (!field->is_bit_field && alignment > 1 &&
+         field->offset % alignment != 0) {
+    alignment /= 2;
+  }  /* while */
+#if GNU_EXTENSIONS_ALLOWED
+  if (gcc_or_clang_is_generated_code_target) {
+    a_targ_alignment  pack_alignment = get_pack_alignment(containing_type);
+    if (pack_alignment != 0 && pack_alignment < alignment &&
+        (!containing_type->variant.class_struct_union.is_packed ||
+         pack_alignment != 1 ||
+         (get_pack_alignment(type) == 0 && field->alignment == 0))) {
+      /* A packed attribute on the containing class permits explicit field
+         alignment attributes to override it; a pragma does not. */
+      alignment = pack_alignment;
+    }  /* if */
+  }  /* if */
+#endif /* GNU_EXTENSIONS_ALLOWED */
+  return alignment;
+}  /* field_alignment_in_containing_class */
+
+
+#if MICROSOFT_EXTENSIONS_ALLOWED
+
+static void dump_microsoft_field_alignment_attributes(
+                                             a_field_ptr       field,
+                                             a_type_ptr        type,
+                                             a_type_ptr        containing_type,
+                                             a_targ_alignment  pack_alignment,
+                                             a_targ_alignment  alignment_limit)
+/*
+Emit the alignment modifier for field, a member of type emitted with
+pack_alignment in containing_type.  A mixed-packing struct is packed tightly
+for all promoted members, so restore stronger member alignments explicitly
+without increasing the alignment of the containing class.
+*/
+{
+  a_targ_alignment  alignment = field->alignment;
+
+  if (msvc_is_generated_code_target &&
+      !field->class_subobject_with_tail_padding &&
+      (get_pack_alignment(type) != pack_alignment ||
+       alignment_limit < type->alignment) && pack_alignment != 0) {
+    a_targ_alignment  effective_alignment =
+             field_alignment_in_containing_class(field, type, containing_type,
+                                                  alignment_limit);
+    alignment = effective_alignment > pack_alignment ? effective_alignment : 0;
+  }  /* if */
+  dump_microsoft_align_declspec(alignment);
+}  /* dump_microsoft_field_alignment_attributes */
+
+#endif /* MICROSOFT_EXTENSIONS_ALLOWED */
+#if GNU_EXTENSIONS_ALLOWED
+
+static void dump_gnu_field_attributes(
+                                             a_field_ptr       field,
+                                             a_type_ptr        type,
+                                             a_type_ptr        containing_type,
+                                             a_targ_alignment  pack_alignment,
+                                             a_targ_alignment  alignment_limit)
+/*
+Emit GNU attributes for field, a member of type emitted with pack_alignment
+in containing_type.  Preserve packing and the inherited alignment_limit when
+promoting base class members.
+*/
+{
+  a_field           emitted_field = *field;
+  a_targ_alignment  alignment =
+             field_alignment_in_containing_class(field, type, containing_type,
+                                                  alignment_limit);
+
+  if (type != containing_type && emitted_field.alignment > alignment) {
+    /* An enclosing packed base can reduce even explicit member alignment. */
+    emitted_field.alignment = alignment;
+    emitted_field.is_packed = TRUE;
+  }  /* if */
+  (void)form_field_attributes(&emitted_field,
+                              /*need_leading_space=*/TRUE, &octl);
+  if (gcc_or_clang_is_generated_code_target && type != containing_type &&
+      (get_pack_alignment(type) != pack_alignment ||
+       alignment < field_alignment_for_c_layout(field, type)) &&
+      field->alignment == 0 && !field->is_packed) {
+    if (field->is_bit_field || alignment < field_alignment_for(field->type)) {
+      write_tok_str(" __attribute__((__packed__");
+      if (!field->is_bit_field) {
+        /* The packed attribute alone would reduce the alignment to one.
+           Do not add an alignment attribute to bit-fields: It can force
+           adjacent bit-fields to start in separate bytes. */
+        write_tok_str(", __aligned__(");
+        write_unsigned_num((a_host_large_unsigned)alignment);
+        write_tok_ch(')');
+      }  /* if */
+      write_tok_str("))");
+    }  /* if */
+  }  /* if */
+}  /* dump_gnu_field_attributes */
+
+#endif /* GNU_EXTENSIONS_ALLOWED */
+
+
+static a_field_ptr next_c_layout_field(a_field_ptr  field,
+                                       a_type_ptr  type,
+                                       a_type_ptr  containing_type,
+                                       a_targ_alignment alignment_limit)
+/*
+Return the next field at or after field that is emitted for type within
+containing_type.  Skip optimized empty fields.  When promotion changes the
+packing context, omit zero-width bit-fields: Their alignment effects are
+preserved by explicit padding rather than by the containing class's rules.
+*/
+{
+  a_boolean different_packing = type != containing_type &&
+                        get_pack_alignment(type) !=
+                                         get_pack_alignment(containing_type);
+
+  for (field = next_non_empty_field(field); field != NULL;
+       field = next_non_empty_field(field->next)) {
+    if (type == containing_type ||
+        (!different_packing &&
+         alignment_limit >= field_alignment_for_c_layout(field, type)) ||
+        !field->is_bit_field || field->bit_size != 0) {
+      break;
+    }  /* if */
+  }  /* for */
+  return field;
+}  /* next_c_layout_field */
+
+
 static a_targ_size_t field_padding(a_field_ptr  prev_field,
                                    a_field_ptr  field,
-                                   a_type_ptr   type)   
+                                   a_type_ptr   type,
+                                   a_type_ptr   containing_type,
+                                   a_targ_alignment alignment_limit)
 /*
 Return the amount of padding needed between "prev_field" and "field".
 These two fields are normally consecutive members of the given "type", but
 "prev_field" may be NULL, in which case the padding starts at offset zero.
+containing_type is the class in which the fields are emitted after promotion.
 */
 {
   a_targ_size_t  padding = 0;
+  a_boolean      different_packing = FALSE;
+  a_boolean      pad_bit_field = FALSE;
 
-  if (!C_mode() && type->kind != (a_type_kind)tk_union &&
-      (!field->is_bit_field ||
+#if GNU_EXTENSIONS_ALLOWED || MICROSOFT_EXTENSIONS_ALLOWED
+  if (gcc_or_clang_is_generated_code_target || msvc_is_generated_code_target) {
+    a_field_ptr skipped_field = prev_field != NULL ? prev_field->next
+                                 : type->variant.class_struct_union.field_list;
+
+    different_packing = get_pack_alignment(type) !=
+                                         get_pack_alignment(containing_type) ||
+                        (type != containing_type &&
+                         alignment_limit <
+                                   field_alignment_for_c_layout(field, type));
+    for (; skipped_field != NULL && skipped_field != field;
+         skipped_field = skipped_field->next) {
+      if (skipped_field->is_bit_field && skipped_field->bit_size == 0) {
+        /* An omitted zero-width field can impose a boundary even when the
+           next field has byte alignment.  Preserve the recorded gap. */
+        different_packing = TRUE;
+        break;
+      }  /* if */
+    }  /* for */
+  }  /* if */
+#endif /* GNU_EXTENSIONS_ALLOWED || MICROSOFT_EXTENSIONS_ALLOWED */
+  if (different_packing && field->is_bit_field &&
+      field->offset_bit_remainder == 0) {
+    pad_bit_field = TRUE;
+    if (msvc_is_generated_code_target && prev_field != NULL &&
+        prev_field->is_bit_field &&
+        field->offset < offset_after_field(prev_field)) {
+      /* A byte boundary need not start a new Microsoft bit-field
+         container.  Do not split a container with a padding member. */
+      pad_bit_field = FALSE;
+    }  /* if */
+  }  /* if */
+  if (!C_mode() && type->kind != tk_union &&
+      (!field->is_bit_field || pad_bit_field ||
        (prev_field != NULL &&
         prev_field->class_subobject_with_tail_padding))) {
-    /* Compute any required padding before the field.  This only comes up
-       for empty/promoted base class layout and fields with
-       no_unique_address attributes, so check this only when the field has
-       a class type (hence also the is_bit_field test). */
-    a_type_ptr  field_type = skip_typerefs(field->type);
-    a_field_ptr effective_field = field;
+    /* Compute any required padding before the field.  This normally comes
+       up for empty/promoted base class layout and no_unique_address fields.
+       Promoted scalar fields can also need padding when the containing
+       class packing reduces their alignment. */
+    a_type_ptr   field_type = skip_typerefs(field->type);
+    a_type_ptr   effective_type = type;
+    a_field_ptr  effective_field = field;
     while (effective_field->class_subobject_with_tail_padding) {
       /* Use the first promoted field to compute the required alignment. */
+      alignment_limit = field_alignment_in_containing_class(
+                          effective_field, effective_type, containing_type,
+                          alignment_limit);
+      effective_type = field_type;
       effective_field = field_type->variant.class_struct_union.field_list;
       field_type = skip_typerefs(effective_field->type);
     }  /* while */
@@ -3314,28 +3606,17 @@ These two fields are normally consecutive members of the given "type", but
       /* Arrays of class type have to be checked as well. */
       field_type = underlying_array_element_type(field_type);
     }  /* if */
-    if (is_immediate_class_type(field_type) ||
+    if (is_immediate_class_type(field_type) || different_packing ||
         field->class_subobject_with_tail_padding ||
         (prev_field != NULL &&
          prev_field->class_subobject_with_tail_padding)) {
       a_targ_size_t     after_field, excess_bytes, rounded_after_field;
-      a_targ_alignment  alignment = field_alignment_for(effective_field->type);
-      if (effective_field->alignment != 0) {
-        /* The alignment of the field was explicitly specified. */
-        alignment = effective_field->alignment;
-#if GNU_EXTENSIONS_ALLOWED
-      } else if (effective_field->is_packed) {
-        /* If no alignment is explicitly specified, the GNU "packed"
-           attribute implies an alignment of 1. */
-        alignment = 1;
-#endif /* GNU_EXTENSIONS_ALLOWED */
-      } else {
-        /* The field is not explicitly packed or aligned, but its type may
-           have a modified alignment for field layout purposes. */
-        a_targ_alignment  pack_alignment = get_pack_alignment(type);
-        if (pack_alignment != 0 && pack_alignment < alignment) {
-          alignment = pack_alignment;
-        }  /* if */
+      a_targ_alignment  alignment =
+                          field_alignment_for_c_layout(effective_field, type);
+      if (different_packing || effective_type != type) {
+        alignment = field_alignment_in_containing_class(
+                             effective_field, effective_type, containing_type,
+                             alignment_limit);
       }  /* if */
       /* The offset after the field, rounded up for the alignment of the
          following field, should give the offset of the following field. */
@@ -3467,11 +3748,50 @@ one) from the list of components.
 }  /* pop_member_name_prefix_component */
 
 
-static void dump_field_list(a_type_ptr  type,
-                            a_field_ptr *last_field,
-                            a_boolean   *union_alignment_needed)
+static a_boolean is_trailing_unnamed_bit_field(a_field_ptr  field,
+                                               a_type_ptr   type)
 /*
-Put out declarations for the fields of the specified class type.
+Return TRUE if field is an unnamed bit-field of nonzero width that follows
+every named member of struct type.  Microsoft C misplaces the values that
+follow a brace-enclosed initializer for such a struct, so the field is
+emitted with a generated name instead.  As a trailing member, it receives
+no initializer value.
+*/
+{
+  a_boolean    result = FALSE;
+
+  if (msvc_is_generated_code_target &&
+      type->kind != tk_union &&
+      field->is_bit_field && field->bit_size != 0 && !has_name(field) &&
+      next_non_empty_initializable_field(
+                    type->variant.class_struct_union.field_list) != NULL) {
+    a_field_ptr  next_field;
+
+    result = TRUE;
+    for (next_field = next_non_empty_field(field->next);
+         next_field != NULL;
+         next_field = next_non_empty_field(next_field->next)) {
+      if (!next_field->is_bit_field || has_name(next_field)) {
+        result = FALSE;
+        break;
+      }  /* if */
+    }  /* for */
+  }  /* if */
+  return result;
+}  /* is_trailing_unnamed_bit_field */
+
+
+static void dump_field_list(a_type_ptr        type,
+                            a_targ_alignment  pack_alignment,
+                            a_type_ptr        containing_type,
+                            a_targ_alignment  alignment_limit,
+                            a_field_ptr       *last_field,
+                            a_boolean         *union_alignment_needed)
+/*
+Put out declarations for the fields of the specified class type within a
+struct emitted with pack_alignment (which can differ from the packing of
+type when promoting subobject members).  containing_type is the class in
+which the fields are declared after promotion.
 *last_field is set to the last field declared for a class or struct and to
 the largest field for a union.  *union_alignment_needed is set to TRUE if a
 bit-field is declared that is larger than the underlying type.  If a field
@@ -3493,22 +3813,59 @@ padding in the generated code.
     msvc_bit_field_tracker.container_type = NULL;
   }  /* if */
   /* Ignore any optimized empty class fields in this loop. */
-  for (field = next_non_empty_field(
-                                  type->variant.class_struct_union.field_list);
+  for (field = next_c_layout_field(
+                   type->variant.class_struct_union.field_list,
+                   type, containing_type, alignment_limit);
        field != NULL;
-       field = next_non_empty_field(field->next)) {
+       field = next_c_layout_field(field->next, type, containing_type,
+                                    alignment_limit)) {
     a_targ_size_t padding;
+
+    if (!msvc_is_generated_code_target && prev_field != NULL &&
+        prev_field->is_bit_field && field->is_bit_field &&
+        field->offset_bit_remainder == 0 &&
+        (get_pack_alignment(type) != get_pack_alignment(containing_type) ||
+         alignment_limit < type->alignment) &&
+        field->offset >= offset_after_field(prev_field)) {
+      /* Omitting a zero-width field must not let the following bit-field
+         share the preceding field's last byte.  Whole-byte padding below
+         already assumes that this byte has been completed. */
+      dump_bit_field_byte_padding(prev_field);
+    }  /* if */
     /* Add any required padding before the field. */
-    padding = field_padding(prev_field, field, type);
+    padding = field_padding(prev_field, field, type, containing_type,
+                             alignment_limit);
     check_assertion(padding <= type->size);
     if (padding > 0) {
       dump_field_padding(prev_field, padding);
+    } else if (msvc_is_generated_code_target && prev_field != NULL &&
+               prev_field->is_bit_field && field->is_bit_field &&
+               field->bit_size != 0 &&
+               (get_pack_alignment(type) !=
+                                         get_pack_alignment(containing_type) ||
+                alignment_limit < type->alignment) &&
+               compatible_ms_bit_field_container_types(
+                                  skip_typerefs(prev_field->type),
+                                  skip_typerefs(field->type))) {
+      a_targ_size_t after_field = offset_after_field(prev_field);
+
+      if (field->offset >= after_field &&
+          prev_field->offset_bit_remainder + prev_field->declared_bit_size <
+                         targ_char_bit*(after_field - prev_field->offset)) {
+        /* An omitted zero-width field can end a partially used container
+           without leaving any byte padding.  Preserve that boundary, but
+           do not separate fields within the same recorded container. */
+        dump_type(prev_field->type, /*add_pointer=*/FALSE);
+        write_tok_str(":0;");
+      }  /* if */
     }  /* if */
     set_output_position(&field->source_corresp.decl_position);
     dump_associated_pragmas(field);
 #if MICROSOFT_EXTENSIONS_ALLOWED
     if (microsoft_dialect_is_generated_code_target) {
-      dump_microsoft_align_declspec(field->alignment);
+      dump_microsoft_field_alignment_attributes(field, type, containing_type,
+                                                pack_alignment,
+                                                alignment_limit);
     }  /* if */
 #endif /* MICROSOFT_EXTENSIONS_ALLOWED */
     if (field->class_subobject_with_tail_padding) {
@@ -3520,6 +3877,8 @@ padding in the generated code.
          to allow for reuse of the tail padding. */
       a_member_name_prefix_component prefix;
       a_targ_size_t                  offset_after_fields;
+      a_targ_size_t                  subobject_size =
+                                    offset_after_field(field) - field->offset;
       a_type_ptr                     field_type = skip_typerefs(field->type);
       if (field->has_no_unique_address_attribute) {
         a_class_type_supplement_ptr ctsp = class_type_supp(field_type);
@@ -3530,12 +3889,16 @@ padding in the generated code.
         }  /* if */
       }  /* if */
       push_member_name_prefix_component(&prefix, field);
-      dump_field_list(field_type, last_field, union_alignment_needed);
+      dump_field_list(field_type, pack_alignment, containing_type,
+                      field_alignment_in_containing_class(
+                                field, type, containing_type, alignment_limit),
+                      last_field,
+                      union_alignment_needed);
       offset_after_fields = offset_after_field(*last_field);
-      if (offset_after_fields < field->type->size) {
+      if (offset_after_fields < subobject_size) {
         /* Add end-of-struct padding. */
         dump_field_padding(*last_field,
-                           field_type->size - offset_after_fields);
+                           subobject_size - offset_after_fields);
       }  /* if */
       if (msvc_is_generated_code_target) {
         /* A bit-field following a base class subobject will be in a new
@@ -3571,7 +3934,8 @@ padding in the generated code.
                                           /*suppress_const=*/TRUE,
                                           NO_COUNTER);
 #if GNU_EXTENSIONS_ALLOWED
-      (void)form_field_attributes(field, /*need_leading_space=*/TRUE, &octl);
+      dump_gnu_field_attributes(field, type, containing_type, pack_alignment,
+                                 alignment_limit);
 #endif /* GNU_EXTENSIONS_ALLOWED */
       write_tok_ch(';');
       if (skip_typerefs(field_type)->generated_as_empty_struct ||
@@ -3681,12 +4045,16 @@ padding in the generated code.
         if (has_name(field)) {
           write_space();
           dump_field_name(field);
+        } else if (type == containing_type &&
+                   is_trailing_unnamed_bit_field(field, type)) {
+          write_space();
+          dump_field_name_with_prefix((a_const_char *)NULL, field);
         }  /* if */
         write_tok_str(": ");
         write_unsigned_num((a_host_large_unsigned)field->bit_size);
 #if GNU_EXTENSIONS_ALLOWED
-        (void)form_field_attributes(field, /*need_leading_space=*/TRUE,
-                                    &octl);
+        dump_gnu_field_attributes(field, type, containing_type, pack_alignment,
+                                   alignment_limit);
 #endif /* GNU_EXTENSIONS_ALLOWED */
         write_tok_ch(';');
         if (field->declared_bit_size > field->bit_size) {
@@ -3738,16 +4106,7 @@ padding in the generated code.
       dump_type(prev_field->type, /*add_pointer=*/FALSE);
       write_tok_str(":0;");
     } else {
-      an_offset_bit_remainder dummy_bits =
-            (an_offset_bit_remainder)((targ_char_bit -
-                                      (prev_field->offset_bit_remainder +
-                                       prev_field->bit_size)) % targ_char_bit);
-      if (dummy_bits != 0) {
-        /* Make an unnamed bit field to provide the required padding. */
-        write_tok_str("unsigned int:");
-        write_unsigned_num((a_host_large_unsigned)dummy_bits);
-        write_tok_ch(';');
-      }  /* if */
+      dump_bit_field_byte_padding(prev_field);
     }  /* if */
   }  /* if */
   if (union_padding_needed > 0 && max_field_size <= union_padding_needed) {
@@ -3778,6 +4137,23 @@ final semicolon if output_final_semi is TRUE.
 
   if (start_unreferenced_bracket(&type->source_corresp, (a_boolean *)NULL)) {
     a_targ_alignment  pack_alignment = get_pack_alignment(type);
+#if MICROSOFT_EXTENSIONS_ALLOWED
+    if (msvc_is_generated_code_target &&
+        promotion_changes_packing(type, pack_alignment)) {
+      /* Microsoft member alignment modifiers override the pack setting.
+         Start with byte packing and restore each field's alignment. */
+      pack_alignment = 1;
+    }  /* if */
+#endif /* MICROSOFT_EXTENSIONS_ALLOWED */
+#if GNU_EXTENSIONS_ALLOWED
+    if (gcc_or_clang_is_generated_code_target &&
+        pack_alignment > type->alignment &&
+        promotion_changes_packing(type, pack_alignment)) {
+      /* A wider pack setting can let promoted bit-field containers raise
+         the alignment of the enclosing class despite field attributes. */
+      pack_alignment = type->alignment;
+    }  /* if */
+#endif /* GNU_EXTENSIONS_ALLOWED */
     if (pack_alignment != 0
 #if GNU_EXTENSIONS_ALLOWED
         && !(gcc_or_clang_is_generated_code_target && pack_alignment == 1 &&
@@ -3807,7 +4183,15 @@ final semicolon if output_final_semi is TRUE.
     write_space();
 #if MICROSOFT_EXTENSIONS_ALLOWED
     if (microsoft_dialect_is_generated_code_target) {
-      if (type->alignment_set_explicitly) {
+      if (type->alignment_set_explicitly ||
+          (msvc_is_generated_code_target &&
+           promotes_subobject_members(type) &&
+           type->size % type->alignment == 0)) {
+        /* Promoted members do not carry the alignment of their subobject
+           type, and tightening the packing can reduce it further.  Neither
+           may reduce the alignment of the containing class.  A reduced
+           subobject type can have a size that is not a multiple of its
+           alignment and is promoted. */
         dump_microsoft_align_declspec(type->alignment);
       }  /* if */
       if (type->is_microsoft_intrinsic) {
@@ -3828,7 +4212,8 @@ final semicolon if output_final_semi is TRUE.
       write_space();
     }  /* if */
     indent += 2;
-    dump_field_list(type, &last_field, &union_alignment_needed);
+    dump_field_list(type, pack_alignment, type, type->alignment, &last_field,
+                    &union_alignment_needed);
     if (union_alignment_needed) {
       /* Put out extra fields to force alignment for the struct when
          there are fields that did not fit in their base types. */
@@ -3928,6 +4313,20 @@ final semicolon if output_final_semi is TRUE.
 #if GNU_EXTENSIONS_ALLOWED
     /* Emit any attributes associated with the type. */
     (void)form_type_attributes(type, /*need_leading_space=*/TRUE, &octl);
+    if (gcc_or_clang_is_generated_code_target &&
+        !type->alignment_set_explicitly &&
+        type->size % type->alignment == 0 &&
+        promotes_subobject_members(type)) {
+      /* Promoted members do not carry the alignment of their subobject
+         type, and packing promoted bit-fields can remove the only fields
+         that gave the containing class its alignment.  Restore that
+         alignment on the class, without separating adjacent bit-fields.
+         Reduced subobject types need not have a size divisible by their
+         alignment and must not be rounded up by an alignment attribute. */
+      write_tok_str(" __attribute__((__aligned__(");
+      write_unsigned_num((a_host_large_unsigned)type->alignment);
+      write_tok_str(")))");
+    }  /* if */
 #endif /* GNU_EXTENSIONS_ALLOWED */
     if (output_final_semi) write_tok_ch(';');
     if (need_to_restore_default_alignment) {
@@ -4747,6 +5146,31 @@ or is a member selection from the result of an eok_comma operation.
 }  /* obj_expr_based_on_comma */
 
 
+static a_boolean field_requires_offset_address(a_field_ptr field)
+/*
+Return TRUE if the address of field must be computed from the containing
+object's address.  A bit-field has no address, and a promoted subobject's
+first emitted member need not be at the start of the subobject.
+*/
+{
+  a_boolean result = field->is_bit_field;
+
+  while (field->class_subobject_with_tail_padding) {
+    field = next_non_empty_initializable_field(
+            skip_typerefs(field->type)->variant.class_struct_union.field_list);
+    if (field == NULL) {
+      /* No member can supply the subobject's address. */
+      result = TRUE;
+      break;
+    }  /* if */
+    if (field->offset != 0 || field->is_bit_field) {
+      result = TRUE;
+    }  /* if */
+  }  /* while */
+  return result;
+}  /* field_requires_offset_address */
+
+
 static void dump_lvalue_cast(an_expr_node_ptr node,
                              a_boolean        suppress_indirection)
 /*
@@ -4755,7 +5179,7 @@ eok_lvalue_adjust).  If suppress_indirection is TRUE, suppress the "*"
 on top of the expansion.
 */
 {
-  a_boolean        bit_field_case = FALSE;
+  a_boolean        use_field_offset = FALSE;
   an_expr_node_ptr operand_1 = node->variant.operation.operands;
   a_boolean        suppress_ampersand = FALSE;
   an_expr_node_ptr object_expr = NULL;
@@ -4771,31 +5195,19 @@ on top of the expansion.
        node_operator_is(operand_1, eok_points_to_field))) {
     a_field_ptr      field;
     a_boolean        comma_case;
-    a_targ_size_t    sub_object_offset = 0;
     object_expr = operand_1->variant.operation.operands;
     check_assertion(object_expr->next->kind == (an_expr_node_kind)enk_field);
     field = node_field(object_expr->next);
-    while (field->class_subobject_with_tail_padding) {
-      /* The specified field represents the subobject for a base class or a
-         no_unique_address field of class type and that base or field class
-         type has tail padding.  This field does not exist in the generated
-         derived class, so we transform this reference into a reference to
-         the first member of the base or field class type (skipping empty
-         classes).  See create_prefix_and_dump_field_name for details. */
-      sub_object_offset += field->offset;
-      field = next_non_empty_initializable_field(
-            skip_typerefs(field->type)->variant.class_struct_union.field_list);
-    }  /* if */
-    if (field->is_bit_field) {
-      if (!node->is_lvalue && !node->is_xvalue) {
+    if (field_requires_offset_address(field)) {
+      if (field->is_bit_field && !node->is_lvalue && !node->is_xvalue) {
         /* The node has been rvalued, effectively making it a no-op.  Just
            render the underlying expression because the alternative treatment
            below will not work for rvalued accesses to bit-fields. */
         dump_expression(operand_1);
         goto after_operand_output;
       }  /* if */
-      bit_field_case = TRUE;
-      field_offset = sub_object_offset + field->offset;
+      use_field_offset = TRUE;
+      field_offset = field->offset;
     } else if (node_operator_is(operand_1, eok_dot_field) &&
                ((!object_expr->is_lvalue &&
                  (!optimizable_rvalue_selection(operand_1, &comma_case) ||
@@ -4825,10 +5237,10 @@ on top of the expansion.
   } else {
     dump_cast_to_pointer_to(node->type);
   }  /* if */
-  if (bit_field_case) {
+  if (use_field_offset) {
     char buf[32];
-    /* It is not permitted to take the address of a bit-field, so use
-       pointer arithmetic on the address of the containing object. */
+    /* Use the stored field offset when the emitted member's address
+       cannot represent the field's address. */
     write_tok_str("(((char *)");
     if (node_operator_is(operand_1, eok_dot_field)) {
       /* Take the address of the object expression. */
@@ -4838,7 +5250,7 @@ on top of the expansion.
     dump_expr_with_parens(object_expr);
     write_tok_ch(')');
     if (field_offset != 0) {
-      /* Add the offset of the bit-field to the address of the object to
+      /* Add the offset of the field to the address of the object to
          get the pointer to be cast to the target type. */
       (void)unsigned_to_string_buf((a_host_large_unsigned)field_offset, buf);
       write_tok_ch('+');
@@ -4925,13 +5337,30 @@ output with parentheses if needed.
   a_field_ptr      field;
   a_boolean        mutable_case = FALSE;
   a_boolean        need_closing_paren = FALSE;
-  a_boolean        promoted_bit_field_case = FALSE;
+  a_boolean        use_field_offset = FALSE;
+  a_type_ptr       unqual_underlying_type = NULL;
 
   check_assertion(is_operation_node(expr) &&
                   (node_operator_is(expr, eok_dot_field) ||
                    node_operator_is(expr, eok_points_to_field)));
   struct_expr = expr->variant.operation.operands;
   field = node_field(struct_expr->next);
+  /* Identify a mutable selection before emitting an offset-form prefix:
+     The mutable cast below supplies the containing object's address. */
+  if (field->is_mutable &&
+      (node_operator_is(expr, eok_points_to_field) ||
+       (struct_expr->is_lvalue &&
+        !expr->variant.operation.has_deferred_ampersand))) {
+    a_type_ptr underlying_struct_type = struct_expr->type;
+
+    if (node_operator_is(expr, eok_points_to_field)) {
+      underlying_struct_type = type_pointed_to(underlying_struct_type);
+    }  /* if */
+    if (is_const_qualified_type(underlying_struct_type)) {
+      mutable_case = TRUE;
+      unqual_underlying_type = f_skip_typerefs(underlying_struct_type);
+    }  /* if */
+  }  /* if */
   if (field->class_subobject_with_tail_padding) {
     /* The field represents a base class subobject or a no_unique_address
        field of class type and the base or field class type has tail
@@ -4963,10 +5392,9 @@ output with parentheses if needed.
 
            (*(struct B*)&(dptr->__b_1B_i))
 
-       This pattern does not work, however, if the first field of the base
-       class is a bit-field, since it is not permitted to take the address
-       of a bit-field.  In this case, the expression dptr->__b_1B is
-       generated as
+       This pattern does not work if the first emitted field is a bit-field
+       or is at a nonzero offset in the base class.  In those cases, the
+       expression dptr->__b_1B is generated as
 
            (*(struct B*)(((char*)dptr)+N))
 
@@ -4974,24 +5402,11 @@ output with parentheses if needed.
 
            (*(struct B*)(((char*)&x)+N))
        */
-    a_type_ptr  subobj_class = skip_typerefs(field->type);
-    a_field_ptr first_subobj_field;
-    while ((first_subobj_field =
-                subobj_class->variant.class_struct_union.field_list) != NULL) {
-      if (first_subobj_field->class_subobject_with_tail_padding) {
-        /* The field is an indirect class subobject whose members have also
-           been promoted into the containing class object.  Look at the
-           first field of the indirect class. */
-        subobj_class = skip_typerefs(first_subobj_field->type);
-      } else {
-        promoted_bit_field_case = first_subobj_field->is_bit_field;
-        break;
-      }  /* if */
-    }  /* while */
+    use_field_offset = field_requires_offset_address(field);
     write_tok_str("(*(");
     dump_type(field->type, /*add_pointer_to=*/TRUE);
-    if (promoted_bit_field_case) {
-      if (node_operator_is(expr, eok_dot_field)) {
+    if (use_field_offset) {
+      if (node_operator_is(expr, eok_dot_field) && !mutable_case) {
         write_tok_str(")(((char*)&");
       } else {
         write_tok_str(")(((char*)");
@@ -5064,28 +5479,15 @@ output with parentheses if needed.
       }  /* if */
       dump_temp_name((char *)expr);
     }  /* if */
-    if (!promoted_bit_field_case) {
+    if (!use_field_offset) {
       write_tok_ch('.');
     }  /* if */
   } else {
-    a_type_ptr unqual_underlying_type = NULL;
     /* Look for a field selection of a mutable field from a const
        structure.  (This cannot occur in the rvalue case above because
        lowering of class rvalues removes cv-qualification.)  A cast to
        remove the const must be added to the address of the struct in that
        case so that the resulting selected field will be nonconst. */
-    if (field->is_mutable) {
-      a_type_ptr underlying_struct_type;
-      if (node_operator_is(expr, eok_points_to_field)) {
-        underlying_struct_type = type_pointed_to(struct_expr->type);
-      } else {
-        underlying_struct_type = struct_expr->type;
-      }  /* if */
-      if (is_const_qualified_type(underlying_struct_type)) {
-        mutable_case = TRUE;
-        unqual_underlying_type = f_skip_typerefs(underlying_struct_type);
-      }  /* if */
-    }  /* if */
     if (node_operator_is(expr, eok_points_to_field) || mutable_case) {
       if (mutable_case) {
         /* For the mutable case, cast away const on the struct address. */
@@ -5106,25 +5508,25 @@ output with parentheses if needed.
       }  /* if */
       dump_expr_with_parens(struct_expr);
       if (mutable_case) write_tok_ch(')');
-      if (!promoted_bit_field_case) {
+      if (!use_field_offset) {
         write_tok_str("->");
       }  /* if */
     } else {
       /* "." case. */
       dump_expr_with_parens(struct_expr);
-      if (!promoted_bit_field_case) {
+      if (!use_field_offset) {
         write_tok_ch('.');
       }  /* if */
     }  /* if */
   }  /* if */
-  if (!promoted_bit_field_case) {
+  if (!use_field_offset) {
     dump_field_from_second_operand(expr);
   }  /* if */
   if (need_closing_paren) {
     write_tok_ch(')');
   }  /* if */
   if (field->class_subobject_with_tail_padding) {
-    if (promoted_bit_field_case) {
+    if (use_field_offset) {
       write_tok_ch(')');
       if (field->offset != 0) {
         write_tok_ch('+');
@@ -7708,6 +8110,8 @@ Clear the flags that control dump_initializer output.
 */
 {
   icbp->initializer_constants_started = FALSE;
+  icbp->initializer_comma_needed = FALSE;
+  icbp->initializer_constant_count = 0;
   icbp->num_initializer_open_braces_deferred = 0;
   icbp->initializer_assignments_started = FALSE;
   icbp->suppress_initializer_equals = FALSE;
@@ -7924,7 +8328,7 @@ static void start_initializer_constants(an_init_control_block_ptr icbp)
 /*
 An initializer constant is about to be put out.  Put out the "=" at the
 start of an initializer if this is the first constant.  Also put out any
-open braces that were deferred until this point.
+open braces and any separator that were deferred until this point.
 */
 {
   if (!icbp->initializer_constants_started) {
@@ -7935,6 +8339,11 @@ open braces that were deferred until this point.
       write_tok_ch('{');
     }  /* if */
   }  /* if */
+  if (icbp->initializer_comma_needed) {
+    write_tok_ch(',');
+    icbp->initializer_comma_needed = FALSE;
+  }  /* if */
+  ++icbp->initializer_constant_count;
 }  /* start_initializer_constants */
 
 
@@ -8027,6 +8436,7 @@ prove to be needed.
 */
 {
   if (icbp->initializer_constants_started) {
+    start_initializer_constants(icbp);
     write_tok_ch('{');
   } else {
     icbp->num_initializer_open_braces_deferred++;
@@ -8041,6 +8451,7 @@ brace was deferred in initializer_open_brace and then never put out,
 do not put out the closing brace either.
 */
 {
+  icbp->initializer_comma_needed = FALSE;
   if (icbp->num_initializer_open_braces_deferred != 0) {
     icbp->num_initializer_open_braces_deferred--;
   } else {
@@ -8185,6 +8596,69 @@ designated initializer.
 }  /* dump_designator */
 
 
+static a_boolean dump_field_padding_initializers(
+                                    a_field_ptr               *prev_field_ptr,
+                                    a_field_ptr               field,
+                                    a_type_ptr                type,
+                                    a_type_ptr                containing_type,
+                                    a_targ_alignment          alignment_limit,
+                                    a_boolean                 trailing,
+                                    an_init_control_block_ptr icbp)
+/*
+Initialize padding emitted between *prev_field_ptr and field in type, whose
+members are emitted in containing_type.  *prev_field_ptr can be NULL to start
+at the first field, and field can be NULL to scan to the end.  Include gaps
+before non-initializable fields, skipping optimized empty fields as in the
+declaration walk.  Unnamed bit-fields that complete a byte do not consume
+initializer slots; field_padding already counts that byte as complete.
+trailing indicates that a comma is needed before the first padding
+initializer.  Follow the zeros with a comma if field is
+non-NULL.  icbp controls initializer output.  Set *prev_field_ptr to the last
+field preceding field, or the last field in the class when field is NULL.
+Return TRUE if any padding initializers were emitted.
+*/
+{
+  a_boolean   result = FALSE;
+  a_field_ptr prev_field = *prev_field_ptr, next_field;
+
+  if (msvc_is_generated_code_target && prev_field != NULL) {
+    track_microsoft_bit_field_allocation(prev_field);
+  }  /* if */
+  next_field = prev_field != NULL ? prev_field->next
+                                 : type->variant.class_struct_union.field_list;
+  for (next_field = next_c_layout_field(next_field, type, containing_type,
+                                         alignment_limit);
+       next_field != NULL;
+       next_field = next_c_layout_field(next_field->next,
+                                        type, containing_type,
+                                        alignment_limit)) {
+    a_targ_size_t padding = field_padding(prev_field, next_field, type,
+                                         containing_type, alignment_limit);
+
+    if (padding != 0) {
+      for (; padding != 0; --padding) {
+        if (trailing) icbp->initializer_comma_needed = TRUE;
+        start_initializer_constants(icbp);
+        write_tok_str("'\\0'");
+        if (field != NULL) {
+          icbp->initializer_comma_needed = TRUE;
+        } else {
+          trailing = TRUE;
+        }  /* if */
+        result = TRUE;
+      }  /* for */
+    }  /* if */
+    if (next_field == field) break;
+    prev_field = next_field;
+    if (msvc_is_generated_code_target) {
+      track_microsoft_bit_field_allocation(prev_field);
+    }  /* if */
+  }  /* for */
+  *prev_field_ptr = prev_field;
+  return result;
+}  /* dump_field_padding_initializers */
+
+
 static void dump_initializer_part(a_variable_ptr           variable,
                                   a_type_ptr               type,
                                   a_constant_ptr           constant,
@@ -8216,6 +8690,7 @@ block with state information for the processing.
   a_boolean            need_close_brace = FALSE;
   a_boolean            is_aggregate;
   a_boolean            suppress_brace_for_base_class_subobject = FALSE;
+  a_host_large_unsigned initial_count = icbp->initializer_constant_count;
 #if C99_IL_EXTENSIONS_SUPPORTED && !LOWER_COMPLEX
   a_constant_ptr       complex_constant = local_constant();
 #endif /* C99_IL_EXTENSIONS_SUPPORTED && !LOWER_COMPLEX */
@@ -8347,7 +8822,34 @@ block with state information for the processing.
   } else {
     /* Initializing a union or aggregate.  Do proper setup, and call this
        routine recursively for each initial value constant. */
-    a_field_ptr  prev_field = NULL;
+    a_field_ptr               prev_field = NULL;
+    a_type_ptr                containing_type = type;
+    a_gen_init_pos_descr_ptr  containing_pos = outer_level_pos;
+    a_targ_size_t              subobject_size = type->size;
+    a_targ_alignment           alignment_limit = type->alignment;
+
+    if (outer_level_pos != NULL && outer_level_pos->curr_field != NULL &&
+        outer_level_pos->curr_field->class_subobject_with_tail_padding) {
+      a_field_ptr field = outer_level_pos->curr_field;
+
+      subobject_size = offset_after_field(field) - field->offset;
+      if (field->has_no_unique_address_attribute &&
+          class_type_supp(type)->has_subobject_type) {
+        /* Match the type whose members were emitted by dump_field_list. */
+        type = class_type_supp(type)->subobject_partner;
+      }  /* if */
+    }  /* if */
+
+    /* Use the same packing context as the declarations of promoted fields,
+       including when more than one level of base members is promoted. */
+    while (containing_pos != NULL && containing_pos->curr_field != NULL &&
+           containing_pos->curr_field->class_subobject_with_tail_padding) {
+      alignment_limit = field_alignment_in_containing_class(
+                             containing_pos->curr_field, containing_pos->type,
+                             containing_pos->type, alignment_limit);
+      containing_type = containing_pos->type;
+      containing_pos = containing_pos->prev;
+    }  /* while */
     /* Set the location block that indicates where we are in the
        original variable. */
     ipdp->prev = outer_level_pos;
@@ -8414,23 +8916,6 @@ END_DISABLE_GCC_WARNING_DANGLING_PTR
             msvc_bit_field_tracker.container_type = NULL;
           }  /* if */
           elem_type = ipdp->curr_field->type;
-          /* Find a previous field, if any.  Note that empty classes are
-             skipped, but non-initializable fields (e.g., unnamed bit fields)
-             are returned. */
-          if (ipdp->curr_field != next_non_empty_field(
-                                type->variant.class_struct_union.field_list)) {
-            /* We're not starting with the first field.  Make sure prev_field
-               points to the preceding field. */
-            prev_field = next_non_empty_field(
-                                 type->variant.class_struct_union.field_list);
-            while (next_non_empty_field(prev_field->next) != 
-                   ipdp->curr_field) {
-              if (msvc_is_generated_code_target) {
-                track_microsoft_bit_field_allocation(prev_field);
-              }  /* if */
-              prev_field = next_non_empty_field(prev_field->next);
-            }  /* while */
-          }  /* if */
         } else {
           /* The struct or union contains no initializable fields, e.g.,
              "struct {int :0;}", but a dummy field will have been put out
@@ -8468,20 +8953,43 @@ END_DISABLE_GCC_WARNING_DANGLING_PTR
       /* We don't need to do anything if we're generating assignments
          (the issue here is not initialization, it's keeping in sync). */
       if (!*gen_assignments) {
-        /* Do any first-time processing necessary. */
-        start_initializer_constants(icbp);
+        a_boolean padding_initialized = FALSE;
+
+        if (suppress_brace_for_base_class_subobject) {
+          /* An otherwise non-initializable base can still emit named
+             padding members between or after its unnamed bit-fields. */
+          a_field_ptr   last_field = NULL;
+          a_targ_size_t after_field;
+
+          padding_initialized = dump_field_padding_initializers(
+                         &last_field, (a_field_ptr)NULL, type,
+                         containing_type, alignment_limit,
+                         /*trailing=*/FALSE, icbp);
+          after_field = last_field != NULL ? offset_after_field(last_field)
+                                           : 0;
+          while (after_field++ < subobject_size) {
+            if (padding_initialized) icbp->initializer_comma_needed = TRUE;
+            start_initializer_constants(icbp);
+            write_tok_str("'\\0'");
+            padding_initialized = TRUE;
+          }  /* while */
+        } else {
+          /* A promoted base contributes only its actual padding slots.
+             Without braces, a dummy zero would initialize the next member. */
+          start_initializer_constants(icbp);
 #if GNU_EXTENSIONS_ALLOWED
-        /* When targeting gcc, we don't generate the dummy field, because
-           gcc doesn't mind empty structs.  Note that because we did the
-           start_initializer_constant call above we will get {}, which is
-           appropriate.  Note that the test here must match one in
-           dump_struct_union_definition. */
-        if (!(il_header.gcc_mode && gcc_or_clang_is_generated_code_target))
+          /* When targeting gcc, we don't generate the dummy field, because
+             gcc doesn't mind empty structs.  Note that because we did the
+             start_initializer_constant call above we will get {}, which is
+             appropriate.  Note that the test here must match one in
+             dump_struct_union_definition. */
+          if (!(il_header.gcc_mode && gcc_or_clang_is_generated_code_target))
 #endif /* GNU_EXTENSIONS_ALLOWED */
-        /* Do not insert code here. */
-        {
-          if (!type->generated_as_empty_struct) {
-            write_tok_ch('0');
+          /* Do not insert code here. */
+          {
+            if (!type->generated_as_empty_struct) {
+              write_tok_ch('0');
+            }  /* if */
           }  /* if */
         }  /* if */
       }  /* if */
@@ -8506,6 +9014,9 @@ END_DISABLE_GCC_WARNING_DANGLING_PTR
          it to zero.  An exception is caused by initializers for zero-length
          arrays in GNU C mode (handled above). */
       for (;;) {
+        a_host_large_unsigned element_initial_count =
+                                            icbp->initializer_constant_count;
+
         if (elem_con != NULL &&
             elem_con->kind == (a_constant_repr_kind)ck_designator) {
           /* Put out the introduction for a designated initializer.
@@ -8533,41 +9044,12 @@ END_DISABLE_GCC_WARNING_DANGLING_PTR
           check_assertion(elem_con != NULL &&
                           elem_con->kind!=(a_constant_repr_kind)ck_designator);
         } else if (!*gen_assignments && is_immediate_class_type(type)) {
-          /* Check if we added some padding before this field, and if so
-             generate initializers for that padding.  See calls to
-             dump_field_padding for the added fields that are initialized here.
-             Empty fields are skipped, but not non-initializable fields
-             (e.g., bit-fields). */
-          a_targ_size_t  padding, p;
-          a_boolean      advance_prev_field = FALSE;
-          do {
-            a_field_ptr after_prev;
-            if (advance_prev_field) {
-              /* For subsequent times through this loop, advance prev_field. */
-              prev_field = next_non_empty_field(prev_field->next);
-            }  /* if */
-            advance_prev_field = FALSE;
-            after_prev = (prev_field != NULL) ? prev_field->next
-                                              : ipdp->curr_field;
-            after_prev = next_non_empty_field(after_prev);
-            padding = field_padding(prev_field, after_prev, type);
-            if (padding != 0) {
-              start_initializer_constants(icbp);
-              for (p = 0; p < padding; ++p) {
-                write_tok_str("'\\0',");
-              }  /* for */
-            }  /* if */
-            if (after_prev != ipdp->curr_field) {
-              /* Adjust prev_field if next_non_empty_field skipped some
-                 non-initializable fields. */
-              if (msvc_is_generated_code_target) {
-                track_microsoft_bit_field_allocation(prev_field);
-              }  /* if */
-              advance_prev_field = TRUE;
-            }  /* if */
-          } while (prev_field != NULL &&
-                   (next_non_empty_field(prev_field->next) !=
-                    ipdp->curr_field));
+          /* Account for every padding member before this field, including
+             gaps between leading unnamed bit-fields. */
+          (void)dump_field_padding_initializers(
+                                   &prev_field, ipdp->curr_field, type,
+                                   containing_type, alignment_limit,
+                                   /*trailing=*/FALSE, icbp);
         } else if (annotate && !*gen_assignments &&
                    type->kind == (a_type_kind)tk_array) {
           /* Display element numbers in arrays. */
@@ -8625,7 +9107,7 @@ END_DISABLE_GCC_WARNING_DANGLING_PTR
             if (count > 0) {
               if (!*gen_assignments) {
                 /* Put out a comma between constants. */
-                write_tok_ch(',');
+                icbp->initializer_comma_needed = TRUE;
               }  /* if */
               /* Advance to the next element for the ck_init_repeat loop.
                  (The increment after the final element will be done below,
@@ -8676,7 +9158,10 @@ END_DISABLE_GCC_WARNING_DANGLING_PTR
         }  /* if */
         if (elem_con == NULL) break;
         /* Put out a comma between constants. */
-        if (!*gen_assignments) write_tok_ch(',');
+        if (!*gen_assignments &&
+            icbp->initializer_constant_count != element_initial_count) {
+          icbp->initializer_comma_needed = TRUE;
+        }  /* if */
         /* Advance to the next element in the aggregate. */
         if (elem_con->kind == (a_constant_repr_kind)ck_designator) {
           /* Don't advance if a ck_designator is next. */
@@ -8708,6 +9193,12 @@ END_DISABLE_GCC_WARNING_DANGLING_PTR
     if (need_close_brace) {
       a_boolean need_scalar_dummy_init = FALSE;
       a_boolean need_array_dummy_init = FALSE;
+      if (!*gen_assignments) {
+        /* An aggregate whose promoted subobjects have no initializer slots
+           still needs braces.  Discard any unused trailing separator. */
+        icbp->initializer_comma_needed = FALSE;
+        start_initializer_constants(icbp);
+      }  /* if */
       initializer_close_brace(icbp);
       /* dump_field_list adds a padding member after a member whose base
          type is an empty struct, and we need to initialize it, too. */
@@ -8742,20 +9233,42 @@ END_DISABLE_GCC_WARNING_DANGLING_PTR
            to make the offset equal to the base class size, we need to
            generate initializers for it. */
         a_targ_size_t offset_after_fields;
-        a_field_ptr   last_field = ipdp->curr_field;
-        /* ipdp->curr_field was left pointing at the last initializable
-           field, but the decision regarding insertion of padding was made
-           on the basis of all declared fields, not just the initializable
-           ones.  Ignore an empty class object. */
-        while (last_field->next != NULL) {
-          if (last_field->next->is_optimized_empty_class) {
-            break;
+        a_field_ptr   last_field;
+
+        /* The suppressed braces cannot implicitly zero omitted members.
+           Initialize each remaining member before any trailing padding. */
+        last_field = ipdp->curr_field;
+        for (ipdp->curr_field =
+                         next_non_empty_initializable_field(last_field->next);
+             ipdp->curr_field != NULL;
+             ipdp->curr_field =
+                  next_non_empty_initializable_field(ipdp->curr_field->next)) {
+          if (icbp->initializer_constant_count != initial_count) {
+            icbp->initializer_comma_needed = TRUE;
           }  /* if */
-          last_field = last_field->next;
-        }  /* while */
+          (void)dump_field_padding_initializers(
+                                   &last_field, ipdp->curr_field, type,
+                                   containing_type, alignment_limit,
+                                   /*trailing=*/FALSE, icbp);
+          dump_initializer_part(variable, ipdp->curr_field->type,
+                                (a_constant_ptr)NULL, gen_assignments,
+                                ipdp, icbp);
+          last_field = ipdp->curr_field;
+        }  /* for */
+        /* Include padding before trailing unnamed bit-fields as well as
+           padding after the final declared field. */
+        (void)dump_field_padding_initializers(
+                          &last_field, (a_field_ptr)NULL, type,
+                          containing_type, alignment_limit,
+                          icbp->initializer_constant_count != initial_count,
+                          icbp);
         offset_after_fields = offset_after_field(last_field);
-        while (offset_after_fields++ < type->size) {
-          write_tok_str(",'\\0'");
+        while (offset_after_fields++ < subobject_size) {
+          if (icbp->initializer_constant_count != initial_count) {
+            icbp->initializer_comma_needed = TRUE;
+          }  /* if */
+          start_initializer_constants(icbp);
+          write_tok_str("'\\0'");
         }  /* while */
       }  /* if */
       if (msvc_is_generated_code_target) {
