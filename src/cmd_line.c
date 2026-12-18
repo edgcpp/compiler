@@ -9414,6 +9414,11 @@ file.
 #else /* !defined(TARG_ALIGNOF_VIRTUAL_FUNCTION_INFO) */
   comment_undefined_macro_name(TARG_ALIGNOF_VIRTUAL_FUNCTION_INFO);
 #endif /* defined(TARG_ALIGNOF_VIRTUAL_FUNCTION_INFO) */
+#if defined(TARG_ALIGNOF_WIDE_BIT_PRECISE_INTEGER)
+  define_numeric_valued_macro(TARG_ALIGNOF_WIDE_BIT_PRECISE_INTEGER);
+#else /* !defined(TARG_ALIGNOF_WIDE_BIT_PRECISE_INTEGER) */
+  comment_undefined_macro_name(TARG_ALIGNOF_WIDE_BIT_PRECISE_INTEGER);
+#endif /* defined(TARG_ALIGNOF_WIDE_BIT_PRECISE_INTEGER) */
 #if defined(TARG_ALL_POINTERS_SAME_SIZE)
   define_numeric_valued_macro(TARG_ALL_POINTERS_SAME_SIZE);
 #else /* !defined(TARG_ALL_POINTERS_SAME_SIZE) */

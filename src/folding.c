@@ -9068,7 +9068,11 @@ architectures for which these assumptions are not valid.
           /* There's padding between nonstatic data members. */
           result = FALSE;
         } else {
-          if (!type_has_unique_object_representations(field_type, NULL)) {
+          if (field->is_bit_field && is_bit_precise_integer_type(field_type)) {
+            /* The bit-field has bit_size value bits, whatever padding bits
+               its type has. */
+          } else if (!type_has_unique_object_representations(field_type,
+                                                             NULL)) {
             result = FALSE;
           }  /* if */
           if (type_is(type, tk_union)) {
@@ -9116,9 +9120,15 @@ architectures for which these assumptions are not valid.
     switch (type->kind) {
       /* Types with no padding and no non-canonical representations. */
       case tk_error:
-      case tk_integer:
       case tk_ptr_to_member:
       case tk_template_param:
+        break;
+      case tk_integer:
+        if (is_bit_precise_kind(type->variant.integer.int_kind) &&
+            bit_precise_integer_width(type) != type->size * targ_char_bit) {
+          /* A bit-precise integer type with padding bits. */
+          result = FALSE;
+        }  /* if */
         break;
       /* Types with padding and/or non-canonical representations. */
 #if FIXED_POINT_ALLOWED

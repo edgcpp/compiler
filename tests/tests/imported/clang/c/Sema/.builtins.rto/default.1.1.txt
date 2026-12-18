@@ -227,26 +227,6 @@ fe_only -DTEST_NUMBER=1 --clang -e 200 --no_wrap_diagnostics --clang_version 999
     __atomic_fetch_add(ptr, 1, 0);  // expected-error {{address argument to atomic operation must be a pointer to non-const type ('const int *' invalid)}}
                        ^
 
-"Test_name.c", line 282: error: synchronized operations are valid only on objects of size 1, 2, 4, or 8
-    __sync_fetch_and_add(ptr, value); // expected-error {{atomic memory operand must have a power-of-two size}}
-                         ^
-
-"Test_name.c", line 284: error: synchronized operations are valid only on objects of size 1, 2, 4, or 8
-    __sync_nand_and_fetch(ptr, value); // expected-error {{atomic memory operand must have a power-of-two size}}
-                          ^
-
-"Test_name.c", line 286: error: synchronized operations are valid only on objects of size 1, 2, 4, or 8
-    __atomic_fetch_add(ptr, 1, 0); // expected-error {{argument to atomic builtin of type '_BitInt' is not supported}}
-                       ^
-
-"Test_name.c", line 310: error: synchronized operations are valid only on objects of size 1, 2, 4, or 8
-    __sync_fetch_and_add(ptr, value); // expected-error {{atomic memory operand must have a power-of-two size}}
-                         ^
-
-"Test_name.c", line 312: error: synchronized operations are valid only on objects of size 1, 2, 4, or 8
-    __sync_nand_and_fetch(ptr, value); // expected-error {{atomic memory operand must have a power-of-two size}}
-                          ^
-
 "Test_name.c", line 322: error: function call requires one argument
     (void)__builtin_signbit(); // expected-error{{too few arguments to function call, expected 1, have 0}}
                            ^
@@ -343,4 +323,4 @@ fe_only -DTEST_NUMBER=1 --clang -e 200 --no_wrap_diagnostics --clang_version 999
   }
   ^
 
-43 errors detected in the compilation of "Test_name.c".
+38 errors detected in the compilation of "Test_name.c".

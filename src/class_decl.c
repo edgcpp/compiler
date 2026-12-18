@@ -20859,6 +20859,10 @@ be updated on return.  Any diagnostics are issued at the given position.
     if (templated_type) {
       max_size_allowed =
                   (unsigned long)(targ_sizeof_largest_integer*targ_char_bit);
+    } else if (is_bit_precise_integer_type(bit_field_type)) {
+      /* Not the size: a _BitInt can have padding bits. */
+      max_size_allowed =
+                (unsigned long)bit_precise_integer_width(bit_field_type);
     } else {
       max_size_allowed = (unsigned long)(bit_field_type->size*targ_char_bit);
     }  /* if */

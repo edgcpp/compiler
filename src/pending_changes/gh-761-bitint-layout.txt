@@ -1,0 +1,17 @@
+[GH #761]
+Size and alignment of _BitInt types
+
+The size of a _BitInt(N) type was ceil(N/8) bytes, and every _BitInt wider than
+64 bits was aligned to 16 bytes, which did not match the target ABI.  A
+_BitInt that fits in a long long now has the size and alignment of the
+smallest standard integer type that holds it; a wider one is aligned to, and
+sized in multiples of, the new target configuration macro
+TARG_ALIGNOF_WIDE_BIT_PRECISE_INTEGER (by default, the alignment of a long
+long field).  For example, on x86-64:
+
+  _Static_assert(sizeof(_BitInt(17)) == 4, "");   // Previously 3.
+  _Static_assert(_Alignof(_BitInt(65)) == 8, ""); // Previously 16.
+
+__has_unique_object_representations, the bit-field width limit, and
+compile-time __builtin_clzg and similar builtins now use the width of a
+_BitInt rather than its size.

@@ -194,6 +194,8 @@ additional target configuration will be added below.
 #endif /* HOST_ALIGNMENT_REQUIRED */
 #define TARG_JMP_BUF_NUM_ELEMENTS 39
 #define TARG_JMP_BUF_ELEMENT_INT_KIND ((an_integer_kind)ik_long_long)
+/* A _BitInt wider than 64 bits is aligned to 16 bytes (as for Arm64). */
+#define TARG_ALIGNOF_WIDE_BIT_PRECISE_INTEGER 16
 #elif TARG_SUPPORTS_RISCV64
 /* RISCV64. */
 #define TARG_HAS_SIGNED_CHARS FALSE
@@ -357,6 +359,7 @@ configurations can be created in the same manner.
 #define TARG_ALIGNOF_UNSIGNED_SHORT_ACCUM_linux_i686 2
 #define TARG_ALIGNOF_UNSIGNED_SHORT_FRACT_linux_i686 1
 #define TARG_ALIGNOF_VIRTUAL_FUNCTION_INFO_linux_i686 4
+#define TARG_ALIGNOF_WIDE_BIT_PRECISE_INTEGER_linux_i686 0
 #define TARG_ALL_POINTERS_SAME_SIZE_linux_i686 1
 #define TARG_BIT_FIELD_AFFECTS_UNION_ALIGNMENT_linux_i686 1
 #define TARG_BIT_FIELD_CONTAINER_SIZE_linux_i686 (-1)
@@ -527,6 +530,7 @@ configurations can be created in the same manner.
 #define TARG_ALIGNOF_UNSIGNED_SHORT_ACCUM_linux_x86_64 2
 #define TARG_ALIGNOF_UNSIGNED_SHORT_FRACT_linux_x86_64 1
 #define TARG_ALIGNOF_VIRTUAL_FUNCTION_INFO_linux_x86_64 8
+#define TARG_ALIGNOF_WIDE_BIT_PRECISE_INTEGER_linux_x86_64 0
 #define TARG_ALL_POINTERS_SAME_SIZE_linux_x86_64 1
 #define TARG_BIT_FIELD_AFFECTS_UNION_ALIGNMENT_linux_x86_64 1
 #define TARG_BIT_FIELD_CONTAINER_SIZE_linux_x86_64 (-1)
@@ -702,6 +706,7 @@ configurations can be created in the same manner.
 #define TARG_ALIGNOF_UNSIGNED_SHORT_ACCUM_linux_i686 2
 #define TARG_ALIGNOF_UNSIGNED_SHORT_FRACT_linux_i686 1
 #define TARG_ALIGNOF_VIRTUAL_FUNCTION_INFO_linux_i686 4
+#define TARG_ALIGNOF_WIDE_BIT_PRECISE_INTEGER_linux_i686 0
 #define TARG_ALL_POINTERS_SAME_SIZE_linux_i686 1
 #define TARG_BIT_FIELD_AFFECTS_UNION_ALIGNMENT_linux_i686 1
 #define TARG_BIT_FIELD_CONTAINER_SIZE_linux_i686 (-1)
@@ -867,6 +872,7 @@ configurations can be created in the same manner.
 #define TARG_ALIGNOF_UNSIGNED_SHORT_ACCUM_linux_x86_64 2
 #define TARG_ALIGNOF_UNSIGNED_SHORT_FRACT_linux_x86_64 1
 #define TARG_ALIGNOF_VIRTUAL_FUNCTION_INFO_linux_x86_64 8
+#define TARG_ALIGNOF_WIDE_BIT_PRECISE_INTEGER_linux_x86_64 0
 #define TARG_ALL_POINTERS_SAME_SIZE_linux_x86_64 1
 #define TARG_BIT_FIELD_AFFECTS_UNION_ALIGNMENT_linux_x86_64 1
 #define TARG_BIT_FIELD_CONTAINER_SIZE_linux_x86_64 (-1)

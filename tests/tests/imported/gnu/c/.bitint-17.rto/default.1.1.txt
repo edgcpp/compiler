@@ -27,25 +27,11 @@ fe_only -DTEST_NUMBER=1 --gnu_version=999999 -e 200 --no_wrap --no_wrap_diagnost
   static_assert (expr_has_type (s5.c + 1uwb, _BitInt(192)));
   ^
 
-"Test_name.c", line 39: error: static assertion failed
-  static_assert (sizeof (struct S3) == 9);
-  ^
-"Test_name.c", line 39: note: the final comparison was 17 == 9
-  static_assert (sizeof (struct S3) == 9);
-                                    ^
-
 "Test_name.c", line 40: error: static assertion failed
   static_assert (sizeof (struct S4) == 48);
   ^
 "Test_name.c", line 40: note: the final comparison was 64 == 48
   static_assert (sizeof (struct S4) == 48);
-                                    ^
-
-"Test_name.c", line 41: error: static assertion failed
-  static_assert (sizeof (struct S5) == 88);
-  ^
-"Test_name.c", line 41: note: the final comparison was 112 == 88
-  static_assert (sizeof (struct S5) == 88);
                                     ^
 
 "Test_name.c", line 46: error: static assertion failed
@@ -55,11 +41,4 @@ fe_only -DTEST_NUMBER=1 --gnu_version=999999 -e 200 --no_wrap --no_wrap_diagnost
   static_assert (alignof (struct S4) == 8);
                                      ^
 
-"Test_name.c", line 47: error: static assertion failed
-  static_assert (alignof (struct S5) == 8);
-  ^
-"Test_name.c", line 47: note: the final comparison was 16 == 8
-  static_assert (alignof (struct S5) == 8);
-                                     ^
-
-10 errors detected in the compilation of "Test_name.c".
+7 errors detected in the compilation of "Test_name.c".

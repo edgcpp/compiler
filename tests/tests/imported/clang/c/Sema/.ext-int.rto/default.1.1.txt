@@ -11,6 +11,10 @@ fe_only -DTEST_NUMBER=1 --clang -e 200 --no_wrap_diagnostics --clang_version 999
     b ? s32 : 0;
     ^
 
+"Test_name.c", line 17: error: invalid size for bit field
+    _BitInt(4) A : 8; // expected-error {{width of bit-field 'A' (8 bits) exceeds the width of its type (4 bits)}}
+                   ^
+
 "Test_name.c", line 53: error: static assertion failed with ""
     _Static_assert(EXPR_HAS_TYPE(x32_s + x_int, int), "");
     ^
@@ -95,4 +99,4 @@ fe_only -DTEST_NUMBER=1 --clang -e 200 --no_wrap_diagnostics --clang_version 999
     char c = 3;
          ^
 
-9 errors detected in the compilation of "Test_name.c".
+10 errors detected in the compilation of "Test_name.c".
