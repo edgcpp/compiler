@@ -3358,6 +3358,28 @@ a) and d.
 }  /* field_range_is_designated */
 
 
+static a_boolean field_is_in_anonymous_class(a_symbol_ptr  sym,
+                                             a_type_ptr    class_type)
+/*
+sym is the symbol found by looking up a designator in the class that encloses
+the anonymous class class_type.  Return TRUE if it is a field of class_type,
+directly or through a nested anonymous member.
+*/
+{
+  a_boolean  result = FALSE;
+
+  /* Walk up the anonymous objects that contain the designated field. */
+  while (sym != NULL && symbol_is(sym, sk_field) && !result) {
+    if (same_entities(parent_class_of(sym->variant.field.ptr), class_type)) {
+      result = TRUE;
+    } else {
+      sym = sym->variant.field.anonymous_parent_object;
+    }  /* if */
+  }  /* while */
+  return result;
+}  /* field_is_in_anonymous_class */
+
+
 static void aggr_init_field_designator(an_init_component_ptr  *p_icp,
                                        a_type_ptr             class_type,
                                        an_init_state          *is,
@@ -3431,6 +3453,21 @@ initialization. */
       }  /* if */
       is->init_error = TRUE;
       check_assertion(!C_mode());
+    } else if (!C_mode() &&
+               class_type->variant.class_struct_union
+                                         .is_nonstd_anonymous_union_type &&
+               !field_is_in_anonymous_class(sym, class_type)) {
+      /* The lookup in the enclosing class found a field that is not a member
+         of the anonymous struct being initialized:
+           struct S { union { struct { int x; }; }; int z; };
+           S s = {{{ .z = 7 }}};  // Error: z is not in the anonymous struct.
+         */
+      okay = FALSE;
+      if (!is->no_diagnostics) {
+        pos_stsy_error(ec_not_a_field, init_component_pos(icp),
+                       loc.symbol_header->identifier, symbol_for(class_type));
+      }  /* if */
+      is->init_error = TRUE;
     } else {
       a_type_ptr  anon_parent;
       a_symbol_ptr  saved_sym = sym;
@@ -3776,14 +3813,7 @@ the whole anonymous union, so this does not apply to unions.
     loc.symbol_header = icp->variant.designator.field_name;
     sym = class_qualified_id_lookup(&loc, is->class_to_look_in,
                                     IDL_NO_OPTIONS);
-    /* Walk up the anonymous objects that contain the designated field. */
-    while (sym != NULL && symbol_is(sym, sk_field) && !result) {
-      if (same_entities(parent_class_of(sym->variant.field.ptr), class_type)) {
-        result = TRUE;
-      } else {
-        sym = sym->variant.field.anonymous_parent_object;
-      }  /* if */
-    }  /* while */
+    result = field_is_in_anonymous_class(sym, class_type);
   }  /* if */
   return result;
 }  /* designator_continues_anonymous_struct */
@@ -3827,12 +3857,11 @@ issued if no more specific position is available.
     if (!class_type
                  ->variant.class_struct_union.is_nonstd_anonymous_union_type) {
       a_type_ptr  look_in = class_type;
-      /* When a C++ anonymous union is initialized without braces (i.e., by
-         way of a designator of one of its members), its members are looked
-         up in the enclosing class (as in aggr_init_field_designator), so
-         record that class.  With braces, designators inside the braces must
-         name members of the anonymous union itself. */
-      while (!C_mode() && !braced &&
+      /* The members of a C++ anonymous union are looked up in the enclosing
+         class (as in aggr_init_field_designator), so record that class.
+         aggr_init_field_designator checks that a field found there is a
+         member of the anonymous struct it initializes. */
+      while (!C_mode() &&
              class_type_supp(look_in)->anonymous_union_kind ==
                                          (an_anonymous_union_kind)auk_field) {
         look_in = parent_class_of(look_in);

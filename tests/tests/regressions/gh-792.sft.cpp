@@ -45,6 +45,16 @@ struct A {
   };
 };
 
+// The same anonymous struct, with braces around the anonymous union.
+// Previously the designators were reported as naming no field.
+struct B {
+  union {
+    struct { int x, y, z; };
+    char j;
+  };
+  int w;
+};
+
 template <typename T> T make() {
   T t = {.x = 1, .y = 2, .z = 4};
   return t;
@@ -78,6 +88,14 @@ int main() {
   {
     A a = {.x = 1, .y = 2, .z = 4};
     check(a.k == 0 && a.x == 1 && a.y == 2 && a.z == 4);
+  }
+  {
+    B b = {{.x = 1, .y = 2, .z = 4}};
+    check(b.x == 1 && b.y == 2 && b.z == 4 && b.w == 0);
+  }
+  {
+    B b = {{{.y = 2}}, 3};
+    check(b.x == 0 && b.y == 2 && b.z == 0 && b.w == 3);
   }
   {
     U u = make<U>();
