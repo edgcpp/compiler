@@ -8561,6 +8561,24 @@ recognized.
 #endif /* PRAGMA_WEAK_ALLOWED */
 #if GNU_EXTENSIONS_ALLOWED
 
+static a_boolean is_math_function_family_name(const char *name,
+                                              sizeof_t   name_len,
+                                              const char *base_name)
+/*
+Return TRUE if the function name given by name and name_len is base_name
+(e.g., "ceil") or base_name followed by an "f" or an "l" suffix (e.g., "ceilf"
+or "ceill").
+*/
+{
+  sizeof_t  base_len = strlen(base_name);
+
+  return (name_len == base_len ||
+          (name_len == base_len + 1 &&
+           (name[base_len] == 'f' || name[base_len] == 'l'))) &&
+         strncmp(name, base_name, base_len) == 0;
+}  /* is_math_function_family_name */
+
+
 static void check_implicit_routine_alias(a_decl_parse_state  *dps)
 /*
 GCC recognizes certain declarations as matching standard library functions
@@ -8599,15 +8617,18 @@ use of).
                /* Exclude routines with "alias" or "weakref" attributes. */
                find_decl_attribute(ak_alias, dps) == NULL &&
                find_decl_attribute(ak_weakref, dps) == NULL) {
-      sizeof_t name_len = strlen(rp->source_corresp.name);
-      if ((name_len == 6 && strcmp(rp->source_corresp.name, "strlen") == 0) ||
-          (name_len == 3 && strcmp(rp->source_corresp.name, "abs") == 0) ||
-          (name_len == 4 && strcmp(rp->source_corresp.name, "ceil") == 0)) {
+      const char *name = rp->source_corresp.name;
+      sizeof_t   name_len = strlen(name);
+      if ((name_len == 6 && strcmp(name, "strlen") == 0) ||
+          (name_len == 3 && strcmp(name, "abs") == 0) ||
+          is_math_function_family_name(name, name_len, "ceil") ||
+          is_math_function_family_name(name, name_len, "floor") ||
+          is_math_function_family_name(name, name_len, "log")) {
         /* Note that currently only certain GNU builtins are eligible to
            be aliases.  A more general mechanism to include all "secondary"
            builtins appears to be too lenient.  Also, the check above covers
-           the "family" of builtins (e.g., checking for "ceil" covers "ceilf"
-           and "ceill" as well). */
+           the "family" of the floating-point builtins (e.g., checking for
+           "ceil" covers "ceilf" and "ceill" as well). */
         a_symbol_locator  loc;
         a_symbol_ptr      bsym = NULL;
         name_len += 10;

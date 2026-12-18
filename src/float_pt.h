@@ -249,6 +249,16 @@ extern void fp_ceil(a_float_kind            kind,
                     an_internal_float_value *result,
                     a_boolean               *err);
 
+extern void fp_floor(a_float_kind            kind,
+                     an_internal_float_value *value,
+                     an_internal_float_value *result,
+                     a_boolean               *err);
+
+extern void fp_log(a_float_kind            kind,
+                   an_internal_float_value *value,
+                   an_internal_float_value *result,
+                   a_boolean               *err);
+
 #if C99_IL_EXTENSIONS_SUPPORTED
 extern void cx_add(a_float_kind              kind,
                    an_internal_complex_value *value_1,
