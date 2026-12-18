@@ -2154,6 +2154,30 @@ module output file.
 }  /* get_field_initializer_for_module_write */
 
 
+void save_variable_initializer_for_module_write(
+                                         a_variable_ptr             vp,
+                                         const a_shared_token_cache &token)
+/*
+Save the tokens composing the initializer of the given variable for use writing
+a module output file.
+*/
+{
+  entity_to_initializer_tokens->map(make_tagged_ptr(vp), token);
+}  /* save_variable_initializer_for_module_write */
+
+
+a_shared_token_cache get_variable_initializer_for_module_write(
+                                                    a_variable_ptr vp)
+/*
+Get the tokens composing the initializer of the given variable for use writing
+a module output file.  Returns a null cache if no initializer was saved for
+the given variable.
+*/
+{
+  return entity_to_initializer_tokens->get(make_tagged_ptr(vp));
+}  /* get_variable_initializer_for_module_write */
+
+
 #if DEBUG
 
 void db_mep_stack()
