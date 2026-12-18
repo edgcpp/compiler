@@ -1,0 +1,23 @@
+[GH #758]
+Microsoft compatibility: __builtin_zero_non_value_bits on arrays and typedefs
+
+In Microsoft emulation mode, passing a pointer to an array of scalars or
+unions to __builtin_zero_non_value_bits could cause an internal error.  The
+call now evaluates its argument without clearing any padding.
+
+The built-in now clears padding in typedef'd structs and arrays of structs
+just as it does for the underlying types, and also handles class types and
+arrays of class types.  For example, with --ms_c++17 --microsoft_version 1950:
+
+  struct S { char c; int i; };
+  typedef S A[2];
+  void f(A* p) {
+    __builtin_zero_non_value_bits(p);  // Previously left padding unchanged.
+  }
+
+The built-in also now clears padding in nested struct and array members
+without overwriting member values when an alignment gap precedes the member,
+and handles [[no_unique_address]] members whose tail padding is reused by
+subsequent members without an internal error or overwriting those members.
+It also clears padding around bit-fields without changing the values of
+named bit-fields.
