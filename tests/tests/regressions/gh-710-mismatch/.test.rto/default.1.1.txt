@@ -1,0 +1,25 @@
+fe_only -DTEST_NUMBER=1 --c++17 --multi_trans_unit Test_name.c tu-2.C tu-3.C
+"tu-3.C", line 2: warning: deduction guide "(const char *)->S<int>" has the same parameters as a deduction guide in another translation unit, but deduces a different type
+            the other declaration is at line 15 of "Test_name.c"
+  S(const char *) -> S<int>;
+  ^
+          detected during compilation of secondary translation unit "tu-3.C"
+
+"tu-3.C", line 4: warning: deduction guide "(int)->S<int>" has the same parameters as a deduction guide in another translation unit, but only one of them is explicit
+            the other declaration is at line 17 of "Test_name.c"
+  S(int) -> S<int>;
+  ^
+          detected during compilation of secondary translation unit "tu-3.C"
+
+"tu-3.C", line 3: warning: deduction guide "(U, int)->S<U *>" has the same parameters as a deduction guide in another translation unit, but deduces a different type
+            the other declaration is at line 16 of "Test_name.c"
+  template<typename U> S(U, int) -> S<U *>;
+                       ^
+          detected during compilation of secondary translation unit "tu-3.C"
+
+"tu-3.C", line 5: warning: deduction guide "(T, T, T)->S<T>" has the same parameters as a deduction guide in another translation unit, but only one of them is explicit
+            the other declaration is at line 18 of "Test_name.c"
+  template<typename T> S(T, T, T) -> S<T>;
+                       ^
+          detected during compilation of secondary translation unit "tu-3.C"
+
