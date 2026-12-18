@@ -4235,6 +4235,28 @@ typedef struct a_dynamic_init {
 			   as the argument for a reference parameter of a
 			   constexpr function.  Short-term use in the front end
 			   only. */
+  a_bit_field	includes_struct_binding_inits:1;
+			/* TRUE if this entry initializes the container
+			   variable of a structured binding declaration of a
+			   tuple-like type, and the initializations of the
+			   bindings are part of this initialization: After the
+			   container is initialized, the dynamic
+			   initializations of the binding variables (in the
+			   order of the container's bindings list) are done
+			   before init_expr_lifetime (if any) ends.  So the
+			   temporaries of the declaration are destroyed after
+			   the bindings are initialized (CWG 2867).  A
+			   binding's dynamic initialization either puts its
+			   temporaries in this entry's init_expr_lifetime, or
+			   has an init_expr_lifetime of its own, which is then
+			   a child of this entry's init_expr_lifetime (GNU
+			   mode, in which each binding's temporaries are
+			   destroyed after its initialization).  The bindings'
+			   initializations have no stmk_init statements and
+			   are not on a file-scope dynamic_inits list.  This
+			   is not done for a function-local static or
+			   thread-local declaration, in which the container
+			   and each binding have guards of their own. */
 #if BACK_END_IS_CP_GEN_BE
   a_bit_field	suppress_init_list_arg_braces:1;
 			/* TRUE for a dynamic init for which

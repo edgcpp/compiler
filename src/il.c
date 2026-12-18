@@ -29473,10 +29473,16 @@ entry is needed.)
        tree. */
   } else {
     /* Ordinarily, an object lifetime cannot be the child of a lifetime for a
-       temporary.  The one exception is a lifetime embedded in a GNU statement
-       expression. */
+       temporary.  The exceptions are a lifetime embedded in a GNU statement
+       expression, and the lifetime of the temporaries of a structured
+       binding's initializer, which can be nested in that of the container's
+       initializer (see includes_struct_binding_inits in il_def.h). */
     check_assertion_str2(curr_object_lifetime->kind != olk_expr_temporary ||
-                         (gpp_mode && entity_kind == iek_scope),
+                         (gpp_mode && entity_kind == iek_scope) ||
+                         (curr_object_lifetime->entity.kind ==
+                                                          iek_dynamic_init &&
+                          ((a_dynamic_init_ptr)curr_object_lifetime->
+                             entity.ptr)->includes_struct_binding_inits),
                          "push_or_repush_object_lifetime:",
                          "pushing on top of olk_expr_temporary not allowed");
     /* Link the new entry into the object lifetime tree. */

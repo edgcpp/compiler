@@ -584,6 +584,13 @@ typedef struct an_init_state {
 			   full expressions.  E.g., in "T x = { f() };", "f()"
 			   should be treated as a full expression, but in
 			   "g({ f() })" it should not. */
+  a_bit_field	temps_in_curr_object_lifetime:1;
+			/* TRUE if the initializer is a full expression whose
+			   temporaries belong to the current object lifetime
+			   rather than to a lifetime of its own (e.g., the
+			   initializer of a binding of a structured binding
+			   declaration, whose temporaries are destroyed with
+			   those of the container's initializer). */
   a_bit_field	variable_size_array:1;
 			/* TRUE for an initializer for a variable-size array
 			   new-expression (e.g., "new int[n]{1, 2}"). */
@@ -1629,7 +1636,8 @@ extern a_type_ptr tuple_like_element_binding_type(
 
 extern a_type_ptr decltype_for_struct_binding(a_variable_ptr  vp);
 
-extern void define_struct_bindings(a_decl_parse_state  *dps);
+extern void define_struct_bindings(a_decl_parse_state  *dps,
+                                   a_boolean           in_declaration);
 
 extern void start_secondary_declarator(a_decl_parse_state  *ps);
 

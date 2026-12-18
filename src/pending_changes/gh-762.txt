@@ -1,0 +1,64 @@
+[GH #762]
+Lifetime of temporaries in tuple-like structured bindings (IL CHANGE)
+
+Under CWG 2867, the temporaries created in the initializer of a structured
+binding declaration that uses std::tuple_size and get persist until the
+bindings have been initialized, i.e., until the end of the declaration.
+Previously, they were destroyed before the calls of get.  For example,
+with --c++20:
+
+  #include <utility>
+  struct T { ~T(); };
+  struct P { template<std::size_t I> int get() const; };
+  template<> struct std::tuple_size<P> { static const int value = 2; };
+  template<std::size_t I> struct std::tuple_element<I, P> {
+    using type = int;
+  };
+  P make(const T &);
+  void f() {
+    auto [x, y] = make(T{});  // Previously, ~T was called before the get
+                              // calls; now it is called after them.
+  }
+
+That is now fixed (i.e., the resolution for CWG 2867 is implemented).
+
+In GCC emulation mode with --gnu_version=150000 or higher, the temporaries of
+the container's initializer persist until the end of the declaration, but
+those of each binding's initializer are destroyed after that binding is
+initialized, as GCC 15 does.  In Clang and Microsoft emulation modes, and in
+GCC emulation mode with lower GCC versions, the temporaries of the container's
+initializer are destroyed before the bindings are initialized, as those
+compilers do.
+
+A function-local static or thread_local structured binding declaration is not
+affected: in all modes, the temporaries of the container's initializer are
+still destroyed before the bindings are initialized (unlike GCC 15, which
+does that after the bindings are initialized here too).  The container and
+each binding are initialized once, under separate guards.
+
+Also, if the initialization of a binding of such a declaration exited with an
+exception, std::terminate was called the next time the declaration was
+executed, instead of initializing the binding then.  That is now fixed too.
+For example, with the declarations above:
+
+  bool fail = true;
+  template<> int P::get<1>() const { if (fail) throw 0; return 1; }
+  void g() {
+    static auto [x, y] = make(T{});
+  }
+  int main() {
+    try { g(); } catch (int) {}  // The call get<1>() throws.
+    fail = false;
+    g();  // Previously, std::terminate was called here; now get<1>() is
+  }       // called again (and the container and x are not initialized
+          // again).
+
+This is an IL CHANGE: When the bindings are initialized as part of the
+container's initialization, the container's dynamic initialization has the
+new includes_struct_binding_inits flag set (see il_def.h), and the bindings'
+dynamic initializations no longer have stmk_init statements (nor, at namespace
+scope, entries in the dynamic_inits list).  A back end that processes
+unlowered IL must then do the bindings' dynamic initializations itself, in the
+order of the container's bindings list, after the container's initialization
+and before the end of its init_expr_lifetime.  IL lowering does this, so back
+ends that process lowered IL are not affected.

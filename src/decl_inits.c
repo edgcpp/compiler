@@ -333,7 +333,8 @@ static void gen_dynamic_initialization(
                                                         *local_static_var_init,
                                   a_source_position     *source_pos,
                                   a_decl_pos_block_ptr  decl_pos_block,
-                                  a_statement_ptr       *p_init_stmt)
+                                  a_statement_ptr       *p_init_stmt,
+                                  a_boolean             in_container_init)
 /*
 Generate a dynamic initialization of the variable vp based on the
 dynamic init entry pointed to by dip.  Except for a dynamic
@@ -347,7 +348,11 @@ is non-NULL, *p_init_stmt is set to point to the stmk_init statement
 created, or NULL it there is none.  decl_pos_block is non-NULL, if the
 dynamic initialization corresponds to an actual initializer in the
 source; in that case, it points to position information that should be
-recorded in the stmk_init statement.
+recorded in the stmk_init statement.  in_container_init is TRUE if vp is a
+structured binding whose initialization is part of the initialization of its
+container (see includes_struct_binding_inits in il_def.h): No stmk_init
+statement is created then, and a file-scope initialization is not added to
+the dynamic_inits list.
 */
 {
   a_statement_ptr          init_stmt;
@@ -429,8 +434,9 @@ recorded in the stmk_init statement.
        no associated stmk_init statement, so attach the dynamic initialization
        entry to the scope list.  Be careful not to insert IL that depends on
        template parameters though (unless that is configured for). */
-    if (prototype_instantiations_in_il ||
-        !scope_stack[depth_scope_stack].in_prototype_instantiation) {
+    if (!in_container_init &&
+        (prototype_instantiations_in_il ||
+         !scope_stack[depth_scope_stack].in_prototype_instantiation)) {
       add_to_dynamic_inits_list(dip);
     }  /* if */
   }  /* if */
@@ -443,7 +449,7 @@ recorded in the stmk_init statement.
     record_end_of_lifetime_destruction(dip, static_lifetime,
                                        /*block_lifetime=*/TRUE);
   }  /* if */
-  if (!at_file_scope && !in_coroutine_desc_init &&
+  if (!at_file_scope && !in_coroutine_desc_init && !in_container_init &&
       ssep->kind != (a_scope_kind)sck_condition) {
     /* Build the initialization statement and add it to the statement block.
        This must be done after record_end_of_lifetime_destruction is called.
@@ -6337,7 +6343,8 @@ returned set to TRUE.
       /* Generate a dynamic initialization entry, attach it to the variable,
          and generate an stmk_init statement. */
       gen_dynamic_initialization(vp, init_dip, &local_static_var_init,
-                                 source_pos, decl_pos_block, &init_stmt);
+                                 source_pos, decl_pos_block, &init_stmt,
+                                 /*in_container_init=*/FALSE);
 #if MICROSOFT_EXTENSIONS_ALLOWED && DO_IL_LOWERING
 #if LOWER_MICROSOFT_NONCONSTANT_AGGREGATE
       /* Note that if microsoft_mode and C_mode() are TRUE, *vp may be an
@@ -6493,24 +6500,43 @@ returned set to TRUE.
 }  /* initializer */
 
 
-void record_struct_binding_expr_for_tuple_element(a_variable_ptr     binding,
-                                                  an_init_component  *icp)
+void record_struct_binding_expr_for_tuple_element(
+                                          a_variable_ptr     binding,
+                                          an_init_component  *icp,
+                                          a_boolean          in_container_init,
+                                          a_boolean          group_temps)
 /*
 Process the initializer (icp) for a given binding to an element of a tuple-like
-type.
+type.  If in_container_init is TRUE, the initialization is part of the
+initialization of the container (see includes_struct_binding_inits in
+il_def.h).  If group_temps is also TRUE, the temporaries of the initializer
+belong to the current object lifetime (that of the container's initializer)
+instead of a lifetime of their own.
 */
 {
-  a_decl_parse_state  dps;
-  an_init_state       *is = &dps.init_state;
+  a_decl_parse_state                dps;
+  an_init_state                     *is = &dps.init_state;
+  an_object_lifetime_ptr            local_static_lifetime = NULL;
+  a_local_static_variable_init_ptr  local_static_var_init = NULL;
 
   init_decl_parse_state(&dps);
   check_assertion(binding != NULL);
+  if (exceptions_enabled &&
+      var_has_static_or_thread_storage_duration(binding) &&
+      binding->source_corresp.is_local_to_function) {
+    /* As for other local static variables, push a block lifetime around the
+       initialization, so that the guard is reset if it throws. */
+    push_object_lifetime((an_il_entry_kind)iek_none, (char *)NULL,
+                         (an_object_lifetime_kind)olk_block);
+    local_static_lifetime = curr_object_lifetime;
+  }  /* if */
   dps.sym = symbol_for(binding);
   dps.start_pos = binding->source_corresp.decl_position;
   dps.declarator_pos = binding->source_corresp.decl_position;
   dps.declared_type = binding->type;
   dps.type = binding->type;
   is->elements_are_full_expressions = TRUE;
+  is->temps_in_curr_object_lifetime = group_temps;
   if (var_has_static_or_thread_storage_duration(binding)) {
     is->static_lifetime_init = TRUE;
   }  /* if */
@@ -6534,11 +6560,15 @@ type.
   if (is->init_dip != NULL) {
     /* Tie the initialization to the variable and generate an stmk_init
        statement if needed. */
-    a_local_static_variable_init_ptr  local_static_var_init = NULL;
     gen_dynamic_initialization(binding, is->init_dip, &local_static_var_init,
                                &binding->source_corresp.decl_position,
                                (a_decl_pos_block_ptr)NULL,
-                               (a_statement_ptr *)NULL);
+                               (a_statement_ptr *)NULL, in_container_init);
+  }  /* if */
+  if (local_static_lifetime != NULL) {
+    pop_object_lifetime_for_local_static_init(local_static_lifetime,
+                                              local_static_var_init,
+                                              is->init_error);
   }  /* if */
 }  /* record_struct_binding_expr_for_tuple_element */
 
@@ -7469,7 +7499,8 @@ FALSE is returned) for non-class objects.
         /* Attach the dynamic init entry to the variable. */
         gen_dynamic_initialization(var, init_dip, &local_static_var_init,
                                    err_pos, (a_decl_pos_block_ptr)NULL,
-                                   (a_statement_ptr *)NULL);
+                                   (a_statement_ptr *)NULL,
+                                   /*in_container_init=*/FALSE);
 #if DEBUG
         if (debug_level >= 3 || db_flag_is_set("dump_init")) {
           db_variable(var);
@@ -7501,7 +7532,8 @@ FALSE is returned) for non-class objects.
       init_dip = alloc_dynamic_init((a_dynamic_init_kind)dik_none);
       gen_dynamic_initialization(var, init_dip, &local_static_var_init,
                                  err_pos, (a_decl_pos_block_ptr)NULL,
-                                 (a_statement_ptr *)NULL);
+                                 (a_statement_ptr *)NULL,
+                                 /*in_container_init=*/FALSE);
 #if DEBUG
       if (debug_level >= 3 || db_flag_is_set("dump_init")) {
         fputs("Default-initialized VLA: ", f_debug);
