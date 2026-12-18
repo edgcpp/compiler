@@ -1308,13 +1308,9 @@ memory regions, to avoid the need to write each region at a file offset
 that is a multiple of the host page size.
 */
 {
-  int		i;
-
-  for (i = 0; i < num_of_mem_alloc_history_entries; ++i) {
-    a_mem_alloc_history_ptr	mahp = &mem_alloc_history[i];
-    (void)seek_to_page_alignment(f_pch_output);
-    fwrite_with_check(mahp->addr, mahp->size, f_pch_output);
-  }  /* for */
+  if (!write_mapped_mem_blocks(f_pch_output)) {
+    pch_write_error();
+  }  /* if */
 }  /* write_memory_used_for_memory_regions */
 
 #else /* !USE_MMAP_FOR_MEMORY_REGIONS */

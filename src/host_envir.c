@@ -17,6 +17,7 @@ This version for UNIX, MS-DOS, VAX/VMS, and Windows NT.
 
 /* Header files common to all files. */
 #include "fe_common.h"
+#include "direct_allocator.h"
 
 #ifdef PCH_PRAGMA_GUARD
 /* Mark the end of the sequence of headers subject to precompiled header
@@ -232,6 +233,22 @@ error -- unknown MS-DOS compiler.
 #endif /* __MSC__ */
 #endif /* __TURBOC__ */
 #endif /* __MICROSOFT_OS__ */
+
+#if ADDRESS_SANITIZER_IN_USE
+#include <sanitizer/asan_interface.h>
+/* LeakSanitizer does not look for pointers in memory obtained directly from
+   the host's mapping routines, so such memory is registered with it as "root
+   regions" that it does scan (when its interface is available). */
+#if defined(__has_include)
+#if __has_include(<sanitizer/lsan_interface.h>)
+#include <sanitizer/lsan_interface.h>
+#define REGISTER_LSAN_ROOT_REGIONS TRUE
+#endif /* __has_include(<sanitizer/lsan_interface.h>) */
+#endif /* defined(__has_include) */
+#ifndef REGISTER_LSAN_ROOT_REGIONS
+#define REGISTER_LSAN_ROOT_REGIONS FALSE
+#endif /* ifndef REGISTER_LSAN_ROOT_REGIONS */
+#endif /* ADDRESS_SANITIZER_IN_USE */
 
 /* Conditionally open the "edg" namespace. */
 BEGIN_EDG_NAMESPACE
@@ -3887,34 +3904,13 @@ the string returned that describes the error.
 
 an_mmap_handle open_memory_region_tmp_file()
 /*
-Open a temporary file to be used for allocation of file mapped
-memory for IL memory blocks.
+Return the handle of the file to be used for allocation of file mapped memory
+for IL memory blocks.  No file is needed on Windows: the memory is mapped
+from sections backed by the paging file (see map_memory_region_file), so NULL
+is returned.
 */
 {
-  an_mmap_handle file;
-
-  db_enter(3, "open_memory_region_tmp_file");
-  /* Resolve the temporary directory if not already resolved (temp_dir). */
-  resolve_temp_dir();
-
-  a_temp_file_name_buffer file_name = get_win32_temp_file_name();
-  if (file_name.is_empty()) {
-    catastrophe(ec_cannot_build_temp_file_name);
-  }  /* if */
-  file = CreateFile_interface(
-                           file_name.as_temp_characters(),
-                           GENERIC_READ | GENERIC_WRITE,
-                           /*fdwShareMode=*/0, (LPSECURITY_ATTRIBUTES)NULL,
-                           CREATE_ALWAYS,
-                           FILE_ATTRIBUTE_TEMPORARY |
-                                                  FILE_FLAG_DELETE_ON_CLOSE,
-                           (HANDLE)NULL);
-  if (file == INVALID_HANDLE_VALUE) {
-    str_GetLastError_catastrophe(ec_cannot_open_temp_file_reason,
-                                 file_name.as_temp_characters());
-  }  /* if */
-  db_exit();
-  return file;
+  return (an_mmap_handle)NULL;
 }  /* open_memory_region_tmp_file */
 
 #if MAKE_FRONT_END_CALLABLE
@@ -3981,24 +3977,28 @@ Close the mapped input file and the associated map object.
 }  /* close_mapped_input_file */
 
 
-a_void_ptr map_memory_region_file(an_mmap_handle handle,
-                                  void           *base_addr,
-                                  sizeof_t       curr_size,
-                                  sizeof_t       incremental_size,
-                                  sizeof_t       file_offset)
+a_void_ptr map_memory_region_file(ARG_UNUSED an_mmap_handle handle,
+                                  void                      *base_addr,
+                                  sizeof_t                  curr_size,
+                                  sizeof_t                  incremental_size,
+                                  ARG_UNUSED sizeof_t       file_offset)
 /*
-Expand the memory region file represented by the given handle.  This routine
-assumes that curr_size bytes have already been allocated and mapped starting at
-base_addr, and that incremental_size bytes should be added.  If base_addr is
-NULL, the memory region mapped will be picked by the system; otherwise, the
-memory mapped region starts at base_addr.  incremental_size must be a multiple
-of the host allocation granularity.
+Map memory for memory regions.  This routine assumes that curr_size bytes have
+already been allocated and mapped starting at base_addr, and that
+incremental_size bytes should be added.  If base_addr is NULL, the memory
+region mapped will be picked by the system; otherwise, the memory mapped region
+starts at base_addr.  incremental_size must be a multiple of the host
+allocation granularity.  Return the address of the mapping, or NULL if it
+could not be created.
+
+The memory is a view of a new section backed by the paging file (the Windows
+counterpart of an anonymous mapping), so handle and file_offset are unused.
+Unlike a view of a data file, such memory can be released with MEM_RESET (see
+release_mapped_memory), and is never written to a file.
 */
 {
   a_void_ptr	addr = NULL;
-  LARGE_INTEGER	file_pos;
-  LARGE_INTEGER	large_file_offset;
-  DWORD		bytes_written;
+  LARGE_INTEGER	large_size;
   HANDLE	f_map;
 #if DEBUG
   const char*	failed_system_call = NULL;
@@ -4007,84 +4007,53 @@ of the host allocation granularity.
               (a_void_ptr)((char*)base_addr + curr_size) : NULL;
 
   db_enter(4, "map_memory_region_file");
-  file_pos.QuadPart = file_offset + incremental_size;
-  /* The file must be large enough to contain the mapped area. */
-  if (SetFilePointerEx(handle, file_pos,
-                       (PLARGE_INTEGER)NULL, FILE_BEGIN)) {
-    /* Write a character at the last allocated position. */
-    if (WriteFile(handle, &file_pos, 1, &bytes_written,
-                  (LPOVERLAPPED)NULL)) {
-      f_map = CreateFileMapping(handle,
-                                (LPSECURITY_ATTRIBUTES)NULL,
-                                PAGE_READWRITE, (DWORD)0, (DWORD)0,
-                                (LPTSTR)NULL);
-      if (f_map != INVALID_HANDLE_VALUE) {
-        large_file_offset.QuadPart = file_offset;
-        if (map_address != NULL) {
-          addr = MapViewOfFileEx(f_map, FILE_MAP_WRITE,
-                                 large_file_offset.HighPart,
-                                 large_file_offset.LowPart, incremental_size,
-                                 map_address);
+  large_size.QuadPart = (LONGLONG)incremental_size;
+  f_map = CreateFileMapping(INVALID_HANDLE_VALUE,
+                            (LPSECURITY_ATTRIBUTES)NULL, PAGE_READWRITE,
+                            (DWORD)large_size.HighPart, large_size.LowPart,
+                            (LPTSTR)NULL);
+  if (f_map != NULL) {
+    /* MapViewOfFileEx picks the address when map_address is NULL. */
+    addr = MapViewOfFileEx(f_map, FILE_MAP_WRITE, (DWORD)0, (DWORD)0,
+                           (SIZE_T)incremental_size, map_address);
 #if DEBUG
-          if (addr == NULL) {
-            failed_system_call = "MapViewOfFileEx";
-          }  /* if */
+    if (addr == NULL) {
+      failed_system_call = "MapViewOfFileEx";
+    }  /* if */
 #endif /* DEBUG */
-        } else {
-          addr = MapViewOfFile(f_map, FILE_MAP_WRITE,
-                               large_file_offset.HighPart,
-                               large_file_offset.LowPart,
-                               incremental_size);
+    /* The view keeps the section alive, so the handle for the section is
+       not needed after the view is obtained above. */
+    if (!CloseHandle(f_map)) {
 #if DEBUG
-          if (addr == NULL) {
-            failed_system_call = "MapViewOfFile";
-          }  /* if */
-#endif /* DEBUG */
-        }  /* if */
-        /* The handle for mapping is not needed after the view is obtained
-           above. */
-        if (!CloseHandle(f_map)) {
-#if DEBUG
-          if (failed_system_call == NULL) {
-            failed_system_call = "CloseHandle";
-          }  /* if */
-#endif /* DEBUG */
-        }  /* if */
-#if DEBUG
-      } else {
-        failed_system_call = "CreateFileMapping";
-#endif /* DEBUG */
+      if (failed_system_call == NULL) {
+        failed_system_call = "CloseHandle";
       }  /* if */
-#if DEBUG
-      if (db_flag_is_set("mmap") || debug_level >= 4) {
-        fprintf(f_debug,
-                "map_memory_region_file: allocated %lu bytes of mmap memory "
-                "at %p\n",
-                (unsigned long)incremental_size, addr);
-        if (map_address != NULL) {
-          fprintf(f_debug, "  requested address was: %p\n", map_address);
-        }  /* if */
-      }  /* if */
-#endif /* DEBUG */
-#if DEBUG
-    } else {
-      failed_system_call = "WriteFile";
 #endif /* DEBUG */
     }  /* if */
 #if DEBUG
   } else {
-    failed_system_call = "SetFilePointerEx";
+    failed_system_call = "CreateFileMapping";
 #endif /* DEBUG */
   }  /* if */
 #if DEBUG
+  if (addr != NULL &&
+      (db_flag_is_set("mmap") || debug_level >= 4)) {
+    fprintf(f_debug,
+            "map_memory_region_file: allocated %lu bytes of mmap memory "
+            "at %p\n",
+            (unsigned long)incremental_size, addr);
+    if (map_address != NULL) {
+      fprintf(f_debug, "  requested address was: %p\n", map_address);
+    }  /* if */
+  }  /* if */
   if (failed_system_call != NULL && db_flag_is_set("mmap")) {
     DWORD err_code = GetLastError();
     if (map_address != NULL) {
-      fprintf(f_error, "map_memory_region_file(0x%Ix, 0x%Ix, 0x%Ix) at %p:",
-              curr_size, incremental_size, file_offset, map_address);
+      fprintf(f_error, "map_memory_region_file(0x%Ix, 0x%Ix) at %p:",
+              curr_size, incremental_size, map_address);
     } else {
-      fprintf(f_error, "map_memory_region_file(0x%Ix, 0x%Ix, 0x%Ix):",
-              curr_size, incremental_size, file_offset);
+      fprintf(f_error, "map_memory_region_file(0x%Ix, 0x%Ix):",
+              curr_size, incremental_size);
     }  /* if */
     fprintf(f_error, " %s() failed with error code %d\n",
             failed_system_call, err_code);
@@ -4349,6 +4318,136 @@ carefully chosen.
   return addr;
 }  /* mmap_posix */
 
+/*
+ADVISE_HUGE_PAGES is TRUE if anonymous mappings for memory regions should be
+aligned on a huge page boundary and the kernel can be asked (with madvise) to
+back them with transparent huge pages.
+
+Both steps matter.  The kernel uses a huge page only for a part of a mapping
+that is aligned on a huge page boundary and that lies entirely within the
+mapping, and mmap only guarantees page alignment, so an unaligned mapping
+would leave the memory on either side of its aligned parts backed by normal
+pages.  The madvise call is what gets huge pages at all on systems whose
+transparent huge pages are enabled only for memory that asks for them (the
+usual setting); the kernel still backs each aligned part separately, using
+normal pages for any part for which no huge page is available.
+*/
+#if USE_HUGE_PAGES_FOR_MEMORY_REGIONS && MMAP_ANONYMOUS_FLAG && \
+    defined(MADV_HUGEPAGE)
+#define ADVISE_HUGE_PAGES TRUE
+#else /* !(USE_HUGE_PAGES_FOR_MEMORY_REGIONS && MMAP_ANONYMOUS_FLAG && ...) */
+#define ADVISE_HUGE_PAGES FALSE
+#endif /* USE_HUGE_PAGES_FOR_MEMORY_REGIONS && MMAP_ANONYMOUS_FLAG && ... */
+
+#if ADVISE_HUGE_PAGES
+
+STATIC_THREAD a_boolean
+		huge_page_size_determined;
+			/* TRUE once huge_page_size has been determined. */
+STATIC_THREAD sizeof_t
+		huge_page_size;
+			/* The size of a transparent huge page, or zero if
+			   transparent huge pages are not available. */
+
+
+static a_boolean transparent_huge_pages_enabled()
+/*
+Return TRUE if the system's transparent huge page setting allows huge pages
+to be used (for all memory, or for memory that asks for them with madvise).
+*/
+{
+  /* The buffer for the setting is allocated rather than put on the stack
+     because this routine is called when a memory block is allocated, which
+     may happen at any depth of the front end's recursion.  The direct
+     allocator is used because the front end allocator would allocate a
+     memory block, i.e., it would call this routine again. */
+  Dyn_array<char, Direct_allocator>
+            setting(100, '\0');
+  FILE      *f;
+  a_boolean enabled = FALSE;
+
+  f = fopen("/sys/kernel/mm/transparent_hugepage/enabled", "r");
+  if (f != NULL) {
+    /* The setting lists the possible values, with the selected one in
+       brackets. */
+    enabled = fgets(setting.begin(), (int)setting.length(), f) != NULL &&
+              strstr(setting.begin(), "[never]") == NULL;
+    (void)fclose(f);
+  }  /* if */
+  return enabled;
+}  /* transparent_huge_pages_enabled */
+
+
+static sizeof_t read_thp_pmd_size()
+/*
+Return the size of a transparent huge page as reported by the system, or zero
+if it is not reported or is not a power of two that is a multiple of the host
+page size.
+*/
+{
+  FILE          *f;
+  unsigned long size = 0;
+  sizeof_t      result = 0;
+
+  f = fopen("/sys/kernel/mm/transparent_hugepage/hpage_pmd_size", "r");
+  if (f != NULL) {
+    if (fscanf(f, "%lu", &size) == 1 && size != 0 &&
+        (size & (size - 1)) == 0 && size % get_page_size() == 0) {
+      result = (sizeof_t)size;
+    }  /* if */
+    (void)fclose(f);
+  }  /* if */
+  return result;
+}  /* read_thp_pmd_size */
+
+
+static INLINE sizeof_t get_huge_page_size()
+/*
+Return the size of a transparent huge page, or zero if transparent huge pages
+are not available or have been disabled on this system.
+*/
+{
+  if (!huge_page_size_determined) {
+    huge_page_size_determined = TRUE;
+    huge_page_size = transparent_huge_pages_enabled() ? read_thp_pmd_size()
+                                                      : (sizeof_t)0;
+  }  /* if */
+  return huge_page_size;
+}  /* get_huge_page_size */
+
+
+static caddr_t mmap_anonymous_aligned(sizeof_t size,
+                                      sizeof_t alignment)
+/*
+Create an anonymous mapping of size bytes at a system-chosen address that is a
+multiple of alignment (a power of two that is a multiple of the page size).
+Return the address of the mapping, or NULL if it could not be created.
+*/
+{
+  caddr_t result = NULL;
+  caddr_t map_start, map_end, aligned_end;
+
+  /* mmap only guarantees page alignment, so map an extra alignment's worth of
+     memory and unmap the excess on either side of the aligned part. */
+  map_start = mmap_posix((a_void_ptr)NULL, size + alignment,
+                         PROT_WRITE | PROT_READ,
+                         an_mmap_source::for_anonymous());
+  if (map_start != NULL) {
+    map_end = map_start + size + alignment;
+    result = (caddr_t)(((uintptr_t)map_start + alignment - 1) &
+                       ~(uintptr_t)(alignment - 1));
+    aligned_end = result + size;
+    if (result != map_start) {
+      (void)munmap(map_start, (size_t)(result - map_start));
+    }  /* if */
+    if (aligned_end != map_end) {
+      (void)munmap(aligned_end, (size_t)(map_end - aligned_end));
+    }  /* if */
+  }  /* if */
+  return result;
+}  /* mmap_anonymous_aligned */
+
+#endif /* ADVISE_HUGE_PAGES */
 
 a_void_ptr map_memory_region_file(ARG_UNUSED an_mmap_handle handle,
                                   void                      *base_addr,
@@ -4362,17 +4461,43 @@ base_addr, and that incremental_size bytes should be added.  If base_addr is
 NULL, the memory region mapped will be picked by the system; otherwise, the
 memory mapped region starts at base_addr.  incremental_size must be a multiple
 of the host page size.  Anonymous mappings are used when available; in that
-case, handle and file_offset are unused.
+case, handle and file_offset are unused.  When huge pages are used for memory
+regions, a mapping that is at least as large as a huge page is aligned on a
+huge page boundary (if the system picks the address), and the kernel is asked
+to back it with transparent huge pages.
 */
 {
   caddr_t    addr = NULL;
   a_void_ptr map_address = (base_addr != NULL) ?
            (a_void_ptr)((char*)base_addr + curr_size) : NULL;
+#if ADVISE_HUGE_PAGES
+  sizeof_t   hp_size;
+#endif /* ADVISE_HUGE_PAGES */
 
   db_enter(4, "map_memory_region_file");
 #if MMAP_ANONYMOUS_FLAG
-  addr = mmap_posix(map_address, incremental_size, PROT_WRITE | PROT_READ,
-                    an_mmap_source::for_anonymous());
+#if ADVISE_HUGE_PAGES
+  hp_size = get_huge_page_size();
+  if (incremental_size < hp_size) {
+    /* The mapping is too small to use huge pages. */
+    hp_size = 0;
+  }  /* if */
+  if (map_address == NULL && hp_size != 0) {
+    addr = mmap_anonymous_aligned(incremental_size, hp_size);
+  } else
+#endif /* ADVISE_HUGE_PAGES */
+  /* Do not add code here. */
+  {
+    addr = mmap_posix(map_address, incremental_size, PROT_WRITE | PROT_READ,
+                      an_mmap_source::for_anonymous());
+  }
+#if ADVISE_HUGE_PAGES
+  if (addr != NULL && hp_size != 0) {
+    /* A failure is harmless: the memory is then simply backed by normal
+       pages. */
+    (void)madvise(addr, (size_t)incremental_size, MADV_HUGEPAGE);
+  }  /* if */
+#endif /* ADVISE_HUGE_PAGES */
 #else /* !MMAP_ANONYMOUS_FLAG */
   { /* The file must be large enough to contain the mapped area. */
     sizeof_t size = file_offset + incremental_size;
@@ -4548,6 +4673,52 @@ Return "size" adjusted as needed to be a multiple of the system page size.
 }  /* do_page_alignment */
 
 
+void release_mapped_memory(ARG_UNUSED a_void_ptr	addr,
+			   ARG_UNUSED sizeof_t		size)
+/*
+Tell the host that the contents of the size bytes of mapped memory at addr are
+no longer needed, so that the physical memory backing them can be reclaimed.
+The memory remains mapped, but its contents are undefined until it is written
+again (on POSIX systems, it reads as zeros, or, for memory mapped from a file,
+as the file's contents).  Only the whole pages within the range are released.
+When huge pages are used for memory regions, only whole huge pages are, so
+that no huge page is split into normal pages.  Nothing is done if the host
+provides no way of doing this.
+*/
+{
+#if EDG_WIN32
+  /* get_page_size returns the allocation granularity, which is a multiple of
+     the page size. */
+  uintptr_t granularity = (uintptr_t)get_page_size();
+  uintptr_t start, end;
+
+  start = ((uintptr_t)addr + granularity - 1) & ~(granularity - 1);
+  end = ((uintptr_t)addr + (uintptr_t)size) & ~(granularity - 1);
+  if (start < end) {
+    /* MEM_RESET is accepted for views of sections backed by the paging file
+       (see map_memory_region_file), but not for views of data files.  A
+       failure is harmless: the memory is then simply not reclaimed. */
+    (void)VirtualAlloc((LPVOID)start, (SIZE_T)(end - start), MEM_RESET,
+                       PAGE_READWRITE);
+  }  /* if */
+#elif defined(MADV_DONTNEED)
+  uintptr_t granularity = (uintptr_t)get_page_size();
+  uintptr_t start, end;
+
+#if ADVISE_HUGE_PAGES
+  if (get_huge_page_size() != 0) {
+    granularity = (uintptr_t)get_huge_page_size();
+  }  /* if */
+#endif /* ADVISE_HUGE_PAGES */
+  start = ((uintptr_t)addr + granularity - 1) & ~(granularity - 1);
+  end = ((uintptr_t)addr + (uintptr_t)size) & ~(granularity - 1);
+  if (start < end) {
+    (void)madvise((caddr_t)start, (size_t)(end - start), MADV_DONTNEED);
+  }  /* if */
+#endif /* EDG_WIN32 */
+}  /* release_mapped_memory */
+
+
 sizeof_t seek_to_page_alignment(FILE *file)
 /*
 Seeks to the next position in the file that is a multiple of the
@@ -4577,6 +4748,56 @@ current file position.
 }  /* seek_to_page_alignment */
 
 #endif /* USE_MMAP_FOR_MEMORY_REGIONS */
+
+#if ADDRESS_SANITIZER_IN_USE
+
+void poison_memory(a_void_ptr	addr,
+		   sizeof_t	size)
+/*
+Tell AddressSanitizer that the size bytes at addr must not be accessed (e.g.,
+because they are in a freed memory region block).
+*/
+{
+  __asan_poison_memory_region(addr, (size_t)size);
+}  /* poison_memory */
+
+
+void unpoison_memory(a_void_ptr	addr,
+		     sizeof_t	size)
+/*
+Tell AddressSanitizer that the size bytes at addr may be accessed again.
+*/
+{
+  __asan_unpoison_memory_region(addr, (size_t)size);
+}  /* unpoison_memory */
+
+
+void register_lsan_root_region(ARG_UNUSED a_void_ptr	addr,
+			       ARG_UNUSED sizeof_t	size)
+/*
+Tell LeakSanitizer (if its interface is available) to look for pointers to
+allocated memory in the size bytes of mapped memory at addr.
+*/
+{
+#if REGISTER_LSAN_ROOT_REGIONS
+  __lsan_register_root_region(addr, (size_t)size);
+#endif /* REGISTER_LSAN_ROOT_REGIONS */
+}  /* register_lsan_root_region */
+
+
+void unregister_lsan_root_region(ARG_UNUSED a_void_ptr	addr,
+				 ARG_UNUSED sizeof_t	size)
+/*
+Undo a call of register_lsan_root_region with the same arguments (before the
+memory is unmapped).
+*/
+{
+#if REGISTER_LSAN_ROOT_REGIONS
+  __lsan_unregister_root_region(addr, (size_t)size);
+#endif /* REGISTER_LSAN_ROOT_REGIONS */
+}  /* unregister_lsan_root_region */
+
+#endif /* ADDRESS_SANITIZER_IN_USE */
 
 #if SVR4_TRAP_NULL_POINTER_REFERENCES
 #if !USE_MMAP_FOR_MEMORY_REGIONS

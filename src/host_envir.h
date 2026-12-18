@@ -2282,7 +2282,9 @@ Precompiled header file suffix.
 USE_MMAP_FOR_MEMORY_REGIONS is TRUE if memory mapping is available for use
 in allocating memory regions.  By default, it is assumed to be available
 on systems other than MS-DOS.  When compiling a standalone utility
-program, use of mmap is disabled by default.
+program, use of mmap is disabled by default.  When it is TRUE, all of the
+blocks of memory regions are obtained from mapped memory (whether or not
+precompiled header processing is required).
 */
 #ifndef USE_MMAP_FOR_MEMORY_REGIONS
 #if EDG_MSDOS || STANDALONE_UTILITY_PROGRAM
@@ -2291,6 +2293,97 @@ program, use of mmap is disabled by default.
 #define USE_MMAP_FOR_MEMORY_REGIONS TRUE
 #endif /* EDG_MSDOS || STANDALONE_UTILITY_PROGRAM */
 #endif /* ifndef USE_MMAP_FOR_MEMORY_REGIONS */
+
+/*
+When using memory mapped memory for memory regions, MEMORY_REGION_MAPPING_SIZE
+is the size of each mapping from which the blocks of memory regions are
+carved.  Larger mappings mean fewer calls to the host's mapping routines and,
+where the host supports it, allow the memory to be backed by huge pages (see
+USE_HUGE_PAGES_FOR_MEMORY_REGIONS).  Only the parts of a mapping that are
+actually used take up physical memory.  A block that is larger than this size
+gets a mapping of its own.  This must be a multiple of
+HOST_ALLOCATION_INCREMENT.
+
+The value is a compromise, not something the host requires: a mapping should
+be able to hold several huge pages, but each mapping costs a few calls to the
+host's mapping routines, and the tail of a mapping is abandoned when the next
+block does not fit in it.  Note that a mapping of this size does not need a
+block of physical memory of this size: the host backs each huge page sized
+part of a mapping separately (see USE_HUGE_PAGES_FOR_MEMORY_REGIONS).
+*/
+#ifndef MEMORY_REGION_MAPPING_SIZE
+#define MEMORY_REGION_MAPPING_SIZE ((sizeof_t)32 * 1024 * 1024)
+#endif /* ifndef MEMORY_REGION_MAPPING_SIZE */
+
+/*
+When using memory mapped memory for memory regions, a freed memory region
+block cannot be returned to the host with free, so the physical memory
+backing it is instead released (see release_mapped_memory) while the block
+waits to be reused.  MEMORY_REGION_RELEASE_THRESHOLD is the smallest block
+whose memory is released this way; releasing smaller amounts would cost more
+in calls to the host, and in page faults when the space is reused, than it
+saves.  (The C library's free similarly returns memory to the host
+only in large amounts.)
+*/
+#ifndef MEMORY_REGION_RELEASE_THRESHOLD
+#define MEMORY_REGION_RELEASE_THRESHOLD ((sizeof_t)128 * 1024)
+#endif /* ifndef MEMORY_REGION_RELEASE_THRESHOLD */
+
+/*
+USE_HUGE_PAGES_FOR_MEMORY_REGIONS is TRUE if the host should be asked to back
+the memory mapped for memory regions with (transparent) huge pages.  This
+greatly reduces the number of page faults taken, and the pressure on the TLB,
+as the memory regions grow.  It is only supported on Linux, where it is TRUE
+by default; whether huge pages are actually used then depends on the system's
+transparent huge page settings.
+
+The host can use a huge page only for a part of a mapping that is aligned on
+a huge page boundary and that lies entirely within the mapping.  That is why
+the blocks of memory regions are carved out of large, aligned mappings (see
+MEMORY_REGION_MAPPING_SIZE) rather than obtained one by one: memory obtained
+from malloc never qualifies, because the C library grows the heap in small
+increments, so each page of the heap is written to, and therefore backed,
+before the heap contains the whole aligned range around it.
+
+Each such part of a mapping is backed independently, by its own huge page of
+contiguous physical memory, when it is first written to; a mapping does not
+require contiguous physical memory of its whole size.  When no huge page is
+available (because physical memory is too fragmented, say), the host simply
+uses normal pages for that part of the mapping.  Physical memory is thus
+taken up in huge page sized units, which is what makes peak memory use grow
+slightly.
+*/
+#ifndef USE_HUGE_PAGES_FOR_MEMORY_REGIONS
+#if defined(__linux__) && USE_MMAP_FOR_MEMORY_REGIONS
+#define USE_HUGE_PAGES_FOR_MEMORY_REGIONS TRUE
+#else /* !(defined(__linux__) && USE_MMAP_FOR_MEMORY_REGIONS) */
+#define USE_HUGE_PAGES_FOR_MEMORY_REGIONS FALSE
+#endif /* defined(__linux__) && USE_MMAP_FOR_MEMORY_REGIONS */
+#endif /* ifndef USE_HUGE_PAGES_FOR_MEMORY_REGIONS */
+
+#if USE_HUGE_PAGES_FOR_MEMORY_REGIONS && !USE_MMAP_FOR_MEMORY_REGIONS
+  #error USE_HUGE_PAGES_FOR_MEMORY_REGIONS requires USE_MMAP_FOR_MEMORY_REGIONS
+#endif /* USE_HUGE_PAGES_FOR_MEMORY_REGIONS && !USE_MMAP_FOR_MEMORY_REGIONS */
+
+/*
+ADDRESS_SANITIZER_IN_USE is TRUE when the front end is being compiled with
+AddressSanitizer.  The memory management routines then tell AddressSanitizer
+(and LeakSanitizer) about the memory they manage themselves, so that misuses
+of that memory are detected and memory that is only referenced from it is not
+reported as leaked.
+*/
+#ifndef ADDRESS_SANITIZER_IN_USE
+#if defined(__SANITIZE_ADDRESS__)
+#define ADDRESS_SANITIZER_IN_USE TRUE
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer)
+#define ADDRESS_SANITIZER_IN_USE TRUE
+#endif /* __has_feature(address_sanitizer) */
+#endif /* defined(__SANITIZE_ADDRESS__) */
+#endif /* ifndef ADDRESS_SANITIZER_IN_USE */
+#ifndef ADDRESS_SANITIZER_IN_USE
+#define ADDRESS_SANITIZER_IN_USE FALSE
+#endif /* ifndef ADDRESS_SANITIZER_IN_USE */
 
 /*
 When using memory mapped memory for memory regions, this flag is TRUE
@@ -3841,6 +3934,9 @@ a_void_ptr map_input_file_to_region(a_mapped_input_file file,
 extern void unmap_memory(a_void_ptr addr,
                          sizeof_t   size);
 
+extern void release_mapped_memory(a_void_ptr addr,
+                                  sizeof_t   size);
+
 extern sizeof_t seek_to_page_alignment(FILE *file);
 
 extern an_mmap_handle open_memory_region_tmp_file(void);
@@ -3852,6 +3948,36 @@ extern void close_memory_region_tmp_file(an_mmap_handle file);
 extern size_t get_page_size();
 
 #endif /* USE_MMAP_FOR_MEMORY_REGIONS */
+
+/*
+Routines used to describe memory that the front end manages itself (e.g., the
+blocks of its memory regions) to AddressSanitizer and LeakSanitizer, which
+cannot keep track of such memory on their own.  When the front end is not
+built with AddressSanitizer, they are macros that expand to nothing (and that
+therefore do not evaluate their arguments).
+*/
+#if ADDRESS_SANITIZER_IN_USE
+
+extern void poison_memory(a_void_ptr addr,
+                          sizeof_t   size);
+
+extern void unpoison_memory(a_void_ptr addr,
+                            sizeof_t   size);
+
+extern void register_lsan_root_region(a_void_ptr addr,
+                                      sizeof_t   size);
+
+extern void unregister_lsan_root_region(a_void_ptr addr,
+                                        sizeof_t   size);
+
+#else /* !ADDRESS_SANITIZER_IN_USE */
+
+#define poison_memory(addr, size) /* Nothing */
+#define unpoison_memory(addr, size) /* Nothing */
+#define register_lsan_root_region(addr, size) /* Nothing */
+#define unregister_lsan_root_region(addr, size) /* Nothing */
+
+#endif /* ADDRESS_SANITIZER_IN_USE */
 
 /*
 The type of the buffer argument in fread/fwrite calls, and the type
