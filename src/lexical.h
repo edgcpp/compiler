@@ -2076,6 +2076,11 @@ typedef struct an_input_stack_entry {
 			/* TRUE if this entry was created to track #line
 			   directives by cloning the previous top of the
 			   input stack. */
+  a_bit_field	entered_by_line_directive:1;
+			/* TRUE if this entry was cloned for a line marker
+			   that enters a file (flag 1), as opposed to one
+			   cloned to recover from a line marker that returns
+			   to a file that was not entered. */
   a_byte        ifg_state;
 			/* Include file guard state information used to
                            determine whether subsequent inclusions of this
