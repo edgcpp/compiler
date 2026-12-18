@@ -456,13 +456,21 @@ class Workspaces:
       'GIT_CONFIG_NOSYSTEM': '1',
       'GIT_CONFIG_GLOBAL': os.devnull,
     }
+    # Leave maintenance to collect_garbage, rather than triggering it on
+    # fetches (including lazy blob fetches from worktrees). Apply to every
+    # command and its children, including operations on existing clones.
+    settings = [
+      ('maintenance.auto', 'false'),
+    ]
     # Pass credentials through the environment (GIT_CONFIG_*) rather than
     # the command line, where other users could see them.
-    headers = list(self._forge.git_http_headers())
-    env['GIT_CONFIG_COUNT'] = str(len(headers))
-    for index, header in enumerate(headers):
-      env[f"GIT_CONFIG_KEY_{index}"] = 'http.extraHeader'
-      env[f"GIT_CONFIG_VALUE_{index}"] = header
+    settings.extend(
+      ('http.extraHeader', header) for header in self._forge.git_http_headers()
+    )
+    env['GIT_CONFIG_COUNT'] = str(len(settings))
+    for index, (key, value) in enumerate(settings):
+      env[f"GIT_CONFIG_KEY_{index}"] = key
+      env[f"GIT_CONFIG_VALUE_{index}"] = value
     return env
 
   async def git(self,
@@ -750,7 +758,22 @@ class Workspaces:
         remove_tree(clone_dir)
         return
       await self.git('worktree', 'prune', git_dir = clone_dir)
-      await self.git('gc', '--auto', '--quiet', git_dir = clone_dir)
+      # Keep repacking's delta search and cache small in the container,
+      # and avoid routinely repacking large packs. These do not cap RSS.
+      await self.git(
+        '-c',
+        'pack.threads=1',
+        '-c',
+        'pack.windowMemory=32m',
+        '-c',
+        'pack.deltaCacheSize=32m',
+        '-c',
+        'gc.bigPackThreshold=256m',
+        'gc',
+        '--auto',
+        '--quiet',
+        git_dir = clone_dir
+      )
 
 
 async def _read_start(stream: asyncio.StreamReader, keep: int) -> bytes:
