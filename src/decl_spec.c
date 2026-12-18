@@ -9586,9 +9586,12 @@ otherwise.
        An additional error is unlikely to be helpful. */
     expect_error();
   } else if (symbol_is(sym, sk_variable) ||
-             symbol_is(sym, sk_static_data_member)) {
+             symbol_is(sym, sk_static_data_member) ||
+             (symbol_is(sym, sk_variable_template) &&
+              variable_for_symbol(sym) != NULL)) {
     /* "thread_local/_Thread_local" is only allowed on variables and static
-       data members. */
+       data members (including member variable templates, for which sym is
+       the template). */
     a_variable_ptr  vp = variable_for_symbol(sym);
 #if THREAD_LOCAL_STORAGE_SPECIFIER_ALLOWED
     if (dps->decl_modifiers.flags & DM_THREAD) {
