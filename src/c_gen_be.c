@@ -9506,8 +9506,6 @@ Generate C for an asm statement or declaration.
 }  /* dump_asm_entry */
 
 
-#if C_GEN_BE_GENERATES_C23
-
 static a_boolean is_thread_local_in_generated_c(a_variable_ptr var_ptr)
 /*
 Return TRUE if var_ptr is put out as a thread-local variable, either because
@@ -9522,8 +9520,6 @@ it was declared "thread_local" or because it was declared "__thread".
 #endif /* DECL_MODIFIERS_IN_USE && (MICROSOFT_EXTENSIONS_ALLOWED || ...) */
   return result;
 }  /* is_thread_local_in_generated_c */
-
-#endif /* C_GEN_BE_GENERATES_C23 */
 
 
 static void dump_scope_variables(a_scope_ptr scope,
@@ -9578,25 +9574,24 @@ interleaved with the variables.
          initializer; putting out a declaration with an initializer would
          be treated as a definition, which would conflict with a real
          definition in another translation unit. */
-#if C_GEN_BE_GENERATES_C23
     } else if (!dump_initializers && scope->kind == sck_file &&
                is_thread_local_in_generated_c(var_ptr) &&
                var_ptr->storage_class != sc_extern) {
       /* In C23, a non-extern file-scope thread_local declaration is always
          a definition (GCC treats "__thread" the same way), so we cannot
          follow the usual pattern of putting out a non-defining declaration
-         followed by the definition. */
-#endif /* C_GEN_BE_GENERATES_C23 */
+         followed by the definition.  This is done even when the generated
+         code does not target C23, since the compiler of that code might
+         still use C23 rules (e.g., GCC 15 and later do by default), and a
+         single definition is valid in any version of C. */
     } else {
       a_boolean dump_no_init = dump_vars_without_initializers;
-#if C_GEN_BE_GENERATES_C23
       if (scope->kind == sck_file && is_thread_local_in_generated_c(var_ptr)) {
         /* We skipped the "forward declaration" of thread-local variables,
            so we need to ensure that they are put out in the "definition"
            pass over the variable list. */
         dump_no_init = TRUE;
       }  /* if */
-#endif /* C_GEN_BE_GENERATES_C23 */
       dump_variable_decl(var_ptr, dump_no_init, dump_initializers);
     }  /* if */
   }  /* for */
