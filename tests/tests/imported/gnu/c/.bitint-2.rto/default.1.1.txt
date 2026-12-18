@@ -51,6 +51,22 @@ fe_only -DTEST_NUMBER=1 --gnu_version=999999 -e 200 --no_wrap --no_wrap_diagnost
     static_assert (expr_has_type (0wbu, unsigned _BitInt(1)), "");
     ^
 
+"Test_name.c", line 85: error: integer constant is too large
+    static_assert (200000000000000000000000000000000000000wb == 0x96769950b50d88f41314448000000000WB, "");
+                   ^
+
+"Test_name.c", line 85: error: integer constant is too large
+    static_assert (200000000000000000000000000000000000000wb == 0x96769950b50d88f41314448000000000WB, "");
+                                                                ^
+
+"Test_name.c", line 86: error: integer constant is too large
+    static_assert (02263551452055206610750114242110000000000000wb == 200000000000000000000000000000000000000wb, "");
+                   ^
+
+"Test_name.c", line 86: error: integer constant is too large
+    static_assert (02263551452055206610750114242110000000000000wb == 200000000000000000000000000000000000000wb, "");
+                                                                     ^
+
 "Test_name.c", line 89: error: integer constant is too large
     static_assert (expr_has_type (123665200736552267030251260509823595017565674550605919957031528046448612553265933585158200530621522494798835713008069669675682517153375604983773077550946583958303386074349567UWB, unsigned _BitInt(575)), "");
                    ^
@@ -183,4 +199,4 @@ fe_only -DTEST_NUMBER=1 --gnu_version=999999 -e 200 --no_wrap --no_wrap_diagnost
     unsigned _BitInt(6) f = 3uwb;
                         ^
 
-34 errors detected in the compilation of "Test_name.c".
+38 errors detected in the compilation of "Test_name.c".

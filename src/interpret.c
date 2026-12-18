@@ -30182,6 +30182,17 @@ the value representation of the integer value.
                    that the result is in range. */
                 an_integer_value  *r_int = (an_integer_value *)result_storage;
                 a_targ_size_t     opnd1_bit_size, result_bit_size;
+                if (!integer_value_can_represent_type_width(tp) &&
+                    !integer_value_representable_in_type(
+                                         (an_integer_value *)opnd1_value,
+                                         int_type_is_signed(opnd1_type), tp)) {
+                  /* an_integer_value cannot hold the converted value of a
+                     type wider than an_integer_value. */
+                  do_constexpr_fail(result);
+                  info_with_pos(ec_constexpr_expression_cannot_be_interpreted,
+                                &expr->position, ips);
+                  break;
+                }  /* if */
                 opnd1_bit_size = integer_value_bit_size_for_type(opnd1_type);
                 result_bit_size = integer_value_bit_size_for_type(tp);
                 *r_int = *(an_integer_value *)opnd1_value;
@@ -30869,6 +30880,15 @@ the value representation of the integer value.
                                              *(an_integer_value *)opnd1_value;
               int_kind = tp->variant.integer.int_kind;
               is_signed = int_kind_is_signed[int_kind];
+              if (!is_signed && !integer_value_can_represent_type_width(tp) &&
+                  !is_zero_int((an_integer_value *)opnd1_value)) {
+                /* The result, 2**N minus the operand, is too large for
+                   an_integer_value. */
+                do_constexpr_fail(result);
+                info_with_pos(ec_constexpr_expression_cannot_be_interpreted,
+                              &expr->position, ips);
+                break;
+              }  /* if */
               negate_integer_value((an_integer_value *)result_storage, &ovfl);
               CHECK_int_range((an_integer_value *)result_storage, tp);
             } else if (type_is_simple_float_like(opnd1_type)) {
@@ -30918,6 +30938,14 @@ the value representation of the integer value.
                                              *(an_integer_value *)opnd1_value;
               int_kind = tp->variant.integer.int_kind;
               is_signed = int_kind_is_signed[int_kind];
+              if (!is_signed && !integer_value_can_represent_type_width(tp)) {
+                /* The result, 2**N-1 minus the operand, is too large for
+                   an_integer_value. */
+                do_constexpr_fail(result);
+                info_with_pos(ec_constexpr_expression_cannot_be_interpreted,
+                              &expr->position, ips);
+                break;
+              }  /* if */
               ovfl = FALSE;
               complement_integer_value((an_integer_value *)result_storage);
               CHECK_int_range((an_integer_value *)result_storage, tp);
@@ -32205,6 +32233,23 @@ the value representation of the integer value.
                 a_targ_size_t     bit_size =
                                           integer_value_bit_size_for_type(tp);
                 an_integer_value  mask;
+                if (!integer_value_can_represent_type_width(tp)) {
+                  /* The type is wider than an_integer_value, which must hold
+                     the exact result. */
+                  if (!shift_wide_integer_value(
+                                            (an_integer_value*)opnd1_value,
+                                            (int)host_int_val, is_signed,
+                                            /*shift_right=*/FALSE, tp)) {
+                    do_constexpr_fail(result);
+                    info_with_pos(
+                                ec_constexpr_expression_cannot_be_interpreted,
+                                &expr->position, ips);
+                  } else {
+                    *(an_integer_value *)result_storage =
+                                             *(an_integer_value *)opnd1_value;
+                  }  /* if */
+                  break;
+                }  /* if */
                 shift_left_integer_value((an_integer_value*)opnd1_value,
                                          (int)host_int_val, &ovfl);
                 if (bit_size >= BITS_IN_AN_INTEGER_VALUE && is_signed &&
@@ -32279,9 +32324,23 @@ the value representation of the integer value.
                 break;
               }  /* if */
               if (result) {
-                shift_right_integer_value((an_integer_value *)opnd1_value,
-                                          (int)host_int_val, is_signed,
-                                          targ_right_shift_is_arithmetic);
+                if (!integer_value_can_represent_type_width(tp)) {
+                  /* As for a left shift. */
+                  if (!shift_wide_integer_value(
+                                            (an_integer_value*)opnd1_value,
+                                            (int)host_int_val, is_signed,
+                                            /*shift_right=*/TRUE, tp)) {
+                    do_constexpr_fail(result);
+                    info_with_pos(
+                                ec_constexpr_expression_cannot_be_interpreted,
+                                &expr->position, ips);
+                    break;
+                  }  /* if */
+                } else {
+                  shift_right_integer_value((an_integer_value *)opnd1_value,
+                                            (int)host_int_val, is_signed,
+                                            targ_right_shift_is_arithmetic);
+                }  /* if */
                 CHECK_int_range(opnd1_value, opnd1_type);
                 if (result) {
                   *(an_integer_value *)result_storage =

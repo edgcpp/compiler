@@ -1,0 +1,65 @@
+fe_only -DTEST_NUMBER=1 --c++20 --clang --clang_version=210000 Test_name.c
+"Test_name.c", line 21: error: expression must have a constant value
+  static_assert(((u256)1 << 128) != 0);                   // Error.
+                ^
+"Test_name.c", line 21: note: expression cannot be interpreted
+  static_assert(((u256)1 << 128) != 0);                   // Error.
+                         ^
+
+"Test_name.c", line 22: error: expression must have a constant value
+  static_assert(shl(1, 200) != 0);                        // Error.
+                ^
+"Test_name.c", line 14: note: expression cannot be interpreted
+  constexpr u256 shl(u256 v, int n) { return v << n; }
+                                               ^
+
+"Test_name.c", line 23: error: expression must have a constant value
+  static_assert(shl(3, 127) != shl(1, 127));              // Error.
+                ^
+"Test_name.c", line 14: note: expression cannot be interpreted
+  constexpr u256 shl(u256 v, int n) { return v << n; }
+                                               ^
+
+"Test_name.c", line 24: error: expression must have a constant value
+  static_assert(sshl(1, 127) > 0);                        // Error.
+                ^
+"Test_name.c", line 15: note: expression cannot be interpreted
+  constexpr s256 sshl(s256 v, int n) { return v << n; }
+                                                ^
+
+"Test_name.c", line 25: error: expression must have a constant value
+  static_assert((conv(-1) >> 200) != 0);                  // Error.
+                ^
+"Test_name.c", line 16: note: expression cannot be interpreted
+  constexpr u256 conv(int v) { return v; }
+                                      ^
+
+"Test_name.c", line 26: error: expression must have a constant value
+  static_assert((sconv(-1) >> 200) != 0);                 // Error.
+                ^
+"Test_name.c", line 17: note: expression cannot be interpreted
+  constexpr u256 sconv(s256 v) { return v; }
+                                        ^
+
+"Test_name.c", line 27: error: expression must have a constant value
+  static_assert((neg(1) >> 200) != 0);                    // Error.
+                ^
+"Test_name.c", line 18: note: expression cannot be interpreted
+  constexpr u256 neg(u256 v) { return -v; }
+                                      ^
+
+"Test_name.c", line 28: error: expression must have a constant value
+  static_assert((cpl(0) >> 200) != 0);                    // Error.
+                ^
+"Test_name.c", line 19: note: expression cannot be interpreted
+  constexpr u256 cpl(u256 v) { return ~v; }
+                                      ^
+
+"Test_name.c", line 29: error: expression must have a constant value
+  static_assert(((u256)-1 >> 200) != 0);                  // Error.
+                ^
+"Test_name.c", line 29: note: expression cannot be interpreted
+  static_assert(((u256)-1 >> 200) != 0);                  // Error.
+                 ^
+
+9 errors detected in the compilation of "Test_name.c".

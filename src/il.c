@@ -19472,17 +19472,37 @@ of typerefs.
 }  /* unqual_type_of_copied_template_expr */
 
 
-static void cast_copied_template_param_expr(an_expr_node_ptr  *expr,
-                                            a_constant        *constant,
-                                            a_constant_ptr    *alloc_con,
-                                            a_type_ptr        new_type,
-                                            a_source_position *source_pos)
+static a_boolean declined_fold_can_stay_unfolded(
+                                                 a_type_ptr         type,
+                                                 a_ctws_options_set options)
+/*
+The fold of an operation with result type type was declined during template
+substitution.  Return TRUE if the operation can be left unfolded: options say
+that the expression need not be constant (e.g., it is the operand of sizeof),
+and an_integer_value is narrower than the integer type.
+*/
+{
+  type = skip_typerefs(type);
+  return (options & CTWS_NON_CONSTANT_EXPR) != 0 &&
+         type->kind == (a_type_kind)tk_integer &&
+         !integer_value_can_represent_type_width(type);
+}  /* declined_fold_can_stay_unfolded */
+
+
+static void cast_copied_template_param_expr(an_expr_node_ptr   *expr,
+                                            a_constant         *constant,
+                                            a_constant_ptr     *alloc_con,
+                                            a_type_ptr         new_type,
+                                            a_source_position  *source_pos,
+                                            a_ctws_options_set options,
+                                            a_boolean          *copy_error)
 /*
 expr/constant/alloc_con represent a copied template parameter expression
 in the form used in copy_template_param_expr and its subroutines.  Cast
 the expression to the type new_type, if necessary.  *expr, *alloc_con, and
 the constant pointed to by constant are updated as needed.  *source_pos
-gives the source position for errors.
+gives the source position for errors.  Set *copy_error to TRUE if the cast
+of a constant cannot be folded and options require a constant.
 */
 {
   a_type_ptr curr_type;
@@ -19497,19 +19517,32 @@ gives the source position for errors.
                                  *expr);
       (*expr)->compiler_generated = TRUE;
     } else {
+      a_constant_ptr orig_con = local_constant();
       if (*alloc_con != NULL) {
         /* Drop back from an allocated to an unallocated copy of the
            constant. */
         copy_constant(*alloc_con, constant);
         *alloc_con = NULL;
       }  /* if */
+      copy_constant(constant, orig_con);
       /* Cast the constant to the new type. */
       type_change_constant(constant, new_type,
                            /*is_implicit_cast=*/TRUE,
                            /*maintain_expression=*/FALSE,
                            &did_not_fold,
                            source_pos);
-      check_assertion(!did_not_fold);
+      if (!did_not_fold) {
+        /* The cast was folded. */
+      } else if (declined_fold_can_stay_unfolded(new_type, options)) {
+        /* Leave the conversion to be done at run time. */
+        *expr = make_operator_node((an_expr_operator_kind)eok_cast, new_type,
+                                   alloc_node_for_constant(orig_con));
+        (*expr)->compiler_generated = TRUE;
+      } else {
+        /* E.g., the result needs more bits than an_integer_value has. */
+        subst_fail(*copy_error);
+      }  /* if */
+      release_local_constant(&orig_con);
     }  /* if */
   }  /* if */
 }  /* cast_copied_template_param_expr */
@@ -19529,6 +19562,7 @@ static void do_conversions_on_operands_of_copied_template_expr(
                                          a_constant            *constant_3,
                                          a_constant_ptr        *alloc_con_3,
                                          a_source_position     *source_pos,
+                                         a_ctws_options_set    options,
                                          a_type_ptr            *operation_type,
                                          a_boolean             *copy_error)
 /*
@@ -19541,7 +19575,8 @@ and the corresponding parameters alloc_con_n and constant_n point to
 an allocated or unallocated copy of the constant.  *operation_type
 indicates the operation type; it is updated on return.  If there is
 some error (e.g., an operand type is not integral), *copy_error is set
-to TRUE.  *source_pos gives the source position for errors.
+to TRUE.  *source_pos gives the source position for errors.  options is
+the set of substitution options.
 */
 {
   a_type_ptr type_1, type_2 = NULL, type_3 = NULL;
@@ -19603,7 +19638,8 @@ to TRUE.  *source_pos gives the source position for errors.
     if (do_promotion) {
       result_type = type_after_integral_promotion(type_1);
       cast_copied_template_param_expr(operand_1, constant_1, alloc_con_1,
-                                      result_type, source_pos);
+                                      result_type, source_pos, options,
+                                      copy_error);
     } else if (op == (an_expr_operator_kind)eok_not) {
       /* The result of !x is always bool, regardless of the type of x. */
       result_type = bool_type();
@@ -19685,10 +19721,12 @@ to TRUE.  *source_pos gives the source position for errors.
       usual_conv_type = usual_arithmetic_conversions(type_1, type_2);
       if (!assignment_case) {
         cast_copied_template_param_expr(operand_1, constant_1, alloc_con_1,
-                                        usual_conv_type, source_pos);
+                                        usual_conv_type, source_pos, options,
+                                        copy_error);
       }  /* if */
       cast_copied_template_param_expr(operand_2, constant_2, alloc_con_2,
-                                      usual_conv_type, source_pos);
+                                      usual_conv_type, source_pos, options,
+                                      copy_error);
       if (result_type_is_bool) {
         result_type = bool_type();
       } else {
@@ -19698,11 +19736,13 @@ to TRUE.  *source_pos gives the source position for errors.
       result_type = type_after_integral_promotion(type_1);
       if (!assignment_case) {
         cast_copied_template_param_expr(operand_1, constant_1, alloc_con_1,
-                                        result_type, source_pos);
+                                        result_type, source_pos, options,
+                                        copy_error);
       }  /* if */
       promoted_type_2 = type_after_integral_promotion(type_2);
       cast_copied_template_param_expr(operand_2, constant_2, alloc_con_2,
-                                      promoted_type_2, source_pos);
+                                      promoted_type_2, source_pos, options,
+                                      copy_error);
     }  /* if */
   } else if (op == (an_expr_operator_kind)eok_question) {
     /* Three-operand operation, i.e., "?" */
@@ -19726,9 +19766,11 @@ to TRUE.  *source_pos gives the source position for errors.
         result_type = usual_arithmetic_conversions(type_2, type_3);
       }  /* if */
       cast_copied_template_param_expr(operand_2, constant_2, alloc_con_2,
-                                      result_type, source_pos);
+                                      result_type, source_pos, options,
+                                      copy_error);
       cast_copied_template_param_expr(operand_3, constant_3, alloc_con_3,
-                                      result_type, source_pos);
+                                      result_type, source_pos, options,
+                                      copy_error);
     }  /* if */
   }  /* if */
   *operation_type = result_type;        
@@ -20936,7 +20978,7 @@ options is a set of substitution options.
                   &new_operand_1, constant_1, &alloc_con_1,
                   operand_2 != NULL, &new_operand_2, constant_2, &alloc_con_2,
                   operand_3 != NULL, &new_operand_3, constant_3, &alloc_con_3,
-                  source_pos, &operation_type,
+                  source_pos, options, &operation_type,
                   copy_error);
         if (*copy_error) break;
         if (op == (an_expr_operator_kind)eok_cast) {
@@ -20993,9 +21035,15 @@ options is a set of substitution options.
                                  &template_constant,
                                  &error_detected,
                                  source_pos);
-                check_assertion(!did_not_fold);
                 *alloc_con = NULL;
-                if (error_detected != ec_no_error) subst_fail(*copy_error);
+                if (error_detected == ec_no_error && did_not_fold &&
+                    declined_fold_can_stay_unfolded(operation_type,
+                                                    options)) {
+                  /* The operation is built below. */
+                  folded_to_constant = FALSE;
+                } else if (error_detected != ec_no_error || did_not_fold) {
+                  subst_fail(*copy_error);
+                }  /* if */
               }  /* if */
             } else if (op == (an_expr_operator_kind)eok_cast) {
               a_boolean is_implicit_cast = expr->compiler_generated;
@@ -21024,9 +21072,15 @@ options is a set of substitution options.
                                           &did_not_fold,
                                           &error_detected,
                                           source_pos);
-                check_assertion(!did_not_fold);
                 *alloc_con = NULL;
-                if (error_detected != ec_no_error) subst_fail(*copy_error);
+                if (error_detected == ec_no_error && did_not_fold &&
+                    declined_fold_can_stay_unfolded(operation_type,
+                                                    options)) {
+                  /* The cast is built below. */
+                  folded_to_constant = FALSE;
+                } else if (error_detected != ec_no_error || did_not_fold) {
+                  subst_fail(*copy_error);
+                }  /* if */
               }  /* if */
             } else if (op == (an_expr_operator_kind)eok_parens) {
               copy_constant(constant_1, constant);
@@ -21040,9 +21094,14 @@ options is a set of substitution options.
                               &template_constant,
                               &error_detected,
                               source_pos);
-              check_assertion(!did_not_fold);
               *alloc_con = NULL;
-              if (error_detected != ec_no_error) subst_fail(*copy_error);
+              if (error_detected == ec_no_error && did_not_fold &&
+                  declined_fold_can_stay_unfolded(operation_type, options)) {
+                /* The operation is built below. */
+                folded_to_constant = FALSE;
+              } else if (error_detected != ec_no_error || did_not_fold) {
+                subst_fail(*copy_error);
+              }  /* if */
             }  /* if */
           }  /* if */
         } else if (op == (an_expr_operator_kind)eok_address_of) {

@@ -1,0 +1,34 @@
+fe_only -DTEST_NUMBER=1 --c++17 --clang --clang_version=210000 --no_c++11_sfinae Test_name.c
+"Test_name.c", line 18: error: no instance of function template "f1" matches the argument list
+            argument types are: (int)
+    f1<1>(0);                                             // Error.
+    ^
+"Test_name.c", line 12: note: substituting explicit template arguments "<1>" for function template "f1" failed
+  template<int N> void f1(char (*)[(-(u256)N > 0) ? 1 : 2]);
+                       ^
+
+"Test_name.c", line 19: error: no instance of function template "f2" matches the argument list
+            argument types are: (int)
+    f2<0>(0);                                             // Error.
+    ^
+"Test_name.c", line 13: note: substituting explicit template arguments "<0>" for function template "f2" failed
+  template<int N> void f2(char (*)[((u256)1 - (u256)(N + 2) > 0) ? 1 : 2]);
+                       ^
+
+"Test_name.c", line 20: error: no instance of function template "f3" matches the argument list
+            argument types are: (int)
+    f3<-1>(0);                                            // Error.
+    ^
+"Test_name.c", line 14: note: substituting explicit template arguments "<-1>" for function template "f3" failed
+  template<int N> void f3(char (*)[((u256)(N + 0) > 0) ? 1 : 2]);
+                       ^
+
+"Test_name.c", line 21: error: no instance of function template "f4" matches the argument list
+            argument types are: (int)
+    f4<int, -2>(0);                                       // Error.
+    ^
+"Test_name.c", line 15: note: substituting explicit template arguments "<int, -2>" for function template "f4" failed
+  template<typename T, T N> void f4(char (*)[((u256)1 + N > 0) ? 1 : 2]);
+                                 ^
+
+4 errors detected in the compilation of "Test_name.c".

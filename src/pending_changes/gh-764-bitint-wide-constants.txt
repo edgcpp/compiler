@@ -1,0 +1,41 @@
+//allowed_words: xffffffffffffffffuwb
+[GH #764]
+C23: Constants of _BitInt types wider than an_integer_value
+
+An integer constant is held in an_integer_value, which has 128 bits by
+default (64 bits in configurations without __int128), so it cannot hold
+every value of a wider _BitInt type.  A folded operation or conversion of
+such a type used to keep the result modulo 2**128 (and a signed result of
+2**127 or more became negative), with at most a warning.  For example, with
+--c23, these assertions failed:
+
+  _Static_assert((unsigned _BitInt(256))-1 > 0xffffffffffffffffuwb, "");
+  _Static_assert(((_BitInt(129))1 << 127) > 0, "");
+
+An operation or conversion whose result an_integer_value cannot hold exactly
+is now not folded: the generated code does it at run time, and a context that
+requires a constant (a static assertion, the initializer of a static object,
+an array bound, a case label) gives an error.  Likewise, a conversion,
+negation, complement, or shift of such a type in C++ constant evaluation no
+longer gives a wrapped value: the expression is not a constant.  Template
+argument substitution fails for such an operation, unless the expression
+need not be a constant (e.g., the operand of sizeof).  A conversion from a
+floating-point value outside the range of the _BitInt type still gets the
+usual diagnostic.  A signed _BitInt literal of 2**127 or more is now rejected
+as too large, as a literal wider than 128 bits already was.  A shift of such
+a constant by 128 bits or more no longer has undefined behavior in the front
+end (it could cause an internal error), and constant evaluation no longer
+rejects a left shift of a negative value whose result it can hold, such as
+(_BitInt(256))-1 << 100.
+
+The C-generating back end now casts each _BitInt constant to its type, and
+writes a value wider than 64 bits as two 64-bit halves, as it does for
+__int128.  Previously, (unsigned _BitInt(70))1 << n was generated as 1U << n,
+and a value wider than 64 bits was written as a single literal, which C
+compilers truncate to 64 bits.  For both kinds of type, each half is now an
+unsigned 64-bit literal, and a negative value is written as the complement
+of a nonnegative one.  Previously, a negative value was shifted left, which
+has undefined behavior, and ~(__int128)0 was written with a 128-bit literal.
+In configurations without __int128, a negative constant of a _BitInt type
+wider than 64 bits that came from a bit operation, such as ~(_BitInt(100))0,
+was written as a positive hexadecimal literal.

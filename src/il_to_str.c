@@ -4169,6 +4169,28 @@ names.  Do the output in the way described by octl.
 
 #endif /* GNU_EXTENSIONS_ALLOWED */
 
+#if INT128_EXTENSIONS_ALLOWED
+
+static void form_64_bit_part_of_integer_value(
+                    an_integer_value                      *value,
+                    a_boolean                             non_arithmetic,
+                    an_il_to_str_output_control_block_ptr octl)
+/*
+Output *value, a nonnegative value of at most 64 bits taken from a wider
+integer value, as an unsigned 64-bit literal (in hexadecimal if
+non_arithmetic is TRUE).  Do the output in the way described by octl.
+*/
+{
+  a_number_buffer str_rep = str_for_integer_value(value, /*is_signed=*/FALSE,
+                                                  non_arithmetic,
+                                                  /*size=*/8);
+
+  output_partial_token_str(str_rep.as_temp_characters(), octl);
+  output_partial_token_str(use_microsoft_form() ? "Ui64" : "ULL", octl);
+}  /* form_64_bit_part_of_integer_value */
+
+#endif /* INT128_EXTENSIONS_ALLOWED */
+
 void form_integer_constant(a_constant_ptr                        constant,
                            a_boolean                             suppress_cast,
                            a_boolean                             need_parens,
@@ -4202,46 +4224,48 @@ precedence confusion.  Do the output in the way described by octl.
     ikind = con_type->variant.integer.int_kind;
     signed_constant = int_kind_is_signed[(int)ikind];
 #if INT128_EXTENSIONS_ALLOWED
-    if ((ikind == ik_int128 || ikind == ik_unsigned_int128) &&
+    if ((ikind == ik_int128 || ikind == ik_unsigned_int128 ||
+         (is_bit_precise_kind(ikind) &&
+          integer_value_bit_size_for_type(con_type) > 64)) &&
         octl->gen_compilable_code) {
       /* Clang and GCC do not permit 128-bit integer literals.  So the
          alternative is to render a large 128-bit value X of type T as
          ((T)X_ms << 64 | (T)X_ls) where _ms and _ls indicate the most and
-         least significant halves of the value representation. */
-      an_integer_value  val, zero, mask;
+         least significant halves of the value representation, each written
+         as an unsigned 64-bit literal.  A negative X is rendered as
+         (~((T)Y_ms << 64 | (T)Y_ls)) where Y is ~X, so that no negative
+         value is shifted, and the sign is extended to the width of T.  This
+         is also done for a _BitInt type wider than 64 bits. */
+      an_integer_value  val, half, zero, mask;
+      a_boolean         complement = signed_constant &&
+                                     sign_of_integer_constant(constant) < 0;
       octl->output_str("(", octl);
       need_cast_close_paren = TRUE;
-      form_cast(constant->type, octl);
-      set_integer_value(&zero, (a_host_large_integer)0);
       set_integer_value(&val, constant->variant.integer_value);
-      shift_right_integer_value(&val, 64, signed_constant,
+      if (complement) {
+        complement_integer_value(&val);
+        octl->output_str("~(", octl);
+      }  /* if */
+      set_integer_value(&zero, (a_host_large_integer)0);
+      set_integer_value(&half, val);
+      shift_right_integer_value(&half, 64, signed_constant,
                                 /*sign_extend=*/TRUE);
-      if (cmp_integer_values(&val, signed_constant, &zero, signed_constant)
+      if (cmp_integer_values(&half, signed_constant, &zero, signed_constant)
                                                                        != 0) {
         /* The upper 64 bits are nonzero. */
-        a_number_buffer str_rep = str_for_integer_value(
-                                                     &val,
-                                                     signed_constant,
-                                                     constant->non_arithmetic,
-                                                     sizeof(an_integer_value));
-
-        octl->output_str(str_rep.as_temp_characters(), octl);
-        octl->output_str("<<64 | ", octl);
         form_cast(constant->type, octl);
+        form_64_bit_part_of_integer_value(&half, constant->non_arithmetic,
+                                          octl);
+        octl->output_str("<<64 | ", octl);
       }  /* if */
-      set_integer_value(&val, constant->variant.integer_value);
       set_integer_value(&mask, (a_host_large_unsigned)0);
       complement_integer_value(&mask);
       shift_left_integer_value(&mask, 64, &err);
       complement_integer_value(&mask);
       and_integer_values(&val, &mask);
-
-      a_number_buffer str_rep = str_for_integer_value(
-                                                     &val,
-                                                     signed_constant,
-                                                     constant->non_arithmetic,
-                                                     sizeof(an_integer_value));
-      octl->output_str(str_rep.as_temp_characters(), octl);
+      form_cast(constant->type, octl);
+      form_64_bit_part_of_integer_value(&val, constant->non_arithmetic, octl);
+      if (complement) octl->output_str(")", octl);
       goto close_paren_if_needed;
     }  /* if */
 #endif /* INT128_EXTENSIONS_ALLOWED */
@@ -4264,6 +4288,10 @@ precedence confusion.  Do the output in the way described by octl.
       /* ... or, it's a constant that's shorter than int, ... */
        (integer_type_constant && (int)ikind < (int)ik_int &&
         !octl->suppress_cast_on_short_integral_const) ||
+      /* ... or, it's a _BitInt constant in compilable code (a literal
+         without a "wb" suffix does not have a _BitInt type), ... */
+       (integer_type_constant && is_bit_precise_kind(ikind) &&
+        octl->gen_compilable_code) ||
       /* ... or, we're generating K&R C and it's an unsigned constant
          (pcc doesn't support unsigned integral constants), ... */
         (!signed_constant && octl->gen_pcc_code))) {
@@ -4299,15 +4327,24 @@ precedence confusion.  Do the output in the way described by octl.
       negate_integer_value(&local_con->variant.integer_value, &err);
       /* coverity[uninit_use_in_call] */
       if (!err &&
-          le_max_integer_value_of_kind(&local_con->variant.integer_value,
-                                       /*is_signed=*/TRUE, ikind)) {
+          (is_bit_precise_kind(ikind) ?
+             /* The range of a _BitInt type depends on its width, not just
+                its kind. */
+             integer_value_representable_in_type(
+                                         &local_con->variant.integer_value,
+                                         /*is_signed=*/TRUE, con_type) :
+             le_max_integer_value_of_kind(&local_con->variant.integer_value,
+                                          /*is_signed=*/TRUE, ikind))) {
         /* The negative of the constant is a legal constant. */
-      } else if (constant->non_arithmetic) {
+      } else if (constant->non_arithmetic &&
+                 !(is_bit_precise_kind(ikind) &&
+                   integer_value_bit_size_for_type(con_type) > 64)) {
         /* This constant appeared in the source in a nonstandard way.  Keep
            a single-token form because using the -INT_MAX-1 trick can lead to
            errors.  E.g., -9223372036854775808L would be rendered as
            -(-9223372036854775808L-1) which a constexpr interpreter will
-           diagnose.  Instead, render it as 0x8000000000000000L. */
+           diagnose.  Instead, render it as 0x8000000000000000L.  (That
+           does not work for a _BitInt type wider than any literal.) */
         is_negative = FALSE;
       } else {
         /* The negative of the constant is not legal.  Use the -INT_MAX-1

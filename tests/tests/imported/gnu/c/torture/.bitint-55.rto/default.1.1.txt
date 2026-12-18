@@ -7,17 +7,37 @@ eccp -DTEST_NUMBER=1 --gnu_version=999999 -e 200 --no_wrap --no_wrap_diagnostics
     if (foo (542904728531209767665756029992981529373473101602268731408384wb,
              ^
 
+"Test_name.c", line 42: error: integer constant is too large
+  	   235447394450476261134537147263765988105wb)
+  	   ^
+
+"Test_name.c", line 43: error: integer constant is too large
+        != 235447394450476261116090403190056436489wb)
+           ^
+
 "Test_name.c", line 45: error: integer constant is too large
     if (foo (542904728531209767665690117878483036079552477922114364506112wb,
              ^
+
+"Test_name.c", line 46: error: integer constant is too large
+  	   235447394450476261134537147263765988105wb)
+  	   ^
 
 "Test_name.c", line 49: error: integer constant is too large
     if (foo (542904728531209767665690117878483036079534031178040654954496wb,
              ^
 
+"Test_name.c", line 50: error: integer constant is too large
+  	   235447394450476261134537147263765988105wb)
+  	   ^
+
 "Test_name.c", line 53: error: integer constant is too large
     if (foo (542904728531209767665454670484032559818581851459155356811264wb,
              ^
+
+"Test_name.c", line 54: error: integer constant is too large
+  	   235447394450476261134537147263765988105wb)
+  	   ^
 
 "Test_name.c", line 59: error: integer constant is too large
     if (bar (6703903964971298549787012499102923063739682910296196688861780721860882015036773488400937149083451713845015929093243025426876941405973284973216824503042048uwb,
@@ -27,4 +47,4 @@ eccp -DTEST_NUMBER=1 --gnu_version=999999 -e 200 --no_wrap --no_wrap_diagnostics
     if (baz (115792089237316195423570985008687907853269984665640564039457584007913129639926uwb,
              ^
 
-7 errors detected in the compilation of "Test_name.c".
+12 errors detected in the compilation of "Test_name.c".
