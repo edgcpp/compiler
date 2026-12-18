@@ -28996,13 +28996,20 @@ checks that), and *conversion describes it.
     a_conv_context_set conv_context =
                      add_conv_context_for_parameter(formal_param, CCO_DEFAULT);
     check_assertion(is_braced_init_component(alep));
+    /* A parameter passed via a copy constructor needs its own temporary:
+       a list that folds to a constant (e.g., "{}" calling a constexpr
+       constructor) would otherwise become one static object shared by every
+       call.  passed_via_copy_constructor is set only when the parameter's
+       class type is completed, so complete it first. */
+    complete_type_is_needed(formal_param->type);
     prep_list_initializer(alep, formal_param->type,
                           /*is_direct_init=*/FALSE,
                           /*check_narrowing=*/error_on_narrowing,
                           /*warning_on_narrowing=*/!error_on_narrowing,
                           conv_context,
                           /*fill_in_dtor=*/TRUE,
-                          /*force_temp=*/FALSE,
+                          /*force_temp=*/
+                                     formal_param->passed_via_copy_constructor,
                           /*make_lvalue_temp=*/FALSE,
                           result,
                           (an_init_state *)NULL,
