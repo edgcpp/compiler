@@ -9361,7 +9361,9 @@ definition of the CC flags in il.h for more information.
         if (cp1->variant.designator.is_generic !=
                                          cp2->variant.designator.is_generic ||
             cp1->variant.designator.is_field_designator !=
-                                cp2->variant.designator.is_field_designator) {
+                                 cp2->variant.designator.is_field_designator ||
+            cp1->variant.designator.uses_direct_init_syntax !=
+                             cp2->variant.designator.uses_direct_init_syntax) {
           eq = FALSE;
         } else {
           if (cp1->variant.designator.is_generic) {
