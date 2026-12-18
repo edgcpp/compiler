@@ -10111,6 +10111,73 @@ parts were not filled out (unlike those processed by lower_constant).
 #endif /* IA64_ABI */
 
 
+static a_boolean is_all_zero_aggregate_constant(a_constant_ptr constant)
+/*
+Return TRUE if constant is a ck_aggregate constant whose value is all zero
+bits: each of its elements is an integer zero or (recursively) such an
+aggregate, and any elements it omits are implicitly zero.  Floating-point
+zeros are not accepted, since a negative zero is not all zero bits.
+*/
+{
+  a_boolean      result = FALSE;
+  a_constant_ptr cp, elem;
+
+  if (constant_is(constant, ck_aggregate)) {
+    result = TRUE;
+    for (cp = constant->variant.aggregate.first_constant;
+         cp != NULL && result;
+         cp = cp->next) {
+      elem = cp;
+      if (constant_is(elem, ck_init_repeat)) {
+        elem = elem->variant.init_repeat.constant;
+      }  /* if */
+      if (constant_is(elem, ck_aggregate)) {
+        result = is_all_zero_aggregate_constant(elem);
+      } else {
+        /* The ck_integer test rejects floating-point zeros, which
+           is_zero_constant accepts. */
+        result = constant_is(elem, ck_integer) && is_zero_constant(elem);
+      }  /* if */
+    }  /* for */
+  }  /* if */
+  return result;
+}  /* is_all_zero_aggregate_constant */
+
+
+static a_boolean is_zero_aggregate_init(a_dynamic_init_ptr    dip,
+                                        an_init_pos_descr_ptr ipdp)
+/*
+Return TRUE if dip initializes the entity indicated by ipdp with an
+all-zero aggregate constant (e.g., from "S{}" or "return {};"), so the
+entity can be zero-initialized instead, as for "S()".  Lowering the constant
+instead can copy it from a static temporary.
+*/
+{
+  a_boolean      result = FALSE;
+  a_constant_ptr con = constant_value_of_dynamic_init(dip);
+  a_type_ptr     type = type_from_init_pos_descr(ipdp);
+
+  if (con != NULL && constant_is(con, ck_aggregate) &&
+      !is_empty_class_type(type)) {
+    /* An empty class is excluded: it needs no initialization, and none is
+       done for its constant.  Prelower the constant first, as lower_constant
+       would, so that it holds the vptrs of a polymorphic class built by a
+       folded constexpr constructor call: they are not zero.  (When
+       designators are allowed, lower_dynamic_init_designated_initializers
+       has already prelowered it.) */
+    prelower_aggregate_constant(con);
+    result = is_all_zero_aggregate_constant(con);
+#if IA64_ABI
+    /* A null pointer to data member is not represented by zero bits. */
+    if (contains_ptr_to_data_member(type)) {
+      result = FALSE;
+    }  /* if */
+#endif /* IA64_ABI */
+  }  /* if */
+  return result;
+}  /* is_zero_aggregate_init */
+
+
 void lower_dynamic_init(a_dynamic_init_ptr     dip,
                         an_init_pos_descr_ptr  ipdp,
                         an_implied_copy_source *source_desc,
@@ -10267,6 +10334,16 @@ C99 mode for the same reason.
   /* Initializations of static variables (whether global or function-local)
      require some special processing. */
   static_var_init = init_pos_is_static(ipdp);
+  if (variable != NULL && !static_var_init && !C_mode() &&
+      is_zero_aggregate_init(dip, ipdp) &&
+      !is_variably_modified_type(variable->type)) {
+    /* An all-zero braced initializer for a whole automatic variable,
+       usually a temporary, as in "return S{};".  Treat it as the equivalent
+       zero-initialization, which avoids copying the constant from a static
+       temporary (compare remove_constructor_with_no_effect). */
+    set_dynamic_init_kind(dip, dik_zero);
+    orig_dip_kind = dip->kind;
+  }  /* if */
   if (variable != NULL) {
     if (!static_var_init && keep_dynamic_init == NULL) {
       /* The optimization of rewriting a dynamic initialization to a constant
