@@ -28665,6 +28665,8 @@ indicates which.
                 pos_ty_error(ec_cast_to_bad_type, type_position,
                              type_cast_to);
               }  /* if */
+            } else if (warning_suggested == ec_pointer_conversion_loses_bits) {
+              expr_pos_error(warning_suggested, start_position);
             } else {
               /* Generic message. */
               expr_pos_error(ec_bad_cast, start_position);
@@ -29767,6 +29769,8 @@ indication in *rcblock).
           if (expr_error_should_be_issued()) {
             pos_ty_error(ec_cast_to_bad_type, &type_position, type_cast_to);
           }  /* if */
+        } else if (warning_suggested == ec_pointer_conversion_loses_bits) {
+          expr_pos_error(warning_suggested, &start_position);
         } else {
           /* Generic message. */
           expr_pos_error(ec_bad_cast, &start_position);
