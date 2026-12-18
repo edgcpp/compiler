@@ -44,6 +44,30 @@ reopening with the same results post nothing.
   directories are deleted once superseded, and a clone is deleted when its
   last open pull request closes.
 
+Forge disables maintenance triggered by Git operations using
+`maintenance.auto=false` for every Git command, including children, lazy
+blob fetches, and operations on existing clones. The service still runs
+`git gc --auto --quiet` during its own cleanup, under the repository lock.
+Git's normal thresholds decide whether this call needs to repack; `gc.auto`
+remains enabled. Cleanup also prunes stale worktree metadata and deletes
+clones with no open pull requests.
+
+The service's `gc --auto` invocation and its subprocesses use conservative
+packing settings; other Git commands retain their normal packing settings:
+
+| Setting | Value | Purpose |
+| --- | --- | --- |
+| `pack.threads` | `1` | Avoid multiplying delta-search memory across CPUs |
+| `pack.windowMemory` | `32m` | Limit the delta-search window per thread |
+| `pack.deltaCacheSize` | `32m` | Reduce the delta cache from Git's 256 MiB default |
+| `gc.bigPackThreshold` | `256m` | Keep large non-cruft packs out of routine GC repacks |
+
+These trade packing speed and compression for lower memory use; they do
+not cap total process memory. Object bookkeeping, decompression, and other
+Git work still need memory. Git may ignore `gc.bigPackThreshold` when too
+many large packs accumulate (see `gc.autoPackLimit`), and the threshold
+does not protect cruft packs.
+
 The shared, forge-independent code lives in
 [`dev_tools/pylibs/edgacknowledg/forge`](../../pylibs/edgacknowledg/forge).
 Each forge is a separate service here (`github/`, `gitlab/`) that implements
