@@ -3458,6 +3458,14 @@ is at least size_needed.  Called by ensure_temp_text_buffer_space.
   sizeof_t new_size;
 
   new_size = size_temp_text_buffer + TEMP_TEXT_BUFFER_INCREMENTAL_ALLOCATION;
+  if (temp_text_buffer_managed && new_size < 2*size_temp_text_buffer) {
+    /* A managed buffer grows geometrically: each old buffer is freed for
+       reuse, but it is too small to hold any later version of this buffer,
+       so growing in fixed steps would leave a quadratic amount of memory in
+       superseded buffers (which, if they came from huge page memory, is not
+       returned to the system until the end of the compilation). */
+    new_size = 2*size_temp_text_buffer;
+  }  /* if */
   if (new_size < size_needed) new_size  = size_needed;
   if (temp_text_buffer_managed) {
     char *old_buffer = temp_text_buffer;
