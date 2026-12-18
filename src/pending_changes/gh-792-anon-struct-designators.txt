@@ -1,18 +1,20 @@
 [GH #792]
 Designated initializers for members of an anonymous struct in C++ modes
 
-In the C++ modes that accept anonymous structs (GNU, Clang and Microsoft),
-designators that name several members of one anonymous struct now initialize
-all of them, as in C.  Previously each designator started the initialization
-of the anonymous struct over, so only the last designated member kept its
-value.  In a struct, the second designator was instead reported as out of
-order, and an anonymous struct inside an anonymous union was reported as
-having no such field:
+In the C++ modes that accept designators for the members of an anonymous
+struct (GNU, Clang and Microsoft C++20 and later modes, and before C++20, GNU
+modes for g++ 8.1 and later and Clang modes), designators that name several
+members of one anonymous struct now initialize all of them, as in C.
+Previously each designator started the initialization of the anonymous struct
+over, so only the last designated member kept its value.  In a struct, the
+second designator was instead reported as out of order, and an anonymous
+struct inside an anonymous union was reported as having no such field:
 
   union U { char c; struct { int x, y, z; }; };
   U u = { .x = 1, .y = 2, .z = 4 };  // Previously u.x == 0 && u.y == 0.
 
   struct S { int k; struct { int x, y; }; };
-  S s = { .x = 1, .y = 2 };          // Previously an error in GNU modes.
+  S s = { .x = 1, .y = 2 };          // Previously an error in GNU and
+                                     // Microsoft modes.
 
 The GNU C++17 case regressed with the changes for GH #260.
