@@ -1992,8 +1992,50 @@ stack).
 typedef struct an_input_stack_entry *an_input_stack_entry_ptr;
 typedef struct an_input_stack_entry {
   FILE		*file;
-			/* The file at this level.  NULL if the file has
-			   been closed and must be reopened (see position). */
+			/* The file at this level.  NULL if it has been closed
+			   and must be reopened (see position, or, if
+			   read_in_blocks is TRUE, read_position). */
+  int		physical_depth;
+			/* The depth in the input stack of the entry for the
+			   file actually being read: the depth of this entry,
+			   except for an entry cloned for a #line directive,
+			   which refers to the entry it was cloned from.  When
+			   read_in_blocks is TRUE, the fields below describing
+			   the reading of the file are maintained only in that
+			   entry. */
+  int		window;
+			/* When read_in_blocks is TRUE, the index of the
+			   window (see source_window_pool in lexical.c) that
+			   holds the last block read from the file, or -1 if
+			   it has none (the block must then be read again, at
+			   read_position). */
+  sizeof_t	window_position;
+			/* When window is not -1 and this is not the file being
+			   read, the offset in the window of the next character
+			   to be read.  (For the file being read, the position
+			   is kept in a variable in lexical.c.) */
+  long		read_position;
+			/* When read_in_blocks is TRUE, the position in the
+			   file at which the next block is read. */
+  a_byte	resume_skip_count;
+			/* When read_in_blocks is TRUE, the number of
+			   characters to be skipped at the start of the next
+			   block read: When a UTF-16 file loses its window in
+			   the middle of the UTF-8 characters converted from
+			   one UTF-16 character, read_position is the position
+			   of that UTF-16 character, and this is the number of
+			   its UTF-8 characters that were already read. */
+  a_bit_field	read_in_blocks:1;
+			/* TRUE if the file is read in blocks (see
+			   READ_SOURCE_FILES_IN_BLOCKS); FALSE if it is read
+			   one character at a time. */
+  a_bit_field	reposition_needed:1;
+			/* When read_in_blocks is TRUE, TRUE if the file is
+			   open but not positioned at read_position. */
+  a_bit_field	end_of_contents_read:1;
+			/* When read_in_blocks is TRUE, TRUE if a read from
+			   the file has reached its end (or failed), so that
+			   no more blocks are to be read from it. */
   a_const_char	*file_name;
 			/* The form of the file name to be used in error
 			   messages and the like, null-terminated.
@@ -2015,9 +2057,10 @@ typedef struct an_input_stack_entry {
 			   read from this file.  May have been modified by
 			   a #line directive. */
   long		position;
-			/* If the file was closed to preserve file blocks
-			   (i.e., file == NULL), this is the position for
-			   an fseek to re-establish the proper position. */
+			/* If the file is read one character at a time and was
+			   closed to preserve file blocks (i.e., file == NULL),
+			   this is the position for an fseek to re-establish
+			   the proper position. */
   a_source_file_ptr
 		assoc_il_file,
 		assoc_actual_il_file;
