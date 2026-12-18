@@ -1903,14 +1903,22 @@ source file's compilation.
 #endif /* DEBUG */
   db_enter(5, "fe_init_part_1");
 
-  /* Get current date and time in proper form for __DATE__ and __TIME__. */
+  /* Get the date and time in proper form for __DATE__ and __TIME__: the
+     current local time or, as with GCC and Clang, the UTC time given by
+     SOURCE_DATE_EPOCH (which makes the output reproducible). */
   /* curr_date_time will be like "Sun Sep 16 01:03:52 1973\n". */
-  (void)time(&timer);
-  time_str = ctime(&timer);
+  if (get_source_date_epoch(&timer)) {
+    struct tm *utc_time = gmtime(&timer);
+
+    time_str = utc_time != NULL ? asctime(utc_time) : NULL;
+  } else {
+    (void)time(&timer);
+    time_str = ctime(&timer);
+  }  /* if */
   if (time_str == NULL) {
-    /* In the unlikely event that ctime returns NULL, use a properly-formatted
-       string so that __DATE__ and __TIME__ will have sane (though incorrect)
-       values. */
+    /* In the unlikely event that no time string is available, use a
+       properly-formatted string so that __DATE__ and __TIME__ will have sane
+       (though incorrect) values. */
     time_str = (char*)"Sun Jan 01 00:00:00 1900\n";
   }  /* if */
   check_assertion(strlen(time_str) < sizeof(curr_date_time));

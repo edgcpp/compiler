@@ -3639,6 +3639,9 @@ extern size_t get_file_size(a_const_char *file_name);
 extern char *get_file_modification_time_string(a_const_char	*file_name,
 					       a_boolean	strip_newline);
 
+/* Get the time given by the SOURCE_DATE_EPOCH environment variable. */
+extern a_boolean get_source_date_epoch(time_t *epoch_time);
+
 /* Is the specified file a regular (e.g., not directory) file. */
 extern a_boolean is_regular_file(a_const_char *file_name);
 

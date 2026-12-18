@@ -2057,6 +2057,13 @@ instead of ``/usr/include`` on the standard include file search list.  (Of
 course, this has no effect if the front end has been configured to have an
 empty "standard list" of include files.)
 
+If the environment variable ``SOURCE_DATE_EPOCH`` is set to a decimal number of
+seconds since the epoch (1970-01-01 00:00:00 UTC) that is no later than the end
+of the year 9999, that time (in UTC) is used as the time of the compilation in
+place of the current (local) time: in the expansions of ``__DATE__`` and
+``__TIME__`` and in the heading of a generated C file.  As with GCC and Clang,
+this makes the output reproducible.  Any other value is ignored.
+
 When the front end is built with the ``__MICROSOFT_OS__`` flag set, the
 environment variable ``TMP`` is used to specify the directory to be used for
 temporary files.  If ``TMP`` is not set, and when ``__MICROSOFT_OS__`` is not
