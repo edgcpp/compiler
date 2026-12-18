@@ -1,5 +1,6 @@
-//type:fn
+//type:fp
 //options_all:--c++20
+// Exporting a static_assert-declaration is valid since P2615R1.
 
 export module MOD;
 

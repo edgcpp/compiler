@@ -1,20 +1,4 @@
 fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_version 999999 --c++20 Test_name.c
-"Test_name.c", line 11: error: an exported declaration must introduce a name
-  export; // No diagnostic after P2615R1 DR
-        ^
-
-"Test_name.c", line 12: error: an exported declaration must introduce a name
-  export static_assert(true); // No diagnostic after P2615R1 DR
-         ^
-
-"Test_name.c", line 16: error: an exported declaration must introduce a name
-    ; // No diagnostic after P2615R1 DR
-    ^
-
-"Test_name.c", line 17: error: an exported declaration must introduce a name
-    static_assert(true); // No diagnostic after P2615R1 DR
-    ^
-
 "Test_name.c", line 21: warning: declaration does not declare anything
   export struct {}; // expected-error {{must be class member}} expected-error {{GNU extension}} expected-error {{does not declare anything}}
          ^
@@ -35,17 +19,9 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
     export using A::ns_mem; // expected-error {{using declaration referring to 'ns_mem' with module linkage cannot be exported}}
                  ^
 
-"Test_name.c", line 44: error: an exported declaration must introduce a name
-  export [[]]; // No diagnostic after P2615R1 DR
-             ^
-
 "Test_name.c", line 45: warning: attribute namespace "example" is unrecognized
   export [[example::attr]]; // expected-warning {{unknown attribute 'example::attr' ignored}}
            ^
-
-"Test_name.c", line 45: error: an exported declaration must introduce a name
-  export [[example::attr]]; // expected-warning {{unknown attribute 'example::attr' ignored}}
-                          ^
 
 "Test_name.c", line 48: error: an export declaration cannot export a name with internal linkage
   export static int a; // expected-error {{declaration of 'a' with internal linkage cannot be exported}}
@@ -79,4 +55,4 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
     export int d; // expected-error {{export declaration appears within anonymous namespace}}
                ^
 
-11 errors detected in the compilation of "Test_name.c".
+5 errors detected in the compilation of "Test_name.c".
