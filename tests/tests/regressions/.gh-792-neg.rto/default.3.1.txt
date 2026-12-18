@@ -1,0 +1,10 @@
+fe_only -DTEST_NUMBER=3 --c++17 --clang --clang_version=210100 Test_name.c
+"Test_name.c", line 11: warning: out-of-order initializers are nonstandard in C++
+  S s = {.y = 2, .x = 1};          // Error: out of order.
+                  ^
+
+"Test_name.c", line 13: error: class "B::<unnamed>" has no field "z"
+  B b = {{{.z = 7}}};              // Error: z is not in the anonymous struct.
+            ^
+
+1 error detected in the compilation of "Test_name.c".
