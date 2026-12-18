@@ -3,6 +3,9 @@ fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_d
             argument types are: (int)
   static_assert(f(0));
                 ^
+"Test_name.c", line 9: note: candidate function template "f" failed deduction
+  constexpr bool f(C auto) {
+                 ^
 "Test_name.c", line 9: note: concept "C" not satisfied for "<int>"
   constexpr bool f(C auto) {
                    ^

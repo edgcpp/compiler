@@ -3253,6 +3253,21 @@ extern int compare_constraints(a_symbol_ptr  sym1,
                                a_symbol_ptr  sym2,
                                a_boolean     *p_equiv = NULL);
 
+EXTERN_THREAD a_diag_list_ptr
+		discardable_constraint_diag_list;
+			/* If non-NULL, a list of diagnostics to which notes
+			   about constraint failures are added only to be
+			   discarded unless the failure is not subject to SFINAE.
+			   A cached negative satisfaction result for a concept
+			   is used for a check whose notes would go to this
+			   list. */
+EXTERN_THREAD a_boolean
+		constraint_notes_omitted;
+			/* TRUE if a cached negative satisfaction result was
+			   used for a check whose notes would go to
+			   discardable_constraint_diag_list, so that the notes
+			   describing that failure are missing from the list. */
+
 extern
 a_boolean is_concept_satisfied(an_expr_node_ptr    constraint,
                                a_template_arg_ptr  args,
