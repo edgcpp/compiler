@@ -3827,9 +3827,12 @@ issued if no more specific position is available.
     if (!class_type
                  ->variant.class_struct_union.is_nonstd_anonymous_union_type) {
       a_type_ptr  look_in = class_type;
-      /* The members of a C++ anonymous union are looked up in the enclosing
-         class (as in aggr_init_field_designator), so record that class. */
-      while (!C_mode() &&
+      /* When a C++ anonymous union is initialized without braces (i.e., by
+         way of a designator of one of its members), its members are looked
+         up in the enclosing class (as in aggr_init_field_designator), so
+         record that class.  With braces, designators inside the braces must
+         name members of the anonymous union itself. */
+      while (!C_mode() && !braced &&
              class_type_supp(look_in)->anonymous_union_kind ==
                                          (an_anonymous_union_kind)auk_field) {
         look_in = parent_class_of(look_in);
