@@ -11303,13 +11303,13 @@ weird Microsoft-mode handling of the __unaligned and __restrict qualifiers).
         dest_type = pm_member_type(dest_type);
         source_type = pm_member_type(source_type);
       } else if (!gpp_version_is(<80000) && !clang_version_is(<70000) &&
-                 !ms_version_is(<1914) &&
+                 !ms_version_is(<1914) && (!microsoft_mode || cpp17_mode) &&
                  is_array(source_type) && is_array(dest_type)) {
         /* N4261 reworked qualification conversions to include arrays (thereby
-           resolving Core issue 330).  Older emulated compilers do not
-           implement that.  P0388R4 (in C++20) adjusted this further to allow
-           conversions from arrays with known bounds to arrays with unknown
-           bounds. */
+           resolving Core issue 330).  Some emulated compilers support this
+           only in certain language modes.  P0388R4 (in C++20) adjusted this
+           further to allow conversions from arrays with known bounds to
+           arrays with unknown bounds. */
         if (!identical_array_type_level(source_type, dest_type) &&
             !(cpp20_mode && !clang_version_is(<140000) &&
               array_type_has_no_bound(dest_type))) {
