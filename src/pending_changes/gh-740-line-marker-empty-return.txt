@@ -1,0 +1,17 @@
+[GH #740]
+GNU line markers: Return to the including file for ""
+
+In GNU mode, a line marker with the file name "" and flag 2 (returning to a
+file) did not return to the file that included the one being left: the
+following lines were attributed to a file named "".  As in GCC, such a line
+marker now returns to the including file, whatever its name, even if the
+file being left has the same name.  For example, with --gnu_version=130000:
+
+  # 30 "inner.h" 1
+  struct B {};
+  # 22 "" 2      // Now returns to the main file (previously to "").
+
+Also, a line marker with flag 1 (entering a file) that names the current
+file (e.g., "# 40 __FILE__ 1") was treated as just changing the line number
+if an earlier line marker had renamed the current file.  It now enters a
+file in that case too.
