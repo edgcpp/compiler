@@ -1,0 +1,30 @@
+[GH #633]
+Microsoft C++ compatibility: constexpr constructors in dllimport classes
+
+In Microsoft mode, default constructors of dllimport classes with virtual
+functions were incorrectly treated as non-constexpr.  Explicitly constexpr
+defaulted constructors were rejected, and implicitly declared constructors
+could not be used in constant expressions.  Both now satisfy the usual
+constexpr requirements.  For example:
+
+  struct __declspec(dllimport) X {
+    constexpr X() = default;  // Previously an error.  Now okay.
+    virtual ~X();
+  };
+
+GNU and Clang emulation modes likewise no longer treat dllimport as a reason
+to disqualify an implicitly declared default constructor from being constexpr.
+
+In Microsoft and GNU modes, ordinary namespace-scope and local static objects
+of these classes, including objects containing them as subobjects, retain
+dynamic initialization.  So do lifetime-extended temporaries bound to
+namespace-scope or local static references.  Folding their constructors into
+static initializers could create direct references to imported vtables that
+DLL import libraries cannot resolve.  Clang mode continues to allow static
+initialization in these cases.
+
+In Microsoft and GNU modes, constexpr and constinit objects of imported
+polymorphic classes are rejected when constant initialization would put a
+direct imported-vtable reference in static storage that cannot be linked.
+This does not affect using their constructors in constant expressions.  Clang
+mode continues to accept these objects.

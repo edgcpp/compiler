@@ -12,6 +12,15 @@ gh-470.sft.cpp:fp:-DTEST_NUMBER=7 --ms_c++20 --microsoft_version=1944 -DHIDDEN=1
 gh-536.sft.cpp:rp:-DTEST_NUMBER=1 --c++17 --g++ --gnu_version=150000:FAIL:Instances of "__thread" variable templates are thread-local
 gh-536.sft.cpp:rp:-DTEST_NUMBER=2 --c++17 --g++ --gnu_version=150000 -tused:FAIL:Instances of "__thread" variable templates are thread-local
 gh-536.sft.cpp:rp:-DTEST_NUMBER=3 --c++17 --clang --clang_version=190100:FAIL:Instances of "__thread" variable templates are thread-local
+gh-633-dllimport-default-member-init.sft.cpp:fp:-DTEST_NUMBER=1 --microsoft --ms_c++17:REQUIREMENTS NOT MET:default member initializer of an imported polymorphic class
+gh-633-dllimport-default-member-init.sft.cpp:fp:-DTEST_NUMBER=2 --c++17 --g++ --ms_extensions:REQUIREMENTS NOT MET:default member initializer of an imported polymorphic class
+gh-633-dllimport-default-member-init.sft.cpp:fp:-DTEST_NUMBER=3 --c++17 --clang --ms_extensions:REQUIREMENTS NOT MET:default member initializer of an imported polymorphic class
+gh-633-dllimport-ordinary-init.sft.cpp:fp:-DTEST_NUMBER=1 --microsoft --ms_c++17:REQUIREMENTS NOT MET:ordinary initialization of imported vtable subobjects
+gh-633-dllimport-ordinary-init.sft.cpp:fp:-DTEST_NUMBER=2 --c++17 --g++ --ms_extensions:REQUIREMENTS NOT MET:ordinary initialization of imported vtable subobjects
+gh-633-dllimport-ordinary-init.sft.cpp:fp:-DTEST_NUMBER=3 --c++17 --clang --ms_extensions:REQUIREMENTS NOT MET:ordinary initialization of imported vtable subobjects
+gh-633-dllimport-type-cycle.sft.cpp:fp:-DTEST_NUMBER=1 --microsoft --ms_c++17:REQUIREMENTS NOT MET:imported vtable search through cyclic reference members
+gh-633-dllimport-type-cycle.sft.cpp:fp:-DTEST_NUMBER=2 --c++17 --g++ --ms_extensions:REQUIREMENTS NOT MET:imported vtable search through cyclic reference members
+gh-633-dllimport-type-cycle.sft.cpp:fp:-DTEST_NUMBER=3 --c++17 --clang --ms_extensions:REQUIREMENTS NOT MET:imported vtable search through cyclic reference members
 gh-642.sft.cpp:fp:-DTEST_NUMBER=4 --ms_c++20 --microsoft_version 1952:FAIL:
 gh-690-negative/test.mft.cpp:fn:-DTEST_NUMBER=1:REQUIREMENTS NOT MET:Mismatches checked through a concept from an enclosing scope
 gh-690/test.mft.cpp:fp:-DTEST_NUMBER=1:REQUIREMENTS NOT MET:A concept from an enclosing scope in two translation units
