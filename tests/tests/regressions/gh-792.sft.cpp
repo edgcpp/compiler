@@ -55,6 +55,32 @@ struct B {
   int w;
 };
 
+// An anonymous union in an anonymous struct.  Previously the designators
+// were reported as naming no field.
+struct C {
+  struct {
+    union { struct { int x, y; }; };
+  };
+  int w;
+};
+
+// Mixing designated and positional initializers is an error in GNU and
+// Microsoft C++20 modes.
+#if !defined(_MSC_VER) && (defined(__clang__) || __cplusplus < 202002L)
+#define MIXED 1
+// A designator applies to the object of the innermost braces, so .y below is
+// o.y, not o.in.y (as in C and clang++; g++ uses o.in.y).
+struct Inner { struct { int x, y; }; };
+struct Outer { Inner in; int y; };
+#if __cplusplus >= 201703L
+struct D : B { int v; };
+#endif
+#endif
+
+// Constant evaluation sees the same values.
+constexpr U cu = {.x = 1, .y = 2, .z = 4};
+static_assert(cu.x == 1 && cu.y == 2 && cu.z == 4, "");
+
 template <typename T> T make() {
   T t = {.x = 1, .y = 2, .z = 4};
   return t;
@@ -97,6 +123,32 @@ int main() {
     B b = {{{.y = 2}}, 3};
     check(b.x == 0 && b.y == 2 && b.z == 0 && b.w == 3);
   }
+  {
+    C c = {.x = 1, .y = 2};
+    check(c.x == 1 && c.y == 2 && c.w == 0);
+  }
+  {
+    C c = {{{{.x = 3, .y = 4}}}, 5};
+    check(c.x == 3 && c.y == 4 && c.w == 5);
+  }
+#ifdef MIXED
+  {
+    S s = {0, 1, .y = 2};
+    check(s.k == 0 && s.x == 1 && s.y == 2 && s.z == 0 && s.w == 0);
+  }
+#ifdef __clang__
+  {
+    Outer o = {1, .y = 2};
+    check(o.in.x == 1 && o.in.y == 0 && o.y == 2);
+  }
+#endif
+#if __cplusplus >= 201703L
+  {
+    D d = {{1, .y = 2}, 3};
+    check(d.x == 1 && d.y == 2 && d.z == 0 && d.w == 0 && d.v == 3);
+  }
+#endif
+#endif
   {
     U u = make<U>();
     check(u.x == 1 && u.y == 2 && u.z == 4);
