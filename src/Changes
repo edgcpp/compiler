@@ -1,5 +1,87 @@
 Version 7.1
 
+12/20/26 [GH #627]
+C++-generating back end: spelling of reference types (IL CHANGE)
+
+The changes for EDGcpfe/26294 in version 6.8 could cause the C++-generating
+back end to emit a synthetic name for a lambda closure type in the
+destination type of a reference cast.  The generated C++ could then fail
+to compile.  The front end now records the written reference cast type in
+the IL.  It also preserves the written base type and reference operator
+when references collapse in casts, declarations, and template arguments.
+The back end uses this information to retain aliases and decltype
+expressions that can be written in the generated C++.  It emits the
+resolved reference type when a decltype operand would require naming an
+unnamed closure outside its scope, including through an enclosing class
+template specialization.  For example, with --c++17:
+
+  void f() {
+    auto&& l = [] {};
+    using R = decltype(l);
+    auto&& r = static_cast<
+        decltype(l)&&>(l);        // Previously generated as: <class __T1 &&>
+    auto& s = static_cast<R&>(l); // Previously generated as: <__T1 &>
+    auto& t = (decltype(l)&)l;    // Previously generated as: (__T1 &)l
+    (void)r;
+    (void)s;
+    (void)t;
+  }
+
+  int& g(int& x) {
+    using R = int&;
+    return static_cast<R&&>(x);  // Previously generated as: <int &>
+  }
+
+  template<class T> struct C {};
+  using RR = int&&;
+  typedef RR &L, &&R;            // Previously generated as: typedef int &L, R;
+  using A = C<RR&>;              // Previously generated as: C<int &>
+
+The previous output gave R the type int.  The generated declaration now
+preserves the written reference operators, so L denotes int& and R denotes
+int&&.
+
+
+12/20/26 [GH #788]
+Dependence of pack expansions in template argument lists
+
+A template argument that is a pack expansion is dependent even if its
+pattern is nondependent.  Previously, the front end could treat such an
+argument as nondependent, which could lead to a spurious diagnostic.
+For example, with --c++11:
+
+  template<class> using Ignored = int;
+  template<class...> struct Count;
+  template<class Head, class... Tail> struct Count<Head, Tail...> {
+    static constexpr unsigned size = 1 + sizeof...(Tail);
+  };
+  template<class... Ts> constexpr unsigned count() {
+    return Count<Ignored<Ts>...>::size;  // Previously rejected.
+  }
+  static_assert(count<char, double>() == 2, "");
+
+The C++-generating back end also preserves the original expansion pattern
+when an alias in the pattern names the pack.
+
+
+12/20/26 [GH #735]
+Nested designated initializers in dependent decltype expressions
+
+Previously, a nested designated initializer in a dependent aggregate
+construction could cause template argument deduction to fail when the
+construction appeared in a decltype return type.  The front end now accepts
+such initializers.  For example, with --c++20:
+
+  struct A { int x; };
+  template<typename T> struct B { A a; T b; };
+  template<typename T> auto f(T x) -> decltype(B<T>{{.x = 1}, x});
+  using R = decltype(f(2));  // Previously rejected; now accepted.
+
+The front end now also distinguishes direct-list initialization (".x{v}") from
+copy-list initialization (".x = {v}") when comparing dependent decltype
+expressions in function template declarations.
+
+
 12/17/26 [GH #668]
 Constexpr temporary with non-trivial destructor
 
