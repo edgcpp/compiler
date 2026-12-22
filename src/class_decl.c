@@ -19640,8 +19640,18 @@ assignment.
     a_boolean  is_list = symbol_is(sym, sk_overloaded_function);
     if (is_list) sym = sym->variant.overloaded_function.symbols;
     for (; sym != NULL; sym = is_list ? sym->next : NULL) {
-      a_routine_ptr  rp = sym->variant.routine.ptr;
-      if (!sym->variant.routine.ptr->is_trivial_copy_function &&
+      a_symbol_ptr   rout_sym = sym;
+      a_routine_ptr  rp;
+#if MICROSOFT_EXTENSIONS_ALLOWED
+      if (microsoft_bugs && symbol_is(sym, sk_function_template)) {
+        rout_sym = copy_assignment_specialization(sym, NULL, NULL, NULL);
+      }  /* if */
+#endif /* MICROSOFT_EXTENSIONS_ALLOWED */
+      if (rout_sym == NULL || !symbol_is(rout_sym, sk_member_function)) {
+        continue;
+      }  /* if */
+      rp = rout_sym->variant.routine.ptr;
+      if (!rp->is_trivial_copy_function &&
           is_copy_assignment_operator_type(rp->type, class_type,
                                            /*move_assign_okay=*/TRUE,
                                            (a_boolean*)NULL,
