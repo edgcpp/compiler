@@ -1,0 +1,6 @@
+[GH #798]
+Crash checking assignment operators of a union member
+
+The front end could crash when a union member's type declared both a copy
+or move assignment operator and an assignment operator template.  The crash
+depended on the order of the declarations.  This is now fixed.
