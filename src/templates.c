@@ -46176,6 +46176,29 @@ guide is recorded in the template symbol supplement associated with alias_sym.
 }  /* create_transformed_deduction_guide_for_alias_template */
 
 
+a_boolean is_generated_deduction_guide(a_routine_ptr  routine)
+/*
+Return TRUE if routine is a deduction guide that was generated when class
+template argument deduction was done rather than declared: an implicit guide
+(generated from a constructor), or a guide transformed from another guide by
+create_transformed_deduction_guide (for deduction through an alias template,
+a type template template parameter, or an inherited constructor).  A
+transformed guide is marked compiler_generated only if the guide it was
+transformed from is, and the prototype instantiation of a transformed guide
+template has no symbol.
+*/
+{
+  a_template_ptr  class_templ = routine->variant.class_template;
+
+  return special_kind_is(routine, sfk_deduction_guide) &&
+         (routine->compiler_generated ||
+          routine->is_deduction_guide_from_inheriting_ctor ||
+          class_templ->kind ==
+                       (a_template_kind)templk_template_template_param ||
+          is_alias_template_symbol(symbol_for(class_templ)));
+}  /* is_generated_deduction_guide */
+
+
 static a_boolean alias_like_ctad_transformation_needed(
                                              a_symbol_ptr          tttp_sym,
                                              a_template_param_ptr  tttp_params,
