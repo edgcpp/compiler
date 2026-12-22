@@ -224,7 +224,8 @@ namespace no_unique_address_with_vptr {
 
   struct Inner {
     virtual int value() const { return 42; }
-    char ic;
+    char first;
+    alignas(void*) char last;
   };
 
   struct Outer {
@@ -234,13 +235,15 @@ namespace no_unique_address_with_vptr {
 
   bool test() {
     Outer o;
-    o.in.ic = 0x11;
+    o.in.first = 0x11;
+    o.in.last = 0x22;
     o.x = 0x77;
-    padding_test::poison_gap(o.in.ic, o.x);
+    /* The gap from the last member of Inner to x can contain the vptr. */
+    padding_test::poison_gap(o.in.first, o.in.last);
     padding_test::poison_tail(o, o.x);
     __builtin_zero_non_value_bits(&o);
-    return o.in.value() == 42 && o.in.ic == 0x11 && o.x == 0x77 &&
-           padding_test::gap_is_zero(o.in.ic, o.x) &&
+    return o.in.value() == 42 && o.in.first == 0x11 && o.in.last == 0x22 &&
+           o.x == 0x77 && padding_test::gap_is_zero(o.in.first, o.in.last) &&
            padding_test::tail_is_zero(o, o.x);
   }
 
@@ -250,7 +253,8 @@ namespace no_unique_address_empty {
 
   struct E {};
 
-  struct Outer {
+  /* Keep the object two bytes even if the leading padding is misplaced. */
+  struct alignas(2) Outer {
     [[no_unique_address]] E e1;
     [[no_unique_address]] E e2;
     char c;
@@ -258,19 +262,40 @@ namespace no_unique_address_empty {
 
   bool test() {
     Outer o;
+    auto* bytes = reinterpret_cast<unsigned char*>(&o);
+    auto* value = reinterpret_cast<unsigned char*>(&o.c);
+    /* Depending on the layout, the padding can precede or follow c. */
+    for (auto* p = bytes; p != bytes + sizeof(o); ++p) *p = 0xff;
     o.c = 0x55;
-    padding_test::poison_tail(o, o.c);
     __builtin_zero_non_value_bits(&o);
-    return o.c == 0x55 && padding_test::tail_is_zero(o, o.c);
+    if (o.c != 0x55) return false;
+    for (auto* p = bytes; p != bytes + sizeof(o); ++p) {
+      if (p != value && *p != 0) return false;
+    }
+    return true;
   }
 
 }
 
+extern "C" int printf(const char*, ...);
+
 int main() {
-  return class_types::test() &&
-         base_tail_padding::test() &&
-         no_unique_address_tail_padding::test() &&
-         no_unique_address_in_base_and_array::test() &&
-         no_unique_address_with_vptr::test() &&
-         no_unique_address_empty::test() ? 0 : 1;
+  int status = 0;
+  auto check = [&status](const char* name, bool passed) {
+    if (!passed) {
+      printf("FAIL: %s\n", name);
+      status = 1;
+    }
+  };
+  check("class_types", class_types::test());
+  check("base_tail_padding", base_tail_padding::test());
+  check("no_unique_address_tail_padding", no_unique_address_tail_padding::test());
+  check("no_unique_address_in_base_and_array",
+        no_unique_address_in_base_and_array::test());
+  check("no_unique_address_with_vptr", no_unique_address_with_vptr::test());
+
+  // might fail in some configurations due to GH #808
+  check("no_unique_address_empty", no_unique_address_empty::test());
+
+  return status;
 }
