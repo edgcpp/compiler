@@ -1,5 +1,5 @@
 //type:fp
-//options_all: --c++23
+//options_all: --c++23 --type_traits_helpers
 
 template<class T> union U { T member; };
 
