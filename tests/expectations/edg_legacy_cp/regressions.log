@@ -28,6 +28,7 @@ gh-591-enum-underlying-type-cv.sft.cpp:fp:-DTEST_NUMBER=1 --c++14:FAIL:Ignore cv
 gh-628.sft.cpp:fp:-DTEST_NUMBER=1 --c++20:FAIL:copy/move functions masked by more constrained ones
 gh-660-friend-constraint-type-transform.sft.cpp:fp:-DTEST_NUMBER=1 --c++20:FAIL:Type-transforming builtins with dependent operands
 gh-693-type-transform-type-start.sft.cpp:fp:-DTEST_NUMBER=1 --c++20:FAIL:Type-transforming builtin at the start of a parameter or operand
+gh-758-builtin-zero-non-value-bits-class.sft.cpp:rp:-DTEST_NUMBER=1 --ms_c++20 --microsoft_version 1950:FAIL:Clear padding in class types, bases, and [[no_unique_address]] members.
 has-unique-object-rep-bit-field.sft.cpp:fp:-DTEST_NUMBER=10 --clang --clang_version=160000:FAIL:has_unique_object_representations with unnamed bit-fields
 has-unique-object-rep-bit-field.sft.cpp:fp:-DTEST_NUMBER=11 --clang --clang_version=170000:FAIL:has_unique_object_representations with unnamed bit-fields
 has-unique-object-rep-bit-field.sft.cpp:fp:-DTEST_NUMBER=12 --microsoft:FAIL:has_unique_object_representations with unnamed bit-fields
