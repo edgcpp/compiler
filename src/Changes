@@ -1,5 +1,48 @@
 Version 7.1
 
+12/21/26 [GH #662]
+GNU/Clang/MSVC compatibility: pointer and array qualification conversions
+
+In GNU and Clang C++ modes, an implicit conversion between multilevel pointer
+types that adds const below the first level without adding it at every
+intermediate level (e.g., "char **" to "const char **") was accepted with a
+warning.  Such a conversion is not const-safe and is not a valid qualification
+conversion; GCC and Clang reject it.  It is now an error.  The qualification
+conversion changes for EDGcpfe/18553 are now also enabled for Clang 7.x and
+later.  In Microsoft mode, these changes now apply only when emulating MSVC
+19.14 or later in C++17 or later mode.  Conversions to arrays of unknown
+bound remain disabled for Clang versions before 14.  For example, with --g++:
+
+  void f(char **p) {
+    const char **q = p;  // Now an error.
+  }
+
+
+12/21/26 [GH #758]
+Microsoft compatibility: __builtin_zero_non_value_bits on arrays and typedefs
+
+In Microsoft emulation mode, passing a pointer to an array of scalars or
+unions to __builtin_zero_non_value_bits could cause an internal error.  The
+call now evaluates its argument without clearing any padding.
+
+The built-in now clears padding in typedef'd structs and arrays of structs
+just as it does for the underlying types, and also handles class types and
+arrays of class types.  For example, with --ms_c++17 --microsoft_version 1950:
+
+  struct S { char c; int i; };
+  typedef S A[2];
+  void f(A* p) {
+    __builtin_zero_non_value_bits(p);  // Previously left padding unchanged.
+  }
+
+The built-in also now clears padding in nested struct and array members
+without overwriting member values when an alignment gap precedes the member,
+and handles [[no_unique_address]] members whose tail padding is reused by
+subsequent members without an internal error or overwriting those members.
+It also clears padding around bit-fields without changing the values of
+named bit-fields.
+
+
 12/20/26 [GH #627]
 C++-generating back end: spelling of reference types (IL CHANGE)
 
