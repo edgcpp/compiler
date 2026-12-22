@@ -5976,8 +5976,20 @@ to the error severity of the error to be issued.
     issue_error = TRUE;
 #endif /* DEBUG */
   }  /* if */
-  *severity = (open_flags & OFF_COMMAND_LINE) != 0 ? es_command_line_error
-                                                   : es_catastrophe;
+
+  check_assertion_str(!((open_flags & OFF_COMMAND_LINE) != 0 &&
+                        (open_flags & OFF_WARNING) != 0),
+                      "OFF_COMMAND_LINE and OFF_WARNING are mutually "
+                      "exclusive");
+
+  if ((open_flags & OFF_COMMAND_LINE) != 0) {
+    *severity = es_command_line_error;
+  } else if ((open_flags & OFF_WARNING) != 0) {
+    *severity = es_warning;
+  } else {
+    *severity = es_catastrophe;
+  }  /* if */
+
   return issue_error;
 }  /* open_error_should_be_issued */
 
@@ -6009,7 +6021,8 @@ is not Unicode.
 #endif /* DEBUG */
   if (file == NULL &&
       open_error_should_be_issued(open_flags, open_result, &severity)) {
-    /* Note that file_open_error does not return when called from here. */
+    /* Note that file_open_error does not return when called from here,
+       unless OFF_WARNING was specified. */
     file_open_error(severity, ec_source, file_name, open_result);
   }  /* if */
   return file;
@@ -6063,7 +6076,8 @@ code for the description of the file to be used if an error is issued.
 #endif /* DEBUG */
   if (file == NULL &&
       open_error_should_be_issued(open_flags, &open_result, &severity)) {
-    /* Note that file_open_error does not return when called from here. */
+    /* Note that file_open_error does not return when called from here,
+       unless OFF_WARNING was specified. */
     file_open_error(severity, file_kind, file_name, &open_result);
   }  /* if */
   return file;
@@ -6101,7 +6115,8 @@ the description of the file to be used if an error is issued.
 #endif /* DEBUG */
   if (file == NULL &&
       open_error_should_be_issued(open_flags, &open_result, &severity)) {
-    /* Note that file_open_error does not return when called from here. */
+    /* Note that file_open_error does not return when called from here,
+       unless OFF_WARNING was specified. */
     file_open_error(severity, file_kind, file_name, &open_result);
   }  /* if */
   return file;
@@ -6137,7 +6152,8 @@ error is issued.
 #endif /* DEBUG */
   if (file == NULL &&
       open_error_should_be_issued(open_flags, &open_result, &severity)) {
-    /* Note that file_open_error does not return when called from here. */
+    /* Note that file_open_error does not return when called from here,
+       unless OFF_WARNING was specified. */
     file_open_error(severity, file_kind, file_name, &open_result);
   }  /* if */
   return file;

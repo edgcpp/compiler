@@ -1,0 +1,8 @@
+#!/bin/bash
+# Compile with --pch using a read-only PCH directory.
+mkdir -p pch_dir
+chmod a-w pch_dir
+eccp --cpfe_only --pch --pch_dir pch_dir --pch_messages "$@"
+status=$?
+chmod u+w pch_dir
+exit $status
