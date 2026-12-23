@@ -39,14 +39,6 @@ fe_only -DTEST_NUMBER=1 --clang -e 200 --no_wrap_diagnostics --clang_version 999
   #pragma clang attribute push (__attribute__((optnone)), apply_to = function) // expected-note 2 {{conflicting attribute is here}}
           ^
 
-"Test_name.c", line 33: warning: the "always_inline" attribute is ignored on non-inline functions
-  __attribute__((always_inline)) void optnone1(void) { } // expected-warning {{'always_inline' attribute ignored}}
-                 ^
-
-"Test_name.c", line 38: warning: the "always_inline" attribute is ignored on non-inline functions
-  __attribute__((always_inline)) void optnone3(void) { } // expected-warning {{'always_inline' attribute ignored}}
-                 ^
-
 "Test_name.c", line 41: warning: unrecognized #pragma
   #pragma clang attribute pop
           ^

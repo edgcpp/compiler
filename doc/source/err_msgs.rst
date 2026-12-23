@@ -6974,7 +6974,8 @@ Error Messages
      | invalid qualifier for *"type"*\  (a derived class is not allowed here)
  * - ``2473``\ 
    - | ``always_inline_requires_inline``\ :
-     | the "always_inline" attribute is ignored on non-inline functions
+     | calls to a non-inline function with "always_inline" might not be
+       inlined
  * - ``2474``\ 
    - | ``inheriting_ctor_not_from_direct_base``\ :
      | inheriting constructors must be inherited from a direct base class

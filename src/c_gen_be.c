@@ -11208,6 +11208,9 @@ if this routine has a body (dump nothing if it has no body).
   a_boolean       for_inlining_only;
   a_boolean       body_only_for_inlining = FALSE;
   a_boolean       need_gnu_inline_attr = FALSE;
+#if GNU_EXTENSIONS_ALLOWED
+  a_boolean       always_inline_suppressed = FALSE;
+#endif /* GNU_EXTENSIONS_ALLOWED */
 
   if (c99_mode && rout->definition_for_inlining_only &&
       !gcc_version_is(< 50000)
@@ -11582,12 +11585,23 @@ declare_routine:
         }  /* if */
       }  /* if */
 #endif /* C_GEN_BE_GENERATES_C23 && (...) */
+#if GNU_EXTENSIONS_ALLOWED
+      if (!has_defn && rout->always_inline && gcc_is_generated_code_target) {
+        /* gcc gives an error on a call to an always_inline routine whose
+           body is not available, as is the case here (e.g., for a template
+           instance defined in another translation unit), so suppress the
+           always_inline attribute on this declaration. */
+        rout->always_inline = FALSE;
+        always_inline_suppressed = TRUE;
+      }  /* if */
+#endif /* GNU_EXTENSIONS_ALLOWED */
       dump_general_declaration_using_type(rout->type, &rout->source_corresp,
                                           NO_VARIABLE, rout, NO_FIELD, NO_TEMP,
                                           NO_NAME, TQ_NONE,
                                           /*suppress_const=*/FALSE,
                                           NO_COUNTER);
 #if GNU_EXTENSIONS_ALLOWED
+      if (always_inline_suppressed) rout->always_inline = TRUE;
       if (has_gnu_routine_supp(rout)) {
         form_asm_name(gnu_routine_supp(rout)->asm_name, &octl);
       }  /* if */

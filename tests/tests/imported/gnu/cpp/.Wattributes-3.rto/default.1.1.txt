@@ -1,9 +1,17 @@
 fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_diagnostics Test_name.c
-"Test_name.c", line 14: warning: the "always_inline" attribute is ignored on non-inline functions
+"Test_name.c", line 14: warning: attribute "__always_inline__" conflicts with earlier attribute "__noinline__"
   ATTR ((__always_inline__))
   ^
 
-"Test_name.c", line 58: warning: the "always_inline" attribute is ignored on non-inline functions
+"Test_name.c", line 29: warning: attribute "__noinline__" conflicts with earlier attribute "__always_inline__"
+  ATTR ((__noinline__))
+  ^
+
+"Test_name.c", line 48: warning: attribute "__noinline__" conflicts with earlier attribute "__always_inline__"
+  ATTR ((__noinline__))
+  ^
+
+"Test_name.c", line 58: warning: attribute "__always_inline__" conflicts with earlier attribute "__noinline__"
   ATTR ((__always_inline__))
   ^
 
