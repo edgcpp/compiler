@@ -1,0 +1,16 @@
+[GH #536]
+Thread-local variables are defined only once in the generated C
+
+The C-generating back end put out a file-scope thread-local variable
+("thread_local", "_Thread_local", or "__thread") as a non-defining declaration
+followed by its definition, unless the generated code targeted C23
+(C_GEN_BE_GENERATES_C23 TRUE).  In C23, however, such a declaration is itself
+a definition, and GCC 15 and later reject the pair in their default (C23)
+mode.  So when a configuration with C_GEN_BE_GENERATES_C23 FALSE had its
+generated code compiled by such a GCC, compilation failed.  For example:
+
+  static __thread int tls = 10;  // Previously, GCC 15 rejected the
+                                 // generated C (redefinition of "tls").
+
+The back end now always puts out only the definition of such a variable, which
+is valid in every version of C.
