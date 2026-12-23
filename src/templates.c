@@ -6796,10 +6796,8 @@ user later during real instantiations.
         !is_valid_static_member_constant_type(
                                  var_ptr->type, var_ptr, is_constant_member,
                                  is_variable_template,
-                                 var_ptr->is_prototype_instantiation)) {
-      /* Issue a diagnostic for an invalid member constant type. */
-      var_ptr->type = report_invalid_member_constant(
-                                          dps, var_ptr->type, &pos_curr_token);
+                                 var_ptr->is_prototype_instantiation) &&
+        reject_invalid_member_constant(dps, &var_ptr->type, &pos_curr_token)) {
       scan_and_discard_init_component(dps);
     } else {
       if (!var_ptr->initializer_in_class || var_ptr->is_inline) {
@@ -8059,10 +8057,9 @@ expression context) rather than a declaration.
         !is_valid_static_member_constant_type(
                                  var_ptr->type, var_ptr, is_constant_member,
                                  is_var_templ_instance,
-                                 /*nonreal_context=*/FALSE)) {
-      /* Issue a diagnostic for an invalid member constant type. */
-      var_ptr->type = report_invalid_member_constant(
-                                    &dps, var_ptr->type, &pos_curr_token);
+                                 /*nonreal_context=*/FALSE) &&
+        reject_invalid_member_constant(&dps, &var_ptr->type,
+                                       &pos_curr_token)) {
       scan_and_discard_init_component(&dps);
     } else {
       if (!dps.has_direct_initializer && curr_token == tok_assign &&
