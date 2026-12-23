@@ -37,6 +37,18 @@ mem_manage.c -- Memory management routines.
 BEGIN_EDG_NAMESPACE
 
 /*
+The number of bytes at the end of each mapped memory region block that are
+never handed out, and that are marked as unaddressable when AddressSanitizer is
+in use, so that writing past the end of a block is detected (as it is for
+blocks obtained from malloc).  Mapped blocks are otherwise contiguous.
+*/
+#if USE_MMAP_FOR_MEMORY_REGIONS && ADDRESS_SANITIZER_IN_USE
+#define MEM_BLOCK_REDZONE_SIZE ((sizeof_t)64)
+#else /* !(USE_MMAP_FOR_MEMORY_REGIONS && ADDRESS_SANITIZER_IN_USE) */
+#define MEM_BLOCK_REDZONE_SIZE ((sizeof_t)0)
+#endif /* USE_MMAP_FOR_MEMORY_REGIONS && ADDRESS_SANITIZER_IN_USE */
+
+/*
 Define a macro that is TRUE in configurations that need the
 memory_allocation_map to be tracked (to ensure all general allocation is freed
 or for checking purposes); otherwise, this macro is FALSE and any non-reclaimed
@@ -92,7 +104,8 @@ STATIC_THREAD a_mem_block_header_ptr
 		reusable_blocks_list;
 			/* List of memory blocks freed and available for
 			   reuse.  These are only partial blocks; full blocks
-			   are actually freed with free. */
+			   are actually freed with free (unless
+			   okay_to_free_mem_blocks is FALSE). */
 
 STATIC_THREAD a_boolean
 		okay_to_free_mem_blocks;
@@ -182,6 +195,12 @@ STATIC_THREAD unsigned long
 		num_mapped_bytes_from_pch;
 			/* Number of bytes of memory that have been mapped
 			   from a precompiled header file. */
+
+STATIC_THREAD unsigned long
+		num_bytes_in_mem_mappings;
+			/* Number of bytes in the mappings from which mapped
+			   memory region blocks are carved (including the
+			   parts not yet handed out). */
 #endif /* USE_MMAP_FOR_MEMORY_REGIONS */
 
 STATIC_THREAD unsigned long
@@ -444,22 +463,72 @@ STATIC_THREAD a_boolean
 STATIC_THREAD sizeof_t
 		mmap_size_allocated;
 			/* The number of bytes of mapped memory that have
-			   been allocated.  This is usually the same as
-			   mmap_file_offset, except when a precompiled
-			   header file is in use.  The memory mapped from
-			   the PCH file is included in mmap_size_allocated,
-			   but not in mmap_file_offset. */
+			   been allocated for memory region blocks,
+			   including the blocks mapped from a precompiled
+			   header file. */
 
 STATIC_THREAD sizeof_t
 		mmap_file_offset;
-			/* The offset into the mmap file of the next block
-			   to be allocated. */
+			/* The offset into the mmap file of the next mapping
+			   to be created. */
 
 STATIC_THREAD an_mmap_handle
 		memory_region_file;
 			/* The temporary file used to back the memory mapped
-			   region blocks (NULL when anonymous mappings
+			   region blocks (NULL when anonymous mappings, or
+			   on Windows sections backed by the paging file,
 			   are used). */
+
+/*
+A mapping from which memory region blocks are carved by alloc_new_mem_block.
+*/
+typedef struct a_mem_mapping {
+  char		*addr;	/* The address of the first byte of the mapping. */
+  sizeof_t	size;	/* The size of the mapping, in bytes. */
+} a_mem_mapping;
+
+namespace detail {
+
+template<>
+struct Is_trivially_copyable_edg_impl<a_mem_mapping> :
+                                                Integral_constant<bool, true> {
+};  /* Is_trivially_copyable_edg_impl */
+
+template<>
+struct Is_trivially_destructible_edg_impl<a_mem_mapping> :
+                                                Integral_constant<bool, true> {
+};  /* Is_trivially_destructible_edg_impl */
+
+}  /* namespace detail */
+
+using a_mem_mapping_array = Dyn_array<a_mem_mapping, Direct_allocator>;
+                        /* The type of the array of the mappings out of which
+                           mapped memory region blocks are carved. */
+
+STATIC_THREAD a_mem_mapping_array
+		*mem_mappings;
+			/* The mappings created by alloc_new_mem_block, in
+			   the order in which they were created. */
+
+STATIC_THREAD char
+		*mapped_mem_avail;
+			/* The first byte of the current mapping that has not
+			   been handed out yet (NULL if there is no current
+			   mapping). */
+
+STATIC_THREAD char
+		*mapped_mem_end;
+			/* The byte after the end of the current mapping (NULL
+			   if there is no current mapping). */
+
+STATIC_THREAD a_mem_alloc_history_number
+		num_pch_mapped_history_entries;
+			/* The number of entries at the start of
+			   mem_alloc_history that describe blocks mapped from
+			   a precompiled header file (each of which is a
+			   mapping of its own, not part of an entry of
+			   mem_mappings). */
+
 
 void record_mapped_mem_block(a_void_ptr	addr,
 			     sizeof_t	size)
@@ -469,12 +538,18 @@ mapped to a file.  This is used when regions from a PCH input
 file are mapped into the address space of subsequent compilation.
 */
 {
+  /* The blocks mapped from a PCH file must precede the blocks allocated by
+     alloc_new_mem_block in the history (see free_mapped_mem_blocks). */
+  check_assertion(num_pch_mapped_history_entries ==
+                                            num_of_mem_alloc_history_entries);
   /* Record this allocation in the memory allocation history array. */
   add_mem_alloc_history_entry(addr, size);
   /* The number of entries actually used is always the same as the
      number of entries that exist in mmap mode. */
   mem_alloc_history_entries_used = num_of_mem_alloc_history_entries;
+  num_pch_mapped_history_entries = num_of_mem_alloc_history_entries;
   mmap_size_allocated += size;
+  register_lsan_root_region(addr, size);
 #if DEBUG
   /* Record the total amount of allocated memory that was allocated via
      memory mapped files. */
@@ -493,15 +568,34 @@ Unmap the memory blocks that have been mapped.
   a_mem_alloc_history_number	n;
 
   for (n = 0; n < num_of_mem_alloc_history_entries; ++n) {
-    sizeof_t	size = mem_alloc_history[n].size;
-    unmap_memory(mem_alloc_history[n].addr, size);
+    a_mem_alloc_history_ptr	mahp = &mem_alloc_history[n];
+    /* Undo any marking of parts of the block as unaddressable, since the
+       address range may be put to other uses once it is unmapped. */
+    unpoison_memory(mahp->addr, mahp->size);
+    unregister_lsan_root_region(mahp->addr, mahp->size);
+    if (n < num_pch_mapped_history_entries) {
+      /* This block was mapped from a PCH file on its own. */
+      unmap_memory(mahp->addr, mahp->size);
+    }  /* if */
 #if DEBUG
     /* Record the total amount of allocated memory that was allocated via
        memory mapped files. */
-    num_mapped_bytes_allocated -= (unsigned long)size;
-    adjust_record_of_total_allocation(-(long)size);
+    num_mapped_bytes_allocated -= (unsigned long)mahp->size;
+    adjust_record_of_total_allocation(-(long)mahp->size);
 #endif /* DEBUG */
   }  /* for */
+  /* The other blocks were carved out of the mappings, which are unmapped as
+     a whole. */
+  for (const a_mem_mapping &mapping : *mem_mappings) {
+    unmap_memory(mapping.addr, mapping.size);
+#if DEBUG
+    num_bytes_in_mem_mappings -= (unsigned long)mapping.size;
+#endif /* DEBUG */
+  }  /* for */
+  mem_mappings->clear();
+  mapped_mem_avail = NULL;
+  mapped_mem_end = NULL;
+  num_pch_mapped_history_entries = 0;
   num_of_mem_alloc_history_entries = 0;
   mem_alloc_history_entries_used = 0;
   /* Reset the number of bytes allocated in the memory mapped file so that
@@ -509,6 +603,133 @@ Unmap the memory blocks that have been mapped.
   mmap_size_allocated = 0;
   mmap_file_offset = 0;
 }  /* free_mapped_mem_blocks */
+
+
+#if ADDRESS_SANITIZER_IN_USE
+
+static void unpoison_mapped_mem_blocks()
+/*
+Mark all of the memory in the mapped memory region blocks as addressable for
+AddressSanitizer, including the parts that were marked as unaddressable to
+catch invalid accesses (the space in freed blocks and the redzone at the end
+of each block).  This is done while the blocks are written to a PCH file in
+their entirety; repoison_mapped_mem_blocks restores the marking afterwards.
+*/
+{
+  a_mem_alloc_history_number	n;
+
+  for (n = 0; n < num_of_mem_alloc_history_entries; ++n) {
+    unpoison_memory(mem_alloc_history[n].addr, mem_alloc_history[n].size);
+  }  /* for */
+}  /* unpoison_mapped_mem_blocks */
+
+#else /* !ADDRESS_SANITIZER_IN_USE */
+
+#define unpoison_mapped_mem_blocks() /* Nothing */
+
+#endif /* ADDRESS_SANITIZER_IN_USE */
+
+
+static char *map_mem_block_memory(char     *addr,
+                                  sizeof_t size)
+/*
+Map size bytes of memory (a multiple of the host page size) out of which
+memory region blocks will be carved, at addr, or at an address picked by the
+system if addr is NULL.  The mapping is recorded so that it is unmapped by
+free_mapped_mem_blocks.  Return the address of the mapping, or NULL if the
+memory could not be mapped.
+*/
+{
+  char	*result;
+
+  result = (char*)map_memory_region_file(memory_region_file, addr,
+                                         /*curr_size=*/(sizeof_t)0, size,
+                                         mmap_file_offset);
+  if (result != NULL) {
+    a_mem_mapping	mapping = { result, size };
+
+    mem_mappings->push_back(mapping);
+    mmap_file_offset += size;
+#if DEBUG
+    num_bytes_in_mem_mappings += (unsigned long)size;
+#endif /* DEBUG */
+  }  /* if */
+  return result;
+}  /* map_mem_block_memory */
+
+
+static char *get_mapped_memory(sizeof_t size)
+/*
+Return the address of size bytes (a multiple of the host page size) of mapped
+memory for a new memory region block, mapping more memory if necessary.  A
+catastrophic error is issued if the memory cannot be mapped.
+*/
+{
+  char		*result = NULL;
+  sizeof_t	avail = (sizeof_t)(mapped_mem_end - mapped_mem_avail);
+
+  if (size <= avail) {
+    /* Carve the block out of the current mapping. */
+    result = mapped_mem_avail;
+    mapped_mem_avail += size;
+  } else {
+#if USE_FIXED_ADDRESS_FOR_MMAP
+    if (fixed_address_for_mmap != NULL) {
+      /* The blocks are allocated contiguously starting at the fixed address,
+         so that the blocks have the same addresses in every compilation that
+         allocates the same sequence of blocks (which is what allows the
+         memory regions in a PCH file to be mapped back in).  Extend the
+         current mapping (if any) with one that immediately follows it; the
+         new block may straddle the two. */
+      char     *start = (char*)fixed_address_for_mmap + mmap_size_allocated;
+      char     *map_addr = (mapped_mem_end != NULL) ? mapped_mem_end : start;
+      sizeof_t needed = size - avail;
+      sizeof_t map_size = max_val(needed, MEMORY_REGION_MAPPING_SIZE);
+      char     *mapping = map_mem_block_memory(map_addr, map_size);
+
+      check_assertion(mapped_mem_avail == NULL || mapped_mem_avail == start);
+      if (mapping == NULL && map_size != needed) {
+        /* A large mapping isn't possible there; settle for what is needed
+           right now. */
+        map_size = needed;
+        mapping = map_mem_block_memory(map_addr, map_size);
+      }  /* if */
+      if (mapping != NULL) {
+        result = start;
+        mapped_mem_avail = start + size;
+        mapped_mem_end = mapping + map_size;
+      } else if (mmap_size_allocated == 0) {
+        /* Nothing could be mapped at the fixed address.  Use
+           system-assigned addresses for all subsequent allocations
+           instead. */
+        fixed_address_for_mmap = NULL;
+      }  /* if */
+    }  /* if */
+    if (fixed_address_for_mmap == NULL)
+#endif /* USE_FIXED_ADDRESS_FOR_MMAP */
+    /* Do not add code here. */
+    {
+      if (size > MEMORY_REGION_MAPPING_SIZE / 4) {
+        /* A large block gets a mapping of its own, leaving the current
+           mapping available for subsequent blocks. */
+        result = map_mem_block_memory((char*)NULL, size);
+      } else {
+        /* Start a new mapping.  The rest of the current mapping (which is
+           smaller than this block) is abandoned. */
+        result = map_mem_block_memory((char*)NULL,
+                                      MEMORY_REGION_MAPPING_SIZE);
+        if (result != NULL) {
+          mapped_mem_avail = result + size;
+          mapped_mem_end = result + MEMORY_REGION_MAPPING_SIZE;
+        }  /* if */
+      }  /* if */
+    }
+    if (result == NULL) {
+      catastrophe(ec_unable_to_get_mapped_memory);
+    }  /* if */
+  }  /* if */
+  return result;
+}  /* get_mapped_memory */
 
 
 a_void_ptr alloc_new_mem_block(sizeof_t size)
@@ -519,43 +740,24 @@ so that the memory region storage may be obtained in a separate
 range of addresses.  This, in turn, simplifies the processing needed
 to ensure that the precompiled header processing routines can read
 the memory regions into the same addresses that were used when the
-PCH was created.
+PCH was created.  To keep the number of mappings small (and, where
+supported, to allow the memory to be backed by huge pages), the blocks
+are carved out of mappings of MEMORY_REGION_MAPPING_SIZE bytes.  size must
+be a multiple of the host page size.
 */
 {
-  a_void_ptr	addr = NULL;
+  a_void_ptr	addr;
 
   if (!mmap_initialized) {
     /* On the first call, open a backing file if the host requires one. */
     memory_region_file = open_memory_region_tmp_file();
-    mmap_size_allocated = 0;
     mmap_initialized = TRUE;
-    mmap_file_offset = 0;
-#if USE_FIXED_ADDRESS_FOR_MMAP
-    /* Attempt using the fixed address; if the mapping fails, clear
-       fixed_address_for_mmap so that all subsequent allocations use a
-       system-assigned address instead. */
-    addr = map_memory_region_file(memory_region_file,
-                                  (void*)fixed_address_for_mmap,
-                                  mmap_size_allocated, size, mmap_file_offset);
-    if (addr == NULL) {
-      fixed_address_for_mmap = NULL;
-    }  /* if */
-#endif /* USE_FIXED_ADDRESS_FOR_MMAP */
   }  /* if */
-  if (addr == NULL) {
-    addr = map_memory_region_file(memory_region_file,
-#if USE_FIXED_ADDRESS_FOR_MMAP
-                                  /*base_addr=*/(void*)fixed_address_for_mmap,
-#else /* !USE_FIXED_ADDRESS_FOR_MMAP */
-                                  /*base_addr=*/NULL,
-#endif /* USE_FIXED_ADDRESS_FOR_MMAP */
-                                  mmap_size_allocated, size, mmap_file_offset);
-  }  /* if */
-  if (addr == NULL) {
-    catastrophe(ec_unable_to_get_mapped_memory);
-  }  /* if */
+  addr = get_mapped_memory(size);
   mmap_size_allocated += size;
-  mmap_file_offset += size;
+  /* Only the blocks are registered with LeakSanitizer, not whole mappings,
+     so that it does not scan the parts of the mappings not yet in use. */
+  register_lsan_root_region(addr, size);
   /* Record this allocation in the memory allocation history array. */
   add_mem_alloc_history_entry(addr, size);
   /* The number of entries actually used is always the same as the
@@ -706,11 +908,16 @@ a smaller-sized block.  Return a pointer to the block header.
       ++num_reclaim_successes;
 #endif /* DEBUG */
       hdr = hdr_found;
+      /* The space in the block was marked as unaddressable when the block
+         was put on the reusable list (see poison_free_mem_block). */
+      unpoison_memory(hdr->start_of_block,
+                      (sizeof_t)(hdr->after_end_of_block -
+                                 hdr->start_of_block));
       goto have_hdr;
     }  /* if */
   }  /* if */
   /* No piece available for reuse, so allocate a new one. */
-  alloc_size = min_size + adjusted_header_size;
+  alloc_size = min_size + adjusted_header_size + MEM_BLOCK_REDZONE_SIZE;
 #ifdef USING_PURIFY
   if (!purify_is_active) {
 #endif /* USING_PURIFY */
@@ -734,20 +941,20 @@ a smaller-sized block.  Return a pointer to the block header.
   do_host_alignment(&alloc_size);
 #if STANDALONE_UTILITY_PROGRAM
   alloc_addr = malloc_with_check(alloc_size);
-#else /* !STANDALONE_UTILITY_PROGRAM */
+#elif USE_MMAP_FOR_MEMORY_REGIONS
+  /* All memory region blocks are obtained from mapped memory, whether or not
+     precompiled header processing is required.  Make sure the size is a
+     multiple of the host page size. */
+  alloc_size = do_page_alignment(alloc_size);
+  alloc_addr = alloc_new_mem_block(alloc_size);
+#else /* !STANDALONE_UTILITY_PROGRAM && !USE_MMAP_FOR_MEMORY_REGIONS */
   if (precompiled_header_processing_required) {
-#if USE_MMAP_FOR_MEMORY_REGIONS
-    /* When using mmap, make sure the size is a multiple of the host
-       page size. */
-    alloc_size = do_page_alignment(alloc_size);
-#else /* !USE_MMAP_FOR_MEMORY_REGIONS */
     /* When not using mmap, all allocations must match the
        HOST_ALLOCATION_INCREMENT; otherwise, the memory allocation history will
        not be processed properly. */
     if (alloc_size < HOST_ALLOCATION_INCREMENT) {
       alloc_size = HOST_ALLOCATION_INCREMENT;
     }  /* if */
-#endif /* USE_MMAP_FOR_MEMORY_REGIONS */
     alloc_addr = alloc_new_mem_block(alloc_size);
   } else {
     alloc_addr = malloc_with_check(alloc_size);
@@ -756,10 +963,13 @@ a smaller-sized block.  Return a pointer to the block header.
   /* Fill in the block header. */
   hdr = (a_mem_block_header_ptr)alloc_addr;
   /* malloc_size non-zero indicates that this block came directly from
-     malloc. */
+     malloc (or, for mapped memory region blocks, from
+     alloc_new_mem_block). */
   hdr->malloc_size = alloc_size;
   hdr->start_of_block = (char *)alloc_addr + adjusted_header_size;
-  hdr->after_end_of_block = (char *)alloc_addr + alloc_size;
+  hdr->after_end_of_block = (char *)alloc_addr + alloc_size -
+                                                        MEM_BLOCK_REDZONE_SIZE;
+  poison_memory(hdr->after_end_of_block, MEM_BLOCK_REDZONE_SIZE);
 have_hdr:
   /* Everything in the block is available. */
   hdr->next_avail_in_block = hdr->start_of_block;
@@ -798,6 +1008,57 @@ Free a block that was allocated by malloc.
 }  /* free_complete_block */
 
 
+#if ADDRESS_SANITIZER_IN_USE
+
+static INLINE void poison_free_mem_block(a_mem_block_header_ptr hdr)
+/*
+Mark the space in the memory block whose header is hdr, which is being put on
+the reusable blocks list, as unaddressable for AddressSanitizer, so that any
+access to it before it is reused is detected.  The header itself remains
+addressable.
+*/
+{
+  poison_memory(hdr->start_of_block,
+                (sizeof_t)(hdr->after_end_of_block - hdr->start_of_block));
+}  /* poison_free_mem_block */
+
+#else /* !ADDRESS_SANITIZER_IN_USE */
+
+#define poison_free_mem_block(hdr) /* Nothing */
+
+#endif /* ADDRESS_SANITIZER_IN_USE */
+
+
+#if USE_MMAP_FOR_MEMORY_REGIONS && !STANDALONE_UTILITY_PROGRAM
+
+static INLINE void release_complete_mem_block_space(a_mem_block_header_ptr hdr)
+/*
+The memory block whose header is hdr is being put on the reusable blocks
+list.  If it is a complete block as obtained from alloc_new_mem_block, and is
+large enough, let the host reclaim the physical memory backing its space.
+This is the counterpart, for mapped memory region blocks (which cannot be
+freed individually), of freeing a complete block with free: the memory stays
+mapped (and the header stays intact), so the block can still be reused.
+*/
+{
+  sizeof_t	size = (sizeof_t)(hdr->after_end_of_block -
+                                  hdr->start_of_block);
+
+  if (hdr->malloc_size > 0 &&
+      hdr->malloc_size == (sizeof_t)(hdr->after_end_of_block - (char *)hdr) +
+                                                    MEM_BLOCK_REDZONE_SIZE &&
+      size >= MEMORY_REGION_RELEASE_THRESHOLD) {
+    release_mapped_memory(hdr->start_of_block, size);
+  }  /* if */
+}  /* release_complete_mem_block_space */
+
+#else /* !(USE_MMAP_FOR_MEMORY_REGIONS && !STANDALONE_UTILITY_PROGRAM) */
+
+#define release_complete_mem_block_space(hdr) /* Nothing */
+
+#endif /* USE_MMAP_FOR_MEMORY_REGIONS && !STANDALONE_UTILITY_PROGRAM */
+
+
 static void free_mem_block(a_mem_block_header_ptr hdr)
 /*
 Free the storage associated with the indicated memory block.
@@ -814,6 +1075,8 @@ Free the storage associated with the indicated memory block.
     /* If memory blocks cannot be freed, don't attempt to merge the blocks.
        This is an optimization because the list of blocks can get quite large
        when they are not being freed. */
+    poison_free_mem_block(hdr);
+    release_complete_mem_block_space(hdr);
     hdr->next = reusable_blocks_list;
     reusable_blocks_list = hdr;
   } else if (hdr->malloc_size > 0 &&
@@ -824,6 +1087,7 @@ Free the storage associated with the indicated memory block.
     free_complete_block(hdr);
   } else {
     /* Add the resulting block to the list. */
+    poison_free_mem_block(hdr);
     hdr->next = reusable_blocks_list;
     reusable_blocks_list = hdr;
   }  /* if */
@@ -861,6 +1125,7 @@ Free any unallocated space remaining in the indicated memory block.
                                   alloc_addr + adjusted_header_size;
     new_hdr->after_end_of_block = alloc_addr + space_remaining_in_block;
     new_hdr->trimmed = FALSE;
+    poison_free_mem_block(new_hdr);
     /* Recycle the block. */
     new_hdr->next = reusable_blocks_list;
     reusable_blocks_list = new_hdr;
@@ -870,6 +1135,67 @@ Free any unallocated space remaining in the indicated memory block.
   hdr->trimmed = TRUE;
   db_exit();
 }  /* trim_mem_block */
+
+
+#if USE_MMAP_FOR_MEMORY_REGIONS
+
+#if ADDRESS_SANITIZER_IN_USE
+
+static void repoison_mapped_mem_blocks()
+/*
+Restore the marking of the space in the freed memory blocks as unaddressable
+for AddressSanitizer after unpoison_mapped_mem_blocks has made all of the
+mapped blocks addressable.  The redzones at the ends of the blocks are not
+restored: a block whose space was trimmed no longer ends with its redzone,
+and a block that was restored from a PCH file only has one if the PCH file
+was created by a front end built with AddressSanitizer.
+*/
+{
+  a_mem_block_header_ptr	hdr;
+
+  for (hdr = reusable_blocks_list; hdr != NULL; hdr = hdr->next) {
+    poison_free_mem_block(hdr);
+  }  /* for */
+}  /* repoison_mapped_mem_blocks */
+
+#else /* !ADDRESS_SANITIZER_IN_USE */
+
+#define repoison_mapped_mem_blocks() /* Nothing */
+
+#endif /* ADDRESS_SANITIZER_IN_USE */
+
+
+a_boolean write_mapped_mem_blocks(FILE *file)
+/*
+Write the memory that has been allocated for memory region purposes to the
+PCH output file.  Each block is written in its entirety, including the parts
+of it that are not in use, so that the consumer of the PCH file can map the
+memory back in exactly as it was, and each is written at a file offset that
+is a multiple of the host page size.  Return TRUE if all of the blocks were
+written successfully.
+*/
+{
+  a_mem_alloc_history_number	n;
+  a_boolean			successful = TRUE;
+
+  /* The parts of the blocks that are marked as unaddressable for
+     AddressSanitizer are written along with the rest, so the marking must be
+     lifted while that is done. */
+  unpoison_mapped_mem_blocks();
+  for (n = 0; n < num_of_mem_alloc_history_entries; ++n) {
+    (void)seek_to_page_alignment(file);
+    if (fwrite((a_stdio_arg)mem_alloc_history[n].addr,
+               size_t_arg(mem_alloc_history[n].size), 1, file) != 1) {
+      successful = FALSE;
+      break;
+    }  /* if */
+  }  /* for */
+  repoison_mapped_mem_blocks();
+  return successful;
+}  /* write_mapped_mem_blocks */
+
+#endif /* USE_MMAP_FOR_MEMORY_REGIONS */
+
 
 #if DEBUG
 
@@ -1606,7 +1932,7 @@ usage counts in other files.
   fprintf(f_debug, "%25s %8s %8s %8lu (included in previous line)\n",
           "Mapped from PCH", "", "", num_mapped_bytes_from_pch);
   fprintf(f_debug, "%25s %8s %8s %8lu\n",
-          "Mapped IL file size", "", "", (unsigned long)mmap_file_offset);
+          "Memory region mappings", "", "", num_bytes_in_mem_mappings);
 #else /* !USE_MMAP_FOR_MEMORY_REGIONS */
   if (precompiled_header_processing_required) {
     fprintf(f_debug, "%25s %8s %8s %8lu\n",
@@ -2009,13 +2335,17 @@ Do one-time initialization of variables related to the mem_manage routines.
     register_pch_saved_variables(saved_vars);
   }  /* if */
 #if USE_MMAP_FOR_MEMORY_REGIONS
-  /* When doing precompiled header processing, we allocate memory blocks
-     in mapped memory, which cannot be freed. */
-  okay_to_free_mem_blocks = !precompiled_header_processing_required;
+  /* Memory blocks are allocated in mapped memory, which cannot be freed
+     block by block. */
+  okay_to_free_mem_blocks = FALSE;
   mem_alloc_history = NULL;
   mmap_initialized = FALSE;
   mmap_size_allocated = 0;
   mmap_file_offset = 0;
+  mem_mappings = new_direct<a_mem_mapping_array>();
+  mapped_mem_avail = NULL;
+  mapped_mem_end = NULL;
+  num_pch_mapped_history_entries = 0;
 #else /* !USE_MMAP_FOR_MEMORY_REGIONS */
   exhausted_preallocated_memory = FALSE;
   large_mem_block_needed = FALSE;
@@ -2033,6 +2363,7 @@ Do one-time initialization of variables related to the mem_manage routines.
 #if USE_MMAP_FOR_MEMORY_REGIONS
   num_mapped_bytes_allocated = 0;
   num_mapped_bytes_from_pch = 0;
+  num_bytes_in_mem_mappings = 0;
 #endif /* USE_MMAP_FOR_MEMORY_REGIONS */
 #endif /* DEBUG */
 #ifdef USING_PURIFY
@@ -2225,6 +2556,7 @@ very end of processing.
     mmap_initialized = FALSE;
   }  /* if */
   free_mapped_mem_blocks();
+  delete_direct(&mem_mappings);
 #endif /* USE_MMAP_FOR_MEMORY_REGIONS */
 #endif /* !STANDALONE_UTILITY_PROGRAM */
 #if EXPENSIVE_CHECKING

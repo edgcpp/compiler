@@ -207,10 +207,8 @@ is used for allocation of general front end memory (i.e., not IL).
       /* This case should show up rarely outside of configurations where
          USE_MMAP_FOR_MEMORY_REGIONS is FALSE.  However, in configurations
          where USE_MMAP_FOR_MEMORY_REGIONS is TRUE, this pruning is essential
-         so as to not waste large amounts of memory (because any allocation
-         performed while precompiled_header_processing is TRUE has a minimum
-         size of HOST_ALLOCATION_INCREMENT to prevent spuriously terminating
-         PCH processing). */
+         so as to not waste large amounts of memory (because every memory
+         block is then a multiple of the host page size). */
       trim_mem_block(hdr);
       /* Future blocks in this memory region will be allocated as small
          extensions if this header is marked as trimmed.  If the original
@@ -538,6 +536,8 @@ extern void free_unused_pch_memory(void);
 #else /* USE_MMAP_FOR_MEMORY_REGIONS */
 #define free_unused_pch_memory() /* Nothing */
 extern void free_mapped_mem_blocks(void);
+
+extern a_boolean write_mapped_mem_blocks(FILE *file);
 #endif /* !USE_MMAP_FOR_MEMORY_REGIONS */
 
 /*
