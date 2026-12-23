@@ -129,6 +129,7 @@ Clear the fields of *is.
   is->non_top_level_aggregate = FALSE;
   is->elided_braces_disallowed = (gpp_mode && gnu_version < 40800);
   is->elements_are_full_expressions = FALSE;
+  is->temps_in_curr_object_lifetime = FALSE;
   is->variable_size_array = FALSE;
   is->initializer_can_dimension_array = FALSE;
   is->not_evaluated = FALSE;
@@ -19590,13 +19591,62 @@ early so that cases like "auto [x] = x;" are diagnosed.
 }  /* declare_struct_bindings */
 
 
-void define_struct_bindings(a_decl_parse_state  *dps)
+static a_dynamic_init_ptr container_dynamic_init_for_binding_inits(
+                                                     a_variable_ptr  container)
+/*
+container is the container variable of a structured binding declaration with
+tuple-like bindings.  If the initializations of the bindings are to be part of
+the initialization of the container (CWG 2867; see
+includes_struct_binding_inits in il_def.h), return the dynamic init entry of
+the container.  Otherwise, return NULL.
+*/
+{
+  a_dynamic_init_ptr  result = NULL;
+
+  if (clang_mode || microsoft_mode || gpp_version_is(<150000) ||
+      long_lifetime_temps) {
+    /* Clang, MSVC, and GCC before version 15 destroy the temporaries of the
+       container's initializer before initializing the bindings. */
+  } else if (var_has_static_or_thread_storage_duration(container) &&
+             container->source_corresp.is_local_to_function) {
+    /* Not done for a local static or thread-local declaration.  There, the
+       container and each binding have guards of their own, and if the
+       initialization of a binding throws, only that one is retried (the
+       container's initialization has completed).  Lowering doesn't support
+       setting the container's guard before the temporaries of its
+       initializer are destroyed. */
+  } else {
+    an_init_kind        init_kind;
+    an_initializer_ptr  initializer;
+    get_variable_initializer(container, (a_scope_ptr)NULL, &init_kind,
+                             &initializer);
+    if (init_kind == initk_dynamic &&
+        !dyn_init_is(initializer->dynamic, dik_none)) {
+      result = initializer->dynamic;
+      if (gpp_mode && result->init_expr_lifetime == NULL) {
+        /* GCC destroys the temporaries of each binding's initializer
+           separately, so grouping makes a difference only if the container's
+           initializer has temporaries. */
+        result = NULL;
+      }  /* if */
+    }  /* if */
+  }  /* if */
+  return result;
+}  /* container_dynamic_init_for_binding_inits */
+
+
+void define_struct_bindings(a_decl_parse_state  *dps,
+                            a_boolean           in_declaration)
 /*
 dps represents a structured binding declaration (and the container variable,
 which has just been declared, in particular).  Define the variables
 representing the individual bindings.  They were declared earlier by a call to
 declare_struct_bindings (as "auto" variable); now their type and initializer
-can be fully determined.
+can be fully determined.  in_declaration is TRUE for a structured binding
+declaration that is a declaration statement, a namespace-scope declaration, or
+the for-range-declaration of a range-based for loop (and FALSE for that of an
+expansion statement); the initializations of tuple-like bindings can then be
+done as part of the initialization of the container.
 */
 {
   a_boolean       err = FALSE, tuple_case = FALSE, array_case = FALSE;
@@ -19613,6 +19663,11 @@ can be fully determined.
   a_boolean       switched_region = FALSE;
   a_memory_region_number
                   region_to_switch_back_to;
+  a_dynamic_init_ptr
+                  container_dip = NULL;
+  an_object_lifetime_ptr
+                  container_lifetime = NULL, saved_curr_lifetime;
+  a_boolean       group_temps = FALSE, pushed_container_lifetime = FALSE;
 
   if (symbol_is(dps->sym, sk_variable)) {
     /* Determine the number of elements to bind to (when known). */
@@ -19644,6 +19699,18 @@ can be fully determined.
     err = TRUE;
     binding_entry = NULL;
     binding_tail = NULL;
+  }  /* if */
+  if (in_declaration && tuple_case && !err) {
+    container_dip = container_dynamic_init_for_binding_inits(container);
+    if (container_dip != NULL) {
+      /* The temporaries of the bindings' initializers are destroyed with
+         those of the container's initializer, except in GNU mode (where
+         a binding's initializer gets a lifetime of its own, nested in that
+         of the container's initializer). */
+      group_temps = !gpp_mode;
+      container_lifetime = container_dip->init_expr_lifetime;
+      container_dip->includes_struct_binding_inits = TRUE;
+    }  /* if */
   }  /* if */
   a_targ_size_t pack_elements = 1;
   if (!err && dps->has_pack_ellipsis && !dependent_case) {
@@ -19783,7 +19850,25 @@ can be fully determined.
     } else if (array_case) {
       record_struct_binding_expr_for_array_element(container, vp, n-1);
     } else if (tuple_case) {
-      record_struct_binding_expr_for_tuple_element(vp, icp);
+      saved_curr_lifetime = curr_object_lifetime;
+      if (container_lifetime != NULL) {
+        /* Reactivate the lifetime of the temporaries of the container's
+           initializer. */
+        curr_object_lifetime = container_lifetime;
+      } else if (group_temps) {
+        /* Create an object lifetime for the temporaries of the container's
+           initializer (which has none of its own). */
+        push_object_lifetime(iek_dynamic_init, (char *)container_dip,
+                             olk_expr_temporary);
+        container_lifetime = curr_object_lifetime;
+        pushed_container_lifetime = TRUE;
+      }  /* if */
+      record_struct_binding_expr_for_tuple_element(
+                                     vp, icp,
+                                     /*in_container_init=*/
+                                       container_dip != NULL,
+                                     group_temps);
+      curr_object_lifetime = saved_curr_lifetime;
       mark_variable_value_set(symbol_for(vp));
     } else {  /* Struct-like case. */
       record_struct_binding_expr_for_field(container, vp, fp);
@@ -19801,6 +19886,14 @@ can be fully determined.
       --pack_elements;
     }  /* if */
   }  /* while */
+  if (pushed_container_lifetime) {
+    /* Pop the object lifetime created for the temporaries of the bindings'
+       initializers (it is discarded if there are none). */
+    saved_curr_lifetime = curr_object_lifetime;
+    curr_object_lifetime = container_lifetime;
+    (void)pop_object_lifetime();
+    check_assertion(curr_object_lifetime == saved_curr_lifetime);
+  }  /* if */
   if (!err && n < n_elements) {
     pos_error(ec_missing_bindings, &dps->declarator_pos);
   }  /* if */
@@ -20533,7 +20626,7 @@ if one is present.
   }  /* if */
 #endif /* MODULE_ID_NEEDED */
   if (state->is_struct_binding_decl && !state->range_based_for) {
-    define_struct_bindings(state);
+    define_struct_bindings(state, /*in_declaration=*/TRUE);
   }  /* if */
 }  /* variable_declaration */
 

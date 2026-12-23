@@ -10389,6 +10389,71 @@ initialized belong to the enclosing stack.  Return TRUE on success.
 }  /* interpret_grouped_initializers */
 
 
+static a_boolean interpret_init_with_struct_bindings(
+                                         an_interpreter_state  *ips,
+                                         a_variable_ptr        vp,
+                                         a_boolean             vp_allocated,
+                                         a_source_position     *pos)
+/*
+vp is the container variable of a structured binding declaration, whose
+dynamic initialization includes the initializations of the bindings (see
+includes_struct_binding_inits in il_def.h).  Interpret those initializations
+as one full-expression, like interpret_grouped_initializers.  If vp_allocated
+is TRUE, storage for vp has already been allocated (as for the variable of the
+for-range-declaration of a range-based for-statement).  A binding's
+initialization that has an init_expr_lifetime of its own gets a separate
+storage stack for its temporaries.  Use pos for diagnostics.  Return TRUE on
+success.
+*/
+{
+  a_storage_stack_state        enclosing, temporaries;
+  a_boolean                    result = TRUE, is_container = TRUE;
+  an_il_entity_list_entry_ptr  binding_entry = vp->variant.bindings;
+
+  save_storage_stack(ips, enclosing);
+  init_constexpr_stack(&ips->storage_stack, ips->curr_alloc_seq_number);
+  for (;;) {
+    a_byte     *storage = NULL;
+    a_boolean  own_temporaries;
+    if (!is_container || !vp_allocated) {
+      temporaries = ips->storage_stack;
+      ips->storage_stack = enclosing;
+      storage = do_constexpr_alloc_variable(ips, vp, &result);
+      enclosing = ips->storage_stack;
+      ips->storage_stack = temporaries;
+      if (!result) break;
+    }  /* if */
+    own_temporaries = !is_container &&
+                      vp->init_kind == initk_dynamic &&
+                      vp->initializer.dynamic->init_expr_lifetime != NULL;
+    if (own_temporaries) {
+      save_storage_stack(ips, temporaries);
+      init_constexpr_stack(&ips->storage_stack, ips->curr_alloc_seq_number);
+    }  /* if */
+    result = do_constexpr_init_variable(ips, vp, storage, pos, &enclosing);
+    if (own_temporaries) {
+      if (ips->storage_stack.destructions != NULL &&
+          (result || (!ips->failed && transfer_pending(ips)))) {
+        if (!perform_destructions(ips)) result = FALSE;
+      }  /* if */
+      release_constexpr_stack(&ips->storage_stack);
+      rewind_storage_stack(ips, temporaries);
+    }  /* if */
+    if (!result || binding_entry == NULL) break;
+    vp = (a_variable_ptr)binding_entry->entity.ptr;
+    binding_entry = binding_entry->next;
+    is_container = FALSE;
+  }  /* for */
+  if (ips->storage_stack.destructions != NULL &&
+      (result || (!ips->failed && transfer_pending(ips)))) {
+    if (!perform_destructions(ips)) result = FALSE;
+  }  /* if */
+  release_constexpr_stack(&ips->storage_stack);
+  rewind_storage_stack(ips, enclosing);
+  return result;
+}  /* interpret_init_with_struct_bindings */
+
+
 static void process_block_work(an_interpreter_state      *ips,
                                an_interpreter_work_item  *item)
 /*
@@ -10888,10 +10953,23 @@ fails or exits by a control transfer.
       /* Initialize the iterator variable.  Its destruction (if any) is
          registered on a new storage state, which end_cond_var_iteration
          restores at the end of the iteration. */
+      a_variable_ptr  iterator = loop_info->iterator;
+      a_boolean       init_ok;
       save_storage_stack(ips, sw->cond_iter_stack);
       sw->cond_iter_saved = TRUE;
-      if (do_constexpr_init_variable(ips, loop_info->iterator,
-                                     (a_byte*)NULL, &stmt->position)) {
+      if (iterator->init_kind == initk_dynamic &&
+          iterator->initializer.dynamic != NULL &&
+          iterator->initializer.dynamic->includes_struct_binding_inits) {
+        /* The bindings of a structured binding declaration are initialized
+           with the variable. */
+        init_ok = interpret_init_with_struct_bindings(ips, iterator,
+                                                      /*vp_allocated=*/TRUE,
+                                                      &stmt->position);
+      } else {
+        init_ok = do_constexpr_init_variable(ips, iterator, (a_byte*)NULL,
+                                             &stmt->position);
+      }  /* if */
+      if (init_ok) {
         enter_body = TRUE;
       } else {
         do_constexpr_fail(result);
@@ -10901,6 +10979,32 @@ fails or exits by a control transfer.
   if (!result) *p_result = FALSE;
   return enter_body;
 }  /* range_based_for_test */
+
+
+static void end_range_based_for_iteration(an_interpreter_state  *ips,
+                                          a_stmt_work           *sw,
+                                          a_statement_ptr       stmt,
+                                          a_boolean             *p_result)
+/*
+An iteration of the given range-based for-statement has ended.  If its
+for-range-declaration is a structured binding declaration, unmap the bindings,
+which are allocated and mapped anew for each iteration.  Then destroy the
+variable of the for-range-declaration (see end_cond_var_iteration).  Set
+*p_result to FALSE if that fails.
+*/
+{
+  if (sw->cond_iter_saved) {
+    a_variable_ptr  iterator =
+                      stmt->variant.range_based_for_loop.extra_info->iterator;
+    if (iterator->is_struct_binding_container) {
+      an_il_entity_list_entry_ptr  ielep = iterator->variant.bindings;
+      for (; ielep != NULL; ielep = ielep->next) {
+        do_constexpr_unmap_variable(ips, (a_variable_ptr)ielep->entity.ptr);
+      }  /* for */
+    }  /* if */
+  }  /* if */
+  end_cond_var_iteration(ips, sw, p_result);
+}  /* end_range_based_for_iteration */
 
 
 static void end_range_based_for(an_interpreter_state  *ips,
@@ -10914,7 +11018,7 @@ iteration variables, and release the storage allocated for it.  Set *p_result
 to FALSE if that fails (due to a failing destructor evaluation).
 */
 {
-  end_cond_var_iteration(ips, sw, p_result);
+  end_range_based_for_iteration(ips, sw, stmt, p_result);
   if (sw->loop_vars_mapped) {
     a_range_based_for_loop_ptr
                     loop_info = stmt->variant.range_based_for_loop.extra_info;
@@ -11634,6 +11738,13 @@ transfer, or perform their cleanup and let it propagate further.
              referenced. */
           break;
         }  /* if */
+        if (dip->includes_struct_binding_inits) {
+          result = interpret_init_with_struct_bindings(
+                                                ips, vp,
+                                                /*vp_allocated=*/FALSE,
+                                                &stmt->position);
+          break;
+        }  /* if */
         /* Allocate and bind storage for the variable. */
         var_storage = do_constexpr_alloc_variable(ips, vp, &result);
         if (!result) break;
@@ -11815,7 +11926,7 @@ for_cleanup:
         /* The initialization (if any) has completed. */
         if (result) result = begin_range_based_for(ips, sw, stmt);
       } else if (continue_loop_after_body(ips, &result)) {
-        end_cond_var_iteration(ips, sw, &result);
+        end_range_based_for_iteration(ips, sw, stmt, &result);
         if (result) {
           result = eval_loop_increment(
                          ips, stmt->variant.range_based_for_loop.extra_info

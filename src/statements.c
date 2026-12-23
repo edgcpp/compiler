@@ -5811,7 +5811,7 @@ The affinity can be an expression or the keyword "continue".
     push_block_reactivation_scope(rbflp->iterator_scope,
                                   &rbf_pointers_block);
     if (dps.is_struct_binding_decl) {
-      define_struct_bindings(&dps);
+      define_struct_bindings(&dps, /*in_declaration=*/TRUE);
     }  /* if */
   } else {
     /* A plain-old-for loop (or a UPC forall). */
@@ -6388,7 +6388,7 @@ not, so the rescans are not in a dependent context.
       if (dps.is_struct_binding_decl) {
         /* Define the structured bindings for the per-element container
            variable, as is done for the range-based-for. */
-        define_struct_bindings(&dps);
+        define_struct_bindings(&dps, /*in_declaration=*/FALSE);
       }  /* if */
       if (variable->init_kind == initk_dynamic) {
         /* Add the stmk_init statement for the initialization, as for an
@@ -7182,7 +7182,7 @@ with element context lines and retain per-element unused-entity warnings.
   if (dps.is_struct_binding_decl) {
     /* Define the structured bindings of the for-range-declaration, as is
        done for the range-based-for. */
-    define_struct_bindings(&dps);
+    define_struct_bindings(&dps, /*in_declaration=*/FALSE);
   }  /* if */
   /* The body must be a compound-statement (N5050 [stmt.expand]); a
      non-compound statement is accepted as a GNU/Clang-compatible extension,
