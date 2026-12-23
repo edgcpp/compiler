@@ -6423,9 +6423,15 @@ typedef struct a_param_type {
 			   a copy constructor to be called.  For a parameter
 			   of type T, the actual argument will be the address
 			   of a temporary of type T, into which the argument
-			   value has been copied.  Also set for parameter
-			   types that allow by-value copy construction if
-			   the type has a destructor. */
+			   value has been copied.  (An exception is the
+			   call of the inherited constructor in a generated
+			   inheriting constructor: The actual argument is
+			   the address of the corresponding parameter of the
+			   inheriting constructor, i.e., the two parameters
+			   are the same object, which must be destroyed only
+			   once.)  Also set for parameter types that allow
+			   by-value copy construction if the type has a
+			   destructor. */
   a_bit_field	has_default_arg:1;
              		/* TRUE if a default argument has been declared for
 			   this parameter.  Because of delayed token scanning
