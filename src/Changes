@@ -1,5 +1,19 @@
 Version 7.1
 
+12/22/26 [GH #741]
+Accept thread_local static data member templates
+
+A thread_local static data member template (i.e., a member variable
+template) was rejected with "thread-local storage class is not valid here",
+both in its declaration in the class and in its definition outside the
+class.  It is now accepted.  For example:
+
+  struct A {
+    template<class T> static thread_local int w;  // Was an error.
+  };
+  template<class T> thread_local int A::w = 1;    // Was an error.
+
+
 12/21/26 [GH #662]
 GNU/Clang/MSVC compatibility: pointer and array qualification conversions
 
