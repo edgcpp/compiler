@@ -161,6 +161,19 @@ fe_only -DTEST_NUMBER=1 --c++20 Test_name.c
     { return g; }                 // not constant
              ^
 
+"Test_name.c", line 97: error: template constraint not satisfied
+    int i = B<int>::g<0>() + B<int>::g<1>(); // error
+                             ^
+"Test_name.c", line 94: note: substitution of arguments "<1>" for requires-clause failed
+      template<int> static int g() requires (f<T>());
+                                                 ^
+"Test_name.c", line 94: note: atomic constraint not constant
+      template<int> static int g() requires (f<T>());
+                                                 ^
+"Test_name.c", line 90: note: the value of variable "non_constant_eval::g" (declared at line 86) cannot be used as a constant
+    { return g; }                 // not constant
+             ^
+
 "Test_name.c", line 97: error: no instance of function template "non_constant_eval::B<T>::g [with T=int]" matches the argument list
     int i = B<int>::g<0>() + B<int>::g<1>(); // error
                              ^
@@ -200,4 +213,4 @@ fe_only -DTEST_NUMBER=1 --c++20 Test_name.c
     template <class T> requires (fv || gv) struct B {};
                                        ^
 
-19 errors detected in the compilation of "Test_name.c".
+20 errors detected in the compilation of "Test_name.c".

@@ -1,0 +1,66 @@
+fe_only -DTEST_NUMBER=1 --c++20 --gnu_version 150200 Test_name.c
+"Test_name.c", line 30: error: no instance of function template "g" matches the argument list
+            argument types are: (L)
+  int b1 = g(L{});  // Error.
+           ^
+"Test_name.c", line 29: note: substituting "<L>" for function template "g" failed constraints
+  template<Small T> int g(T);
+                        ^
+"Test_name.c", line 29: note: concept "Small" not satisfied for "<L>"
+  template<Small T> int g(T);
+           ^
+"Test_name.c", line 6: note: atomic constraint evaluates to false
+  template<class T> concept Small = sizeof(T) <= 4;
+                                              ^
+
+"Test_name.c", line 31: error: no instance of function template "g" matches the argument list
+            argument types are: (L)
+  int b2 = g(L{});  // Error.
+           ^
+"Test_name.c", line 29: note: substituting "<L>" for function template "g" failed constraints
+  template<Small T> int g(T);
+                        ^
+"Test_name.c", line 29: note: concept "Small" not satisfied for "<L>"
+  template<Small T> int g(T);
+           ^
+"Test_name.c", line 6: note: atomic constraint evaluates to false
+  template<class T> concept Small = sizeof(T) <= 4;
+                                              ^
+
+"Test_name.c", line 39: error: template constraint not satisfied
+  int c = h(N{});  // Error.
+          ^
+"Test_name.c", line 35: note: atomic constraint must have type bool
+  template<class T> concept HasValue = T::value;
+                                       ^
+
+"Test_name.c", line 83: error: template constraint not satisfied
+  int e = d(L{}, Q{});  // Error.
+          ^
+"Test_name.c", line 79: note: substitution of arguments "<L, Q>" for requires-clause failed
+  template<class T, class U> requires Small<T> || HasValue<U>
+                                               ^
+"Test_name.c", line 6: note: atomic constraint evaluates to false
+  template<class T> concept Small = sizeof(T) <= 4;
+                                              ^
+"Test_name.c", line 35: note: atomic constraint must have type bool
+  template<class T> concept HasValue = T::value;
+                                       ^
+
+"Test_name.c", line 94: error: template constraint not satisfied
+  int v = u(L{}, S{});  // Error.
+          ^
+"Test_name.c", line 90: note: substitution of arguments "<L, S>" for requires-clause failed
+  template<class T, class U> requires Small<T> || IsTrue<U>
+                                               ^
+"Test_name.c", line 6: note: atomic constraint evaluates to false
+  template<class T> concept Small = sizeof(T) <= 4;
+                                              ^
+"Test_name.c", line 87: note: atomic constraint not constant
+  template<class T> concept IsTrue = T::test();
+                                            ^
+"Test_name.c", line 87: note: cannot call non-constexpr function "S::test" (declared at line 89)
+  template<class T> concept IsTrue = T::test();
+                                     ^
+
+5 errors detected in the compilation of "Test_name.c".

@@ -1,0 +1,68 @@
+[GH #683]
+Reuse of cached constraint satisfaction results
+
+The front end caches whether a concept is satisfied for a given template
+argument list, but it did not use a cached negative result when the check
+could produce notes explaining the failure.  The constraint checks for
+function template candidates during overload resolution always collect such
+notes (discarding them unless the failure is not subject to SFINAE), so
+every failing check of a concept-id there was evaluated again.  The cached
+result is now used when the notes would be discarded.  It is not used when
+overload resolution fails and the notes for its candidates are produced, nor
+for a failure that is not subject to SFINAE, which is now cached as such.
+
+In addition, the result of checking the constraints of a constrained
+function template for a given template argument list is now cached, so that
+a repeated check (e.g., for another call with the same argument types) does
+not substitute the template arguments into the constraints again.  As with
+the cached result for a concept, a cached failure is not used when the notes
+explaining it are needed, and the result of a check that issued a diagnostic
+is not cached.
+
+These changes can significantly speed up the front end when processing
+certain complex cases involving many calls to constrained templates.
+
+If the satisfaction of a constraint for the same template arguments differs
+at two points in the program, e.g., because a class is completed between
+them, the program is ill-formed, no diagnostic required.  Previously, the
+front end used the earlier result in most such cases, but not when the
+earlier check failed because of a substitution failure in the parameter
+mapping of an atomic constraint; that case is now treated like the others.
+For example, with --c++20:
+
+  template <class T> concept valid_type = requires { typename T; };
+  template <class T> concept has_mem_type = valid_type<typename T::type>;
+  template <has_mem_type T> int f() { return 0; }
+  template <class T> char f() { return 0; }
+  struct A;
+  static_assert(sizeof(f<A>()) == 1);
+  struct A { typedef int type; };
+  static_assert(sizeof(f<A>()) == 1);  // Previously failed.
+
+The cached satisfaction result of an atomic constraint was also used for a
+template argument list that divided the same arguments differently among
+template parameter packs, so that the wrong overload could be selected.  For
+example, with --c++20:
+
+  template<class...> struct List {};
+  template<class... A, class... B> requires (sizeof...(A) == 1)
+  constexpr int p(List<A...>, List<B...>) { return 1; }
+  constexpr int p(...) { return 2; }
+  static_assert(p(List<int>{}, List<int, int>{}) == 1);
+  static_assert(p(List<int, int>{}, List<int>{}) == 2);  // Previously failed.
+
+That is now fixed.
+
+When the evaluation of an atomic constraint failed (e.g., because it was not
+a constant expression), which makes the program ill-formed, a later check of
+the same constraint for the same template arguments used the cached result
+as if the constraint were merely not satisfied: the error for the failed
+evaluation, and the notes explaining it, were omitted.  Such a constraint is
+now evaluated again.  For example, with --c++20:
+
+  bool b;
+  template<class T> constexpr bool f() { return b; }
+  template<class T> struct B {
+    template<int> static int g() requires (f<T>());
+  };
+  int i = B<int>::g<0>() + B<int>::g<1>();  // Error for g<1> was omitted.
