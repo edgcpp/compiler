@@ -839,6 +839,13 @@ extern void save_field_initializer_for_module_write(
 extern a_shared_token_cache get_field_initializer_for_module_write(
                                                                a_field_ptr fp);
 
+extern void save_variable_initializer_for_module_write(
+                                            a_variable_ptr             vp,
+                                            const a_shared_token_cache &token);
+
+extern a_shared_token_cache get_variable_initializer_for_module_write(
+                                             a_variable_ptr vp);
+
 #if DEBUG
 
 extern void db_tokens(a_module_token_cache_ptr cache);
