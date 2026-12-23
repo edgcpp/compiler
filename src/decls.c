@@ -21004,6 +21004,11 @@ tu_stage) to match what has been declared.
 
   check_assertion(curr_token == tok_module);
   module_pos = pos_curr_token;
+  if (curr_ise->is_include_file || curr_ise->entered_by_line_directive) {
+    /* The module directive must be in the main source file, not in a file
+       entered by a #include directive or a line marker. */
+    pos_error(ec_module_decl_in_included_file, &module_pos);
+  }  /* if */
   add_stop_token(tok_semicolon);
   if (cursory_modules_check()) {
     (void)get_token();
