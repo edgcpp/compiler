@@ -9,10 +9,10 @@ build.
 > The front end can be built simply by creating a preprocessor `#define` based
 > configuration (to your taste/needs) in `src/defines.h` and then running
 > something like `g++ -std=c++14 *.c` in the `src` directory.  The build
-> documented here uses more tooling so that it can handle many different compilers,
-> build tools, and configurations (in a single build system definition) without
-> modifying anything in the source tree; it is by no means the _only_ way to
-> build.
+> documented here uses more tooling so that it can handle many different
+> compilers, build tools, and configurations (in a single build system
+> definition) without modifying anything in the source tree; it is by no means
+> the _only_ way to build.
 
 ## Requirements
 
@@ -60,4 +60,9 @@ print:
 
 simply enter that directory and run the `ninja` build tool (or your specified
 build tool if you chose to use an alternative build generator).
+
+The build also produces `host_envir_test`, the driver for the host interface
+platform tests in `tests/platform`; run them from the build directory with
+`ctest -L host_envir --output-on-failure` (configure with
+`-DEDG_BUILD_PLATFORM_TESTS=OFF` to leave them out).
 
