@@ -47079,14 +47079,29 @@ case, just process that expression.
   if (!result_of_stmt_expr) {
     process_void_operand(&result, /*suppress_warnings=*/FALSE);
   } else {
-    a_boolean  incomplete;
+    a_boolean                     incomplete;
+    a_transformation_options_set  options = TOPT_NO_OPTIONS;
     check_assertion(struct_stmt_stack_top().is_statement_expr);
-    do_operand_transformations(&result, TOPT_NO_OPTIONS);
+    if (is_class_struct_union_type(result.type)) {
+      complete_type_is_needed(result.type);
+      if (type_returned_by_cctor(result.type, &incomplete)) {
+        /* Leave a class glvalue as it is, so that its value category selects
+           the constructor below: An lvalue is copied, not moved. */
+        options = TOPT_SUPPRESS_LVALUE_TO_RVALUE_CONVERSION;
+      }  /* if */
+    }  /* if */
+    do_operand_transformations(&result, options);
     struct_stmt_stack_top().type = result.type;
     if (type_returned_by_cctor(result.type, &incomplete)) {
+      /* Unlike for a return statement, the move optimization does not apply:
+         GCC and Clang copy even a local variable of the statement
+         expression. */
       a_conv_context_set  conv_context = (CCO_INITIALIZING_RETURN_VALUE |
-                                          CCO_MOVE_OPTIMIZATION_ALLOWED |
                                           CCO_STMT_EXPR_RESULT);
+      if (gpp_version_is(any_version)) {
+        /* GCC (but not Clang) also considers explicit constructors. */
+        conv_context |= CCO_DIRECT_INITIALIZATION;
+      }  /* if */
       /* Build a dynamic initialization entry for the return statement. */
       check_assertion(dip != NULL);
       prep_elision_initializer_operand(&result, result.type,

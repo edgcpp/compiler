@@ -1,0 +1,35 @@
+fe_only -DTEST_NUMBER=3 --c++11 --clang_version 210000 Test_name.c
+"Test_name.c", line 15: error: function "A::A(const A &)" (declared at line 10) cannot be referenced -- it is a deleted function
+    A a1 = ({ A a; a; });
+                   ^
+
+"Test_name.c", line 16: error: function "A::A(const A &)" (declared at line 10) cannot be referenced -- it is a deleted function
+    A a2 = ({ r; });
+              ^
+
+"Test_name.c", line 17: error: function "A::A(const A &)" (declared at line 10) cannot be referenced -- it is a deleted function
+    A a3 = ({ ga; });
+              ^
+
+"Test_name.c", line 18: error: function "A::A(const A &)" (declared at line 10) cannot be referenced -- it is a deleted function
+    ({ r; });
+       ^
+
+"Test_name.c", line 27: error: function "B::B(const B &)" (declared implicitly) cannot be referenced -- it is a deleted function
+    B b = ({ r; });
+             ^
+
+"Test_name.c", line 38: error: function "C::C(const C &)" (declared at line 34) cannot be referenced -- it is a deleted function
+    C c = ({ r; });
+             ^
+
+"Test_name.c", line 48: error: "D::D(const D &)" (declared at line 42) is inaccessible
+    D d = ({ r; });
+             ^
+
+"Test_name.c", line 52: error: function "A::A(const A &)" (declared at line 10) cannot be referenced -- it is a deleted function
+    T t1 = ({ r; });
+              ^
+          detected during instantiation of "void t(T &) [with T=A]" at line 54
+
+8 errors detected in the compilation of "Test_name.c".
