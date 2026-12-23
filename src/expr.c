@@ -57841,54 +57841,97 @@ a_dynamic_init_ptr forwarding_initializer_for_inheriting_constructor(
 Generate a dynamic init entry representing the mem-initializer of an
 inheriting constructor for the base class whose constructor signature it
 inherits.  ctor is the inheriting constructor that inherited from inh_ctor.
+
+The initialization by an inherited constructor is considered to be a single
+function call ([class.inhctor.init]), so inh_ctor (which was already selected)
+is called without another overload resolution, and the parameters of ctor stand
+in for those of inh_ctor.  In particular, a parameter of class type is not
+copied or moved again: If it is passed via a copy constructor, the argument is
+an lvalue for the parameter variable itself (instead of the usual temporary),
+which means that the two parameters are the same object.  That object is
+destroyed by the caller of ctor only.
 */
 {
   a_using_decl_ptr      udp = ctor->generating_using_decl;
   a_type_ptr            class_type = parent_class_of(inh_ctor);
-  a_dynamic_init_ptr    result = NULL;
-  an_arg_list_elem_ptr  arg_list = NULL, *p_alep = &arg_list;
+  a_dynamic_init_ptr    result;
+  an_expr_node_ptr      args = NULL, *p_arg = &args;
   a_variable_ptr        vp;
+  a_param_type_ptr      ptp;
   an_init_state         is;
+  an_expr_stack_entry   *saved_expr_stack;
+  an_expr_stack_entry   expr_stack_entry;
 
   clear_init_state(&is);
   is.direct_init = TRUE;
   is.force_dynamic_init = TRUE;
   is.is_base_init = TRUE;
-  /* Create the inheriting constructor's parameter variables and the
-     corresponding argument list for the constructor call. */
+  push_expr_stack_for_initializer(&expr_stack_entry, &saved_expr_stack,
+                                  (an_expression_kind)ek_normal,
+                                  /*is_full_expr=*/TRUE,
+                                  is.decl_parse_state, &is);
+  /* Create the argument list for the constructor call from the inheriting
+     constructor's parameter variables. */
   check_assertion(innermost_function_scope != NULL &&
                   ctor->type->kind == (a_type_kind)tk_routine);
   vp = innermost_function_scope->variant.routine.parameters;
-  for (; vp != NULL; vp = vp->next) {
-    a_ruled_out_expr_kind_set  ruled_out_expr_kinds = ROEK_NONE;
-    a_type_ptr                 tp = vp->type;
-    an_operand                 *operand;
-    an_expr_stack_entry        expr_stack_entry;
-    /* Create an operand representing the use of the parameter.  Specifically,
-       if the parameter p's type is T, the operand is "static_cast<T&&>(p)". */
-    push_expr_stack((an_expression_kind)ek_normal, &expr_stack_entry,
-                    /*force_object_lifetime=*/FALSE,
-                    /*suppress_object_lifetime=*/FALSE);
-    *p_alep = alloc_init_component((an_init_component_kind)ick_expression);
-    operand = operand_of_arg_list_elem(*p_alep);
-    make_lvalue_variable_operand(vp, &error_position,
-                                 &error_position, operand,
-                                 (a_ref_entry_ptr)NULL);
-    /* Create the T&& type, taking into account reference-collapsing rules. */
-    if (!is_any_reference_type(tp)) {
-      tp = make_rvalue_reference_type(tp);
+  ptp = rout_type_supp(skip_typerefs(inh_ctor->type))->param_type_list;
+  expr_stack->in_call_argument = TRUE;
+  for (; vp != NULL; vp = vp->next, ptp = ptp->next) {
+    a_type_ptr  tp = vp->type;
+    check_assertion(ptp != NULL);
+    /* Make sure passed_via_copy_constructor is set if it needs to be. */
+    complete_type_is_needed(ptp->type);
+    if (ptp->passed_via_copy_constructor) {
+      *p_arg = var_lvalue_expr(vp);
+    } else if (is_class_struct_union_type(tp) && !is_incomplete_type(tp)) {
+      *p_arg = var_rvalue_expr(vp);
+    } else {
+      /* For any other type T, the argument is "static_cast<T&&>(p)" for the
+         parameter p.  (For an incomplete class type, that results in an
+         error.) */
+      a_ruled_out_expr_kind_set  ruled_out_expr_kinds = ROEK_NONE;
+      an_operand                 operand;
+      make_lvalue_variable_operand(vp, &error_position, &error_position,
+                                   &operand, (a_ref_entry_ptr)NULL);
+      /* Create the T&& type, taking into account reference-collapsing
+         rules. */
+      if (!is_any_reference_type(tp)) {
+        tp = make_rvalue_reference_type(tp);
+      }  /* if */
+      process_static_cast(tp, &operand, &error_position, &error_position,
+                          /*is_safe_cast=*/FALSE, &ruled_out_expr_kinds);
+      prep_argument_operand(&operand, ptp, (a_conv_descr *)NULL,
+                            ec_incompatible_param);
+      *p_arg = make_node_from_operand(&operand);
     }  /* if */
-    process_static_cast(tp, operand, &error_position, &error_position,
-                        /*is_safe_cast=*/FALSE, &ruled_out_expr_kinds);
-    pop_expr_stack();
-    p_alep = p_next_elem(*p_alep);
+    p_arg = &(*p_arg)->next;
   }  /* for */
-  scan_class_parenthesized_initializer(class_type, parent_class_of(ctor),
-                                       &udp->position,
-                                       /*fill_in_dtor=*/exceptions_enabled,
-                                       /*args_supplied=*/TRUE, arg_list, &is);
+  expr_stack->in_call_argument = FALSE;
+  expr_reference_to_implicitly_invoked_function(symbol_for(inh_ctor),
+                                                &udp->position,
+                                                parent_class_of(ctor),
+                                                /*honor_virtual=*/FALSE);
+  is.init_dip = alloc_expr_ctor_dynamic_init(inh_ctor, args,
+                                             /*dest_type=*/(a_type_ptr)NULL,
+                                             /*static_temp=*/FALSE,
+                                             /*add_default_args=*/FALSE,
+                                             /*implied_source=*/FALSE,
+                                             /*value_init=*/FALSE,
+                                             /*sequenced_args=*/FALSE,
+                                             /*fold_constexpr=*/FALSE,
+                                             /*check_constexpr=*/FALSE,
+                                             &udp->position);
+  if (is_error_dynamic_init(is.init_dip)) {
+    is.init_dip = NULL;
+  } else if (exceptions_enabled) {
+    add_dtor_to_dynamic_init(is.init_dip, class_type, parent_class_of(ctor),
+                             &udp->position);
+  }  /* if */
+  wrap_up_init_state_initialization(&is);
+  pop_expr_stack_for_initializer(saved_expr_stack, /*is_full_expr=*/TRUE,
+                                 is.decl_parse_state, &is);
   result = is.init_dip;
-  free_init_component_list(arg_list);
   if (result == NULL) {
     /* An error occurred: Continue with an error initializer. */
     check_assertion(is.init_error);

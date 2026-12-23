@@ -1,4 +1,8 @@
 fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_version 999999 --c++11 Test_name.c
+"Test_name.c", line 23: warning: an argument for the ellipsis parameter of function "std_example::D1::B1(int, ...)" is not passed on to the inherited constructor
+      D1 d(2, 3, 4); // OK: B1 is initialized by calling B1(2, 3, 4),
+           ^
+
 "Test_name.c", line 26: error: the default constructor of "std_example::D1" cannot be referenced -- it is a deleted function
       D1 e; // expected-error {{implicitly-deleted}}
          ^

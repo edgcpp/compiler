@@ -77,6 +77,14 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
     B(void*);
     ^
 
+"Test_name.c", line 42: warning: an argument for the ellipsis parameter of function "B::A(int, int, int, int, ...)" is not passed on to the inherited constructor
+  B b5{1,2,3,4,5}; // ok
+      ^
+
+"Test_name.c", line 51: warning: an argument for the ellipsis parameter of function "B::B(T, int, ...) [with T=C]" is not passed on to the inherited constructor
+  B b8{c,0,1}; // ok
+      ^
+
 "Test_name.c", line 53: error: more than one instance of constructor "A::A" matches the argument list:
             function template "A::A(const T (&)[N])" (declared at line 15)
             function template "A::A(const T (&)[N], int)" (declared at line 16)

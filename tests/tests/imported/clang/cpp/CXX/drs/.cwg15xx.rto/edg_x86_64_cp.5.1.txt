@@ -136,6 +136,10 @@ fe_only -DTEST_NUMBER=5 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
     B(double); // #cwg1567-B-double
     ^
 
+"Test_name.c", line 414: warning: an argument for the ellipsis parameter of function "cwg1573::B::A(int, char, ...)" is not passed on to the inherited constructor
+    B b(1, 'x', 4.0, "hello"); // ok
+        ^
+
 "Test_name.c", line 421: error: expression must have a constant value
     constexpr E e = E(0);
                     ^

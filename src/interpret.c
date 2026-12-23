@@ -1507,6 +1507,12 @@ typedef struct an_init_work {
 			/* Vector of pointers to the argument storage. */
   a_byte	*arg_sizes;
 			/* Vector of the corresponding argument sizes. */
+  a_byte	*saved_postfixes;
+			/* Vector of the variable postfixes that were replaced
+			   for the arguments that designate parameters of an
+			   inheriting constructor (see
+			   is_forwarded_param_arg), or NULL if there are no
+			   such arguments. */
   a_byte	*this_bytes;
 			/* Storage holding the "this" pointer value. */
   a_byte	*prev_this_bytes;
@@ -25896,6 +25902,46 @@ register_partial_destruction).  Return FALSE if the registration fails.
 }  /* register_subobject_destruction */
 
 
+static a_boolean is_forwarded_param_arg(an_expr_node_ptr  arg)
+/*
+Return TRUE if arg, an argument of a constructor call, is a parameter of an
+inheriting constructor that is also to be used as the parameter of the
+inherited constructor.  Such an argument is an lvalue of class type for the
+parameter variable; any other argument passed via a copy constructor is a
+temporary (see forwarding_initializer_for_inheriting_constructor).
+*/
+{
+  return arg->is_lvalue && is_variable_node(arg) &&
+         node_variable(arg)->is_parameter &&
+         is_immediate_class_type(skip_typerefs(arg->type));
+}  /* is_forwarded_param_arg */
+
+
+static void restore_forwarded_param_postfixes(
+                                            an_expr_node_ptr  args,
+                                            a_byte            **p_arg_ptr,
+                                            a_byte_count      *arg_size,
+                                            a_var_postfix     *saved_postfix)
+/*
+Restore the variable postfixes that were replaced when parameters were mapped
+to the storage of the arguments for which is_forwarded_param_arg is TRUE.  args
+is the list of arguments, and the other parameters point to the corresponding
+vectors of argument storage pointers, argument sizes, and saved postfixes.
+*/
+{
+  an_expr_node_ptr  arg;
+
+  for (arg = args; arg != NULL; arg = arg->next) {
+    if (is_forwarded_param_arg(arg)) {
+      *(a_var_postfix*)(*p_arg_ptr+*arg_size) = *saved_postfix;
+    }  /* if */
+    p_arg_ptr += 1;
+    arg_size += 1;
+    saved_postfix += 1;
+  }  /* for */
+}  /* restore_forwarded_param_postfixes */
+
+
 static void process_ctor_work(an_interpreter_state      *ips,
                               an_interpreter_work_item  *item)
 /*
@@ -25951,6 +25997,7 @@ compound statement of that handler.
     a_byte_count         n_args = 1, n_params = 1;
     a_byte_count         *arg_size;
     a_byte               *arg_ptrs, **p_arg_ptr, *this_bytes, *arg_sizes;
+    a_byte               *saved_postfixes = NULL;
     an_alloc_seq_number  alloc_seq_number;
     a_type_ptr           class_type = parent_class_of(callee);
     unsigned long        up_front_cost;
@@ -26005,6 +26052,29 @@ compound statement of that handler.
       a_byte        *arg_bytes;
       a_saved_value_category
                     saved_category;
+      if (is_forwarded_param_arg(arg)) {
+        /* Use the storage of the inheriting constructor's parameter.  Its
+           postfix is about to be replaced, so save it. */
+        get_mapped_ptr(&ips->map, node_variable(arg), arg_bytes);
+        if (arg_bytes == NULL ||
+            (saved_postfixes == NULL &&
+             !alloc_stack_bytes(ips,
+                                (a_byte_count)(n_args*sizeof(a_var_postfix)),
+                                saved_postfixes))) {
+          do_constexpr_fail(result);
+          goto done;
+        }  /* if */
+        n_bytes = value_bytes_for_type(ips, tp, &result);
+        if (!result) goto done;
+        do_host_alignment(&n_bytes);
+        ((a_var_postfix*)saved_postfixes)[arg_size-(a_byte_count*)arg_sizes] =
+                                          *(a_var_postfix*)(arg_bytes+n_bytes);
+        *arg_size = n_bytes;
+        arg_size += 1;
+        *p_arg_ptr = arg_bytes;
+        p_arg_ptr += 1;
+        continue;
+      }  /* if */
       clear_value_category(arg, !is_any_reference_type(tp), &saved_category);
       n_bytes = expr_result_size(ips, arg, tp, &result);
       if (!result) goto done;
@@ -26162,8 +26232,19 @@ compound statement of that handler.
     }  /* if */
     p_arg_ptr = (a_byte**)arg_ptrs+1;
     arg_size = (a_byte_count*)arg_sizes;
+    arg = args;
     for (param = params; param != NULL; param = param->next) {
-      map_param_to_arg(ips, param, *p_arg_ptr, *arg_size, alloc_seq_number);
+      an_alloc_seq_number  param_seq_number = alloc_seq_number;
+      if (saved_postfixes != NULL) {
+        if (is_forwarded_param_arg(arg)) {
+          /* The parameter is that of the inheriting constructor, and so it
+             remains alive when this constructor completes. */
+          param_seq_number =
+              ((a_var_postfix*)(*p_arg_ptr+*arg_size))->alloc_seq_number;
+        }  /* if */
+        arg = arg->next;
+      }  /* if */
+      map_param_to_arg(ips, param, *p_arg_ptr, *arg_size, param_seq_number);
       p_arg_ptr += 1;
       arg_size += 1;
     }  /* for */
@@ -26208,6 +26289,7 @@ compound statement of that handler.
     }  /* if */
     /* Run the constructor initializers, then the constructor body. */
     iw->arg_ptrs = arg_ptrs;
+    iw->saved_postfixes = saved_postfixes;
     iw->this_bytes = this_bytes;
     iw->arg_sizes = arg_sizes;
     iw->prev_this_bytes = NULL;
@@ -26543,6 +26625,10 @@ apply_cleanup:
     pop_call_frame(ips);
     unmap_param_list(ips, callee_scope->variant.routine.parameters, p_arg_ptr,
                      arg_size);
+    if (iw->saved_postfixes != NULL) {
+      restore_forwarded_param_postfixes(args, p_arg_ptr, arg_size,
+                                        (a_var_postfix*)iw->saved_postfixes);
+    }  /* if */
     unmap_or_restore_param(ips, this_var, iw->this_bytes,
                            sizeof(a_constexpr_address));
     remove_from_live_set(&ips->live_set, iw->alloc_seq_number);
