@@ -1,0 +1,18 @@
+[GH #644]
+Memory regions backed by transparent huge pages on Linux
+
+On Linux, the blocks of memory regions are now carved out of large chunks of
+memory (32 MB, aligned on a 2 MB boundary) obtained with mmap, for which the
+kernel is asked to use transparent huge pages.  Previously, each block was
+obtained separately with malloc, which on most Linux systems is backed by 4 KB
+pages, so that the front end spent a significant fraction of its time handling
+page faults as the memory regions grew.  For example, the number of page
+faults incurred when compiling a large LLVM source file dropped from about
+290,000 to about 11,000, and compilation times typically improve by 10-20%
+(while peak memory use grows by a few megabytes at most).
+
+This does not apply when precompiled header processing is required (in which
+case memory region blocks are allocated as before).  A new configuration
+macro, USE_HUGE_PAGES_FOR_MEMORY_REGIONS, controls the feature: It is TRUE by
+default on Linux (except for standalone utility programs) and FALSE
+elsewhere.
