@@ -18512,6 +18512,30 @@ an expression.
 }  /* alloc_expr_dynamic_init */
 
 
+static a_boolean has_ellipsis_arg_for_inheriting_ctor(a_routine_ptr     ctor,
+                                                      an_expr_node_ptr  args)
+/*
+Return TRUE if ctor is an inheriting constructor and the argument list args
+includes an argument for its ellipsis parameter.  The generated constructor
+has no way to pass on such an argument to the inherited constructor.
+*/
+{
+  a_boolean  result = FALSE;
+
+  if (ctor->is_inheriting_ctor) {
+    a_routine_type_supplement_ptr
+                      rtsp = rout_type_supp(skip_typerefs(ctor->type));
+    if (rtsp->has_ellipsis) {
+      a_param_type_ptr  ptp = rtsp->param_type_list;
+      for (; args != NULL && ptp != NULL; args = args->next, ptp = ptp->next) {
+      }  /* for */
+      result = args != NULL;
+    }  /* if */
+  }  /* if */
+  return result;
+}  /* has_ellipsis_arg_for_inheriting_ctor */
+
+
 a_dynamic_init_ptr alloc_expr_ctor_dynamic_init(
                                      a_routine_ptr     ctor_routine,
                                      an_expr_node_ptr  args,
@@ -18592,6 +18616,11 @@ successful folding.
   if (ctor_routine != NULL) {
     if (curr_expr_is_potentially_evaluated()) {
       ctor_routine->called = TRUE;
+      if (has_ellipsis_arg_for_inheriting_ctor(ctor_routine, args)) {
+        check_assertion(pos != NULL);
+        expr_pos_sy_diagnostic(es_warning, ec_ellipsis_arg_for_inheriting_ctor,
+                               pos, symbol_for(ctor_routine));
+      }  /* if */
     }  /* if */
     if (ctor_routine->is_consteval) {
       fold_constexpr = TRUE;
