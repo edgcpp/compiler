@@ -368,6 +368,7 @@ template class, its DLL interface may need to be adjusted implicitly.
         /* First update the DLL interface of the class itself. */
         ctsp->decl_modifiers |= new_dll_flags;
         if (new_dll_flags & DM_DLLIMPORT) {
+          record_class_with_imported_vtable(class_type);
           /* Members of a dllimport class are not instantiated. */
           update_instantiation_flags_for_class(
              symbol_for(class_type), (a_pragma_kind)pk_do_not_instantiate,

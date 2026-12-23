@@ -45,6 +45,184 @@ BEGIN_EDG_NAMESPACE
    /* else */                (array_type)->size / (elem_type)->size)
 
 
+#if MICROSOFT_EXTENSIONS_ALLOWED
+STATIC_THREAD a_boolean
+                any_imported_vtables;
+                        /* TRUE once a class with an imported virtual
+                           function table is seen in this compilation. */
+
+
+void record_class_with_imported_vtable(a_type_ptr class_type)
+/*
+Record whether the dllimport class class_type needs a virtual function table.
+*/
+{
+  if (needs_virtual_function_table(class_type)) {
+    any_imported_vtables = TRUE;
+  }  /* if */
+}  /* record_class_with_imported_vtable */
+
+
+static a_type_ptr find_imported_vtable_class_rec(
+                                         a_type_ptr          type,
+                                         a_boolean           follow_references,
+                                         Ptr_set<a_type_ptr> *visited_types)
+/*
+Return the class whose imported virtual function table is needed by type,
+including one in a base or member subobject, or NULL if none.  If
+follow_references is TRUE, also inspect referenced types because a reference
+can bind a temporary.
+visited_types ensures that each class type is searched only once, even when
+multiple paths or a cycle lead to it.
+*/
+{
+  a_type_ptr  result = NULL;
+  a_type_ptr  tp = skip_typerefs(type);
+
+  if (follow_references && is_any_reference_type(tp)) {
+    /* The initializer can create a lifetime-extended temporary of the
+       referenced type. */
+    tp = skip_typerefs(type_pointed_to(tp));
+  }  /* if */
+  while (is_array_type(tp)) {
+    tp = skip_typerefs(tp->variant.array.element_type);
+  }  /* while */
+  if (is_immediate_class_type(tp) && !is_incomplete_type(tp) &&
+      !visited_types->contains(tp)) {
+    /* Mark before descending so a cycle stops here while its callers
+       continue checking their remaining bases and fields. */
+    visited_types->add(tp);
+    if ((class_type_supp(tp)->decl_modifiers & DM_DLLIMPORT) != 0 &&
+        needs_virtual_function_table(tp)) {
+      result = tp;
+    } else {
+      a_base_class_ptr  bcp;
+      a_field_ptr       fp;
+      for (bcp = direct_base_classes_of(tp); bcp != NULL; bcp = bcp->next) {
+        result = find_imported_vtable_class_rec(bcp->type, follow_references,
+                                                visited_types);
+        if (result != NULL) break;
+      }  /* for */
+      for (fp = fields_of(tp); result == NULL && fp != NULL; fp = fp->next) {
+        result = find_imported_vtable_class_rec(fp->type, follow_references,
+                                                visited_types);
+      }  /* for */
+    }  /* if */
+  }  /* if */
+  return result;
+}  /* find_imported_vtable_class_rec */
+
+
+static a_type_ptr find_imported_vtable_class(
+                                          a_type_ptr  type,
+                                          a_boolean   follow_references = TRUE)
+/*
+Return the first class with an imported virtual function table found in the
+type graph, or NULL if none.  Visit each type at most once during this query.
+*/
+{
+  a_type_ptr  result = NULL;
+
+  if (any_imported_vtables) {
+    Ptr_set<a_type_ptr>  visited_types(/*mask_width=*/6u);
+
+    result = find_imported_vtable_class_rec(type, follow_references,
+                                            &visited_types);
+  }  /* if */
+  return result;
+}  /* find_imported_vtable_class */
+
+
+static void reject_static_imported_vtable_reference(a_variable_ptr    vp,
+                                                    a_source_position *pos)
+/*
+Reject a constant initializer of an imported polymorphic object in Microsoft
+or GNU mode when it would place a direct vtable reference in static storage
+that the linker cannot resolve.  Keep nonconstant initializers on their normal
+diagnostic paths.
+*/
+{
+  a_type_ptr  imported_class;
+
+  if ((microsoft_mode || (gpp_mode && !clang_mode)) &&
+      (vp->is_constexpr || vp->declared_constinit) &&
+      var_has_static_or_thread_storage_duration(vp) &&
+      (imported_class = find_imported_vtable_class(
+                             vp->type, /*follow_references=*/FALSE)) != NULL) {
+    an_init_kind        init_kind;
+    an_initializer_ptr  initializer;
+    a_constant_ptr      *constant = NULL;
+
+    get_variable_initializer(vp, (a_scope*)NULL, &init_kind, &initializer);
+    if (init_kind == initk_static) {
+      constant = &initializer->constant;
+    } else if (init_kind == initk_dynamic &&
+               dyn_init_is(initializer->dynamic, dik_constant)) {
+      /* Lowering can emit static data for this initializer while retaining
+         the destructor call. */
+      constant = &initializer->dynamic->variant.constant.ptr;
+    }  /* if */
+    if (constant != NULL && *constant != NULL &&
+        !is_error_constant(*constant)) {
+      pos_ty_error(ec_initializer_refers_to_dllimport_vtable, pos,
+                   imported_class);
+      *constant = alloc_error_constant();
+    }  /* if */
+  }  /* if */
+}  /* reject_static_imported_vtable_reference */
+
+
+static a_boolean ordinary_init_needs_dynamic_imported_vtable(
+                                                    a_variable_ptr  vp,
+                                                    a_type_ptr      class_type)
+/*
+Return TRUE if an ordinary static-lifetime object containing an imported
+polymorphic class must retain dynamic initialization in Microsoft or GNU mode.
+A folded constructor would put a direct reference to the imported vtable in
+static storage, which cannot be linked by those compilers.
+*/
+{
+  a_boolean  result = FALSE;
+  if ((microsoft_mode || (gpp_mode && !clang_mode)) &&
+      var_has_static_or_thread_storage_duration(vp) &&
+      !vp->is_constexpr && !vp->declared_constinit &&
+      find_imported_vtable_class(class_type) != NULL) {
+    result = TRUE;
+  }  /* if */
+  return result;
+}  /* ordinary_init_needs_dynamic_imported_vtable */
+
+
+a_boolean current_init_needs_dynamic_imported_vtable(a_type_ptr class_type)
+/*
+Return TRUE if the class_type constructor is being evaluated while scanning
+an ordinary initializer that requires a dynamic imported-vtable reference.
+Preserve a default member initializer for an object of class or array type
+until the use of that initializer determines whether it must remain dynamic.
+*/
+{
+  a_boolean               result = FALSE;
+  a_decl_parse_state_ptr  dps = scope_stack_top().decl_parse_state;
+
+  if (scope_stack_top().in_field_initializer &&
+      !is_any_reference_type(skip_typerefs(class_type)) &&
+      (microsoft_mode || (gpp_mode && !clang_mode)) &&
+      find_imported_vtable_class(class_type) != NULL) {
+    /* Preserve a default member initializer until its use determines
+       whether constant initialization is required. */
+    result = TRUE;
+  } else if (dps != NULL && dps->sym != NULL &&
+      (dps->dso_flags & DSO_CONSTINIT) == 0) {
+    a_variable_ptr  vp = variable_for_symbol(dps->sym);
+    if (vp != NULL) {
+      result = ordinary_init_needs_dynamic_imported_vtable(vp, class_type);
+    }  /* if */
+  }  /* if */
+  return result;
+}  /* current_init_needs_dynamic_imported_vtable */
+#endif /* MICROSOFT_EXTENSIONS_ALLOWED */
+
+
 static void set_initialized_array_size(a_type_ptr    *type,
                                        a_targ_size_t size,
                                        a_boolean     unknown_dependent)
@@ -1455,7 +1633,12 @@ given position, unless is->no_diagnostics is TRUE.
           result = get_default_constructed_constant(dip, tp, diag_pos);
         } else {
           a_constant_ptr  class_con = local_constant();
-          if (ctor_rp->is_constexpr &&
+          a_boolean       allow_folding = TRUE;
+#if MICROSOFT_EXTENSIONS_ALLOWED
+          allow_folding = ctor_rp->is_consteval ||
+                               !current_init_needs_dynamic_imported_vtable(tp);
+#endif /* MICROSOFT_EXTENSIONS_ALLOWED */
+          if (ctor_rp->is_constexpr && allow_folding &&
               fold_constexpr_ctor(
                                dip, /*record_backing_expr=*/TRUE,
                                /*check_constexpr=*/FALSE,
@@ -1545,6 +1728,15 @@ Issue any diagnostics at the given position.
                              expr_stack->in_noexcept_operand_expression &&
                              !core_constant_expr_is_noexcept &&
                              is_immediate_class_type(skip_typerefs(fp->type));
+  a_boolean           keep_dynamic_init_for_imported_vtable = FALSE;
+#if MICROSOFT_EXTENSIONS_ALLOWED
+  /* A reference field may bind an existing object rather than initialize
+     a subobject of the referenced type. */
+  if (!is_any_reference_type(skip_typerefs(fp->type))) {
+    keep_dynamic_init_for_imported_vtable =
+                          current_init_needs_dynamic_imported_vtable(fp->type);
+  }  /* if */
+#endif /* MICROSOFT_EXTENSIONS_ALLOWED */
 
   if (fp->has_initializer) {
     scan_field_initializer_if_needed(fp, aggr_type);
@@ -1583,7 +1775,8 @@ Issue any diagnostics at the given position.
   if (dip == NULL) {
     /* This can happen in error cases: Don't attempt operations on *dip. */
     check_assertion(is->init_error && is->check_validity_only);
-  } else if (interpret_dynamic_init(dip, diag_pos, fp->type,
+  } else if (!keep_dynamic_init_for_imported_vtable &&
+             interpret_dynamic_init(dip, diag_pos, fp->type,
                                     /*is_constant_evaluated=*/FALSE,
                                     folded_value, &diag_list) &&
              is_static_init_constant(folded_value) &&
@@ -4157,7 +4350,13 @@ particular situation.
          member). */
     } else {
       a_constant_ptr  con = local_constant();
-      if (fold_constexpr_ctor(dip, /*record_backing_expr=*/TRUE,
+      a_boolean       allow_folding = TRUE;
+#if MICROSOFT_EXTENSIONS_ALLOWED
+      allow_folding = ctor->is_consteval ||
+                            !current_init_needs_dynamic_imported_vtable(etype);
+#endif /* MICROSOFT_EXTENSIONS_ALLOWED */
+      if (allow_folding &&
+          fold_constexpr_ctor(dip, /*record_backing_expr=*/TRUE,
                               /*check_constexpr=*/FALSE,
                               /*is_constant_evaluated=*/ctor->is_consteval,
                               diag_pos, con)) {
@@ -6145,6 +6344,12 @@ returned set to TRUE.
        variable entry with the initializer. */
     a_routine_ptr    dtor = NULL;
     a_statement_ptr  init_stmt = NULL;
+    a_boolean        keep_dynamic = FALSE;
+#if MICROSOFT_EXTENSIONS_ALLOWED
+    if ((dps->dso_flags & DSO_CONSTINIT) == 0) {
+      keep_dynamic = ordinary_init_needs_dynamic_imported_vtable(vp, vp_type);
+    }  /* if */
+#endif /* MICROSOFT_EXTENSIONS_ALLOWED */
     vp->has_explicit_initializer = TRUE;
     /* Remember whether the initializer uses the "()" form or the "=" form. */
     vp->has_parenthesized_initializer = parenthesized_initializer;
@@ -6219,7 +6424,7 @@ returned set to TRUE.
         record_dtor_in_dynamic_init(
                   dtor, init_dip, !dps->init_state.not_potentially_evaluated);
       }  /* if */
-    } else if (constexpr_enabled &&
+    } else if (constexpr_enabled && !keep_dynamic &&
                !(is_prototype_instantiation_or_expansion_context() ||
                  in_ms_nonreal_class_instantiation()) &&
                !init_err) {
@@ -6398,6 +6603,9 @@ returned set to TRUE.
       vp->init_kind = (an_init_kind)initk_static;
       vp->initializer.constant = init_con;
     }  /* if */
+#if MICROSOFT_EXTENSIONS_ALLOWED
+    reject_static_imported_vtable_reference(vp, &pos_first_token);
+#endif /* MICROSOFT_EXTENSIONS_ALLOWED */
     check_constant_valued_variable(dps);
     if (init_stmt != NULL) {
       /* The call to check_constant_valued_variable may have folded the dynamic
@@ -7359,7 +7567,13 @@ FALSE is returned) for non-class objects.
       } else {
         if (ctor != NULL) {
           a_constant_ptr  folded_con = local_constant(), cp;
-          a_boolean       folded, consteval_context;
+          a_boolean       folded, consteval_context, keep_dynamic = FALSE;
+#if MICROSOFT_EXTENSIONS_ALLOWED
+          if (!ctor->is_consteval) {
+            keep_dynamic = ordinary_init_needs_dynamic_imported_vtable(var,
+                                                                       tp);
+          }  /* if */
+#endif /* MICROSOFT_EXTENSIONS_ALLOWED */
           consteval_context = innermost_function_scope != NULL &&
                               current_routine_entry()->is_consteval;
           /* Normal case -- there's a constructor to do the initialization. */
@@ -7367,7 +7581,7 @@ FALSE is returned) for non-class objects.
                                              /*evaluated=*/TRUE,
                                              consteval_context);
           
-          if (ctor->is_constexpr && !var->is_vla &&
+          if (ctor->is_constexpr && !keep_dynamic && !var->is_vla &&
               init_dip->kind == (a_dynamic_init_kind)dik_constructor) {
             /* Folding the constructor call may require access to the variable
                being initialized. */
@@ -7521,6 +7735,11 @@ FALSE is returned) for non-class objects.
     }  /* if */
     if (!def_init_performed) var->uninitialized = TRUE;
   }  /* if */
+#if MICROSOFT_EXTENSIONS_ALLOWED
+  if (var != NULL) {
+    reject_static_imported_vtable_reference(var, err_pos);
+  }  /* if */
+#endif /* MICROSOFT_EXTENSIONS_ALLOWED */
   db_exit();
   return def_init_performed;
 }  /* def_initializer */
@@ -11155,6 +11374,9 @@ handled in decl_inits_init.)
   if (precompiled_header_processing_required) {
     STATIC_THREAD a_pch_saved_variable saved_vars[] = {
       pch_saved_var_array_elem(ctor_delegation_map),
+#if MICROSOFT_EXTENSIONS_ALLOWED
+      pch_saved_var_array_elem(any_imported_vtables),
+#endif /* MICROSOFT_EXTENSIONS_ALLOWED */
       pch_saved_var_array_terminating_elem()
     };
     register_pch_saved_variables(saved_vars);
@@ -11192,6 +11414,9 @@ can be redone to compile more than one source file in a single invocation of
 the front end.
 */
 {
+#if MICROSOFT_EXTENSIONS_ALLOWED
+  any_imported_vtables = FALSE;
+#endif /* MICROSOFT_EXTENSIONS_ALLOWED */
 }  /* decl_inits_init */
 
 /* Conditionally close the "edg" namespace. */
