@@ -1,0 +1,23 @@
+[GH #789]
+Lowering: all-zero braced temporaries copied from a static
+
+When a braced prvalue of an aggregate type with an all-zero value (e.g.,
+"S{}" or "return {};") became a temporary (a returned value, a function
+argument, or the source of an assignment), lowering copied the value from a
+static constant into an automatic temporary.  The copy costs a temporary of
+the full size of the type and a block copy.  Such a temporary is now
+zero-initialized directly, as for "S()".  For example, with --c++20:
+
+  struct S { unsigned char data[512]; };
+  S f() { return S{}; }
+
+was lowered to the equivalent of
+
+  static const struct S __T1 = {{0}}; auto struct S __T2;
+  { __T2 = __T1; return __T2; }
+
+and is now lowered to
+
+  auto struct S __T1 = {{0}}; { return __T1; }
+
+Braced temporaries with a nonzero value are unchanged.
