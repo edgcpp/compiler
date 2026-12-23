@@ -1,0 +1,18 @@
+fe_only -DTEST_NUMBER=1 --type_traits_helpers --c++11 --g++ Test_name.c
+"Test_name.c", line 19: error: the default constructor of "original::OutputExecutorUnit" cannot be referenced -- it is a deleted function
+    TestOutputExecutorUnit() {}
+                             ^
+
+"Test_name.c", line 42: error: the default constructor of "defaulted::Concrete" cannot be referenced -- it is a deleted function
+  Concrete object;
+           ^
+
+"Test_name.c", line 94: error: the default constructor of "declared_abstract::Implicit" cannot be referenced -- it is a deleted function
+    FromImplicit() {}
+                   ^
+
+"Test_name.c", line 98: error: the default constructor of "declared_abstract::Defaulted" cannot be referenced -- it is a deleted function
+    FromDefaulted() {}
+                    ^
+
+4 errors detected in the compilation of "Test_name.c".
