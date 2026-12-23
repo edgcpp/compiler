@@ -14364,13 +14364,17 @@ well as C++ mode.
          -- In C mode, always (size of destination is not an issue; see
             6.3.4 in the ISO C89 standard)
          -- In C++ mode, if (a) the integer is big enough or (b) it's
-            not big enough but we're compiling in Microsoft or GNU mode. */
+            not big enough but we're compiling in Microsoft mode or
+            emulating a GNU C++ version before 4.0 (which accepted such
+            casts with a warning). */
     okay = TRUE;
     if (!dest_of_ptr_cast_big_enough(source_type, dest_type)) {
       /* The destination is not large enough to hold all of the bits
-         of the pointer.  Issue a warning. */
+         of the pointer.  Use the same diagnostic for the error and for
+         the warning in modes that allow the conversion. */
+      okay = C_mode() || ms_extensions || gpp_version_is(<40000);
       *warning_suggested = ec_pointer_conversion_loses_bits;
-      *is_mild_warning = TRUE;
+      *is_mild_warning = okay;
     } else if (source_type->size == dest_type->size) {
       /* The conversion is to a same-sized integral type.  Warn about
          this as a 64-bit porting issue (but the diagnostic is turned
@@ -14703,6 +14707,10 @@ set to TRUE (otherwise it is set to FALSE).
         okay = TRUE;
         *warning_suggested = reinterpret_cast_warning_suggested;
         *reinterpret_cast_needed = TRUE;
+      } else if (reinterpret_cast_warning_suggested ==
+                                            ec_pointer_conversion_loses_bits) {
+        /* Preserve the reason the cast was rejected. */
+        *warning_suggested = reinterpret_cast_warning_suggested;
       }  /* if */
     }  /* if */
   }  /* if */
