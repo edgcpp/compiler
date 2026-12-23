@@ -1,0 +1,22 @@
+fe_only -DTEST_NUMBER=5 --c++17 --g++ --gnu_version=150000 -d-src_span_7,-src_windows_1,-src_window_stress Test_name.c
+"chain.h", line 7: error: expression must have class type but it has type "int"
+    return t.member;  // Error when instantiated.
+           ^
+          detected during instantiation of "int f1(T) [with T=int]" at line 23 of "Test_name.c"
+
+"renamed.h", line 502: error: expression must have class type but it has type "int"
+    return t.other;   // Error when instantiated.
+           ^
+          detected during instantiation of "int g4(T) [with T=int]" at line 24 of "Test_name.c"
+
+"chain.h", line 7: error: expression must have class type but it has type "int"
+    return t.member;  // Error when instantiated.
+           ^
+          detected during instantiation of "int f9(T) [with T=int]" at line 25 of "Test_name.c"
+
+"chain.h", line 17: error: expression must have class type but it has type "int"
+    return t.other;   // Error when instantiated.
+           ^
+          detected during instantiation of "int g10(T) [with T=int]" at line 26 of "Test_name.c"
+
+4 errors detected in the compilation of "Test_name.c".
