@@ -649,7 +649,8 @@ EXTERN_THREAD a_variable_ptr
 EXTERN_THREAD an_init_pos_descr_ptr
                 gse_init_position;
                         /* Specifies the entity that is being initialized
-                           (when it isn't a variable -- see above) by a
+                           (when it isn't a variable, or is a static
+                           variable -- see above) by a
                            GNU statement expression.  For example:
                               S *p = new S(({ S(); }));
                            NULL otherwise. */

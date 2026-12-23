@@ -23316,12 +23316,18 @@ one that yields the value) of a statement expression.
         a_dynamic_init_ptr
                        dip = statement->variant.stmt_expr_result.dynamic_init;
         check_assertion(dip != NULL);
-        if (dip->kind == (a_dynamic_init_kind)dik_expression ||
-            dip->kind == (a_dynamic_init_kind)dik_class_result_via_ctor) {
+        if (dip->kind == dik_expression ||
+            dip->kind == dik_class_result_via_ctor) {
           gen_full_expression(dip->variant.expression);
+        } else if (dip->kind == dik_constant) {
+          /* The copy or move of the result was folded. */
+          gen_dynamic_init(dip, dip->variant.constant.ptr->type,
+                           (an_expr_node_ptr)NULL,
+                           /*avoid_top_level_comma=*/FALSE,
+                           /*obj_expr_of_mfunc_operator=*/FALSE);
         } else {
           a_routine_ptr  ctor;
-          check_assertion(dip->kind == (a_dynamic_init_kind)dik_constructor);
+          check_assertion(dip->kind == dik_constructor);
           ctor = dip->variant.constructor.ptr;
           check_assertion(ctor != NULL);
           gen_dynamic_init(dip, parent_class_of(ctor), (an_expr_node_ptr)NULL,

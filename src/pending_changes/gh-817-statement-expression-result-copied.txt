@@ -1,0 +1,47 @@
+[GH #817]
+GNU statement expressions: Copy a class result that is an lvalue
+
+If the last expression of a GNU statement expression was an lvalue of a class
+type with a nontrivial copy or move constructor, the front end moved from it,
+even if it was an object that outlives the statement expression.  GCC and Clang
+copy any such lvalue, including one that names a local variable of the
+statement expression.  The front end now does the same.  For example (in GNU
+C++ modes):
+
+  struct S {
+    int v;
+    S(int i): v(i) {}
+    S(const S &s): v(s.v) {}
+    S(S &&s): v(s.v) { s.v = 0; }
+  };
+  S g(1);
+  int main() {
+    S t = ({ g; });    // Previously moved from "g"; now copies it.
+    return g.v != 1;   // Previously returned 1; now returns 0.
+  }
+
+As a result, a class with a deleted move constructor is now accepted here, and
+one that can only be moved is now rejected:
+
+  struct M { M(); M(const M&) = delete; M(M&&); };
+  void f() {
+    M a = ({ M m; m; });                      // Now an error.
+    M b = ({ M m; static_cast<M&&>(m); });    // Still okay.
+  }
+
+In addition, in GNU (but not Clang) modes, an explicit copy or move constructor
+is now considered when copying or moving the result, as GCC does.
+
+Finally, the front end aborted if such a class result was a constant, but the
+statement expression as a whole could not be folded.  The C++-generating back
+end aborted for any constant class result of this kind.  Both are now fixed:
+
+  struct C {
+    int v;
+    constexpr C(int i): v(i) {}
+    constexpr C(const C &c): v(c.v) {}
+  };
+  void h();
+  void g() {
+    C c = ({ h(); C(3); });  // Previously an abort; now okay.
+  }

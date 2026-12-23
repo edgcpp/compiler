@@ -20681,7 +20681,6 @@ Do IL lowering of the indicated statement and everything under it.
           an_init_pos_descr  ipd, *eff_ipdp;
           an_insert_location insert_location1;
           an_expr_node_ptr   expr = NULL;
-          a_boolean          keep_dynamic_init;
           a_dynamic_init_ptr dip =
                               statement->variant.stmt_expr_result.dynamic_init;
           check_assertion(dip != NULL &&
@@ -20696,11 +20695,17 @@ Do IL lowering of the indicated statement and everything under it.
                                                         &insert_location1,
                                                         &statement,
                                                         curr_context->scope);
-          if (gse_return_value_pointer_variable == NULL) {
+          if (gse_return_value_pointer_variable == NULL ||
+              var_has_static_or_thread_storage_duration(
+                                         gse_return_value_pointer_variable)) {
             /* A case where there's no variable being initialized, e.g.,
                  new S(({ S(); }));
                In this case, an initialization position description has been
-               saved that represents the entity being initialized. */
+               saved that represents the entity being initialized.  It is also
+               used for a static variable, e.g.,
+                 static S s = ({ S(); });
+               Otherwise, this would be lowered as another initialization of
+               the whole variable, with a guard variable of its own. */
             check_assertion(gse_init_position != NULL);
             eff_ipdp = gse_init_position;
             /* No need to keep this statement (the lowered initialization will
@@ -20717,6 +20722,8 @@ Do IL lowering of the indicated statement and everything under it.
             set_var_init_pos_descr(dip->variable, &ipd);
             eff_ipdp = &ipd;
           }  /* if */
+          /* Pass a null keep_dynamic_init, because the initialization must be
+             rewritten as code here, even if it is a constant. */
           lower_dynamic_init(dip,
                              eff_ipdp,
                              (an_implied_copy_source *)NULL,
@@ -20724,9 +20731,8 @@ Do IL lowering of the indicated statement and everything under it.
                              LDIO_NONE,
                              /*others_follow_in_aggr=*/FALSE,
                              &insert_location1,
-                             &keep_dynamic_init,
+                             /*keep_dynamic_init=*/(a_boolean *)NULL,
                              (a_constant **)NULL);
-          check_assertion(!keep_dynamic_init);
         }  /* if */
         break;
       case stmk_coroutine:
