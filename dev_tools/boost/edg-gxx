@@ -1,0 +1,884 @@
+#!/usr/bin/env python3
+
+# Part of the EDG Compiler Project, under the Apache License v2.0 with LLVM
+# Exceptions.
+# See https://edgcpp.org/LICENSE.txt for license information.
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+'''A g++-compatible driver for cpfe with the C-generating back end, so that
+build systems that expect GCC (such as Boost's b2) can use the front end.
+
+It compiles C and C++ sources with cpfe into C, and that C with gcc.
+Assembly sources, links, and toolchain queries (-dumpversion, -print-...) go
+to the real g++ (or gcc, when this script is run under a name that ends in
+"gcc").  eccp can't serve here: it rejects many of the GCC options that build
+systems pass.
+
+The front end runs as g++ does by default: --gnu_version is the installed
+GCC's, the language is gnu++17 (-std=c++NN selects --strict_gnu), the system
+include directories are GCC's, and instantiations are COMDAT-style
+(--no_auto_instantiation -tused).  Options that imply macros in g++ (-O,
+-fPIC, -pthread, -m...) define the same macros.  Warning options are ignored.
+
+Environment (the dev-env and ci-runner images set the EDG_GCC_* variables;
+a build directory's environment.sh sets CPFE and ECCP_LIBDIR):
+
+  CPFE                  the cpfe binary (required)
+  ECCP_LIBDIR           the directory holding libedgrt.a (required)
+  EDG_GCC_VER_SCRAPE    the GCC version, e.g., 150301
+  EDG_GCC_INCL_SCRAPE   GCC's C++ system include directories (':'-separated)
+  EDG_GCC_CINCL_SCRAPE  GCC's C system include directories (':'-separated)
+  EDG_GXX_LOG_DIR       if set, where failures (failures/*.json), front end
+                        diagnostics (diags.jsonl) and per-source timings
+                        (compiles.jsonl) are recorded
+  EDG_GXX_KEEP_C        if set, keep the generated C beside the object file
+  EDG_GXX_FE_OPTIONS    extra cpfe options (shell-quoted)
+  EDG_GXX_FE_TIMEOUT    the front end time limit per source, in seconds
+                        (default 3600)
+'''
+
+import hashlib
+import json
+import os
+import shlex
+import subprocess
+import sys
+import tempfile
+import time
+
+from typing import (
+  Dict,
+  List,
+  NoReturn,
+  Optional,
+  Tuple,
+  Union,
+)
+
+def _required_env(name: str) -> str:
+  value = os.environ.get(name, '')
+  if len(value) == 0:
+    sys.exit(
+      f"edg-gxx: {name} is not set (source the environment.sh of a cpfe "
+      f"build directory)"
+    )
+  return value
+
+_GNU_VER = os.environ.get('EDG_GCC_VER_SCRAPE', '150301')
+_CXX_INCL = [
+  d for d in os.environ.get('EDG_GCC_INCL_SCRAPE', '').split(':') if d
+]
+_C_INCL = [
+  d for d in os.environ.get('EDG_GCC_CINCL_SCRAPE', '').split(':') if d
+]
+_LOG_DIR = os.environ.get('EDG_GXX_LOG_DIR')
+_FE_TIMEOUT = int(os.environ.get('EDG_GXX_FE_TIMEOUT', '3600'))
+
+# The options the eccp configuration passes to gcc for the generated C
+# (bases/docker/dev-env/gcc/edg_eccp_config, for GCC 14 and later).
+_GEN_C_OPTS = [
+  '-w',
+  '-Dva_copy=__va_copy',
+  '-falign-functions=4',
+  '-fdiagnostics-plain-output',
+  '-Wno-error=implicit-function-declaration',
+  '-Wno-error=incompatible-pointer-types',
+  '-Wno-error=int-conversion',
+  '-Wno-error=return-mismatch',
+]
+
+# -f options that only mean something to a C++ compiler; they are not passed
+# to gcc when it compiles the generated C.
+_CXX_ONLY_F = frozenset((
+  'visibility-inlines-hidden',
+  'no-visibility-inlines-hidden',
+  'threadsafe-statics',
+  'no-threadsafe-statics',
+  'coroutines',
+  'no-coroutines',
+  'concepts',
+  'permissive',
+  'no-elide-constructors',
+  'sized-deallocation',
+  'no-sized-deallocation',
+  'aligned-new',
+  'no-aligned-new',
+  'no-operator-names',
+  'no-gnu-unique',
+  'implicit-templates',
+  'no-implicit-templates',
+  'implicit-inline-templates',
+  'no-implicit-inline-templates',
+  'nothrow-opt',
+  'enforce-eh-specs',
+  'no-enforce-eh-specs',
+  'strict-enums',
+  'new-inheriting-ctors',
+  'no-new-inheriting-ctors',
+  'module-implicit-inline',
+  'modules-ts',
+  'modules',
+  'no-modules',
+  'contracts',
+  'char8_t',
+  'no-char8_t',
+  'exceptions',
+  'no-exceptions',
+  'rtti',
+  'no-rtti',
+  'use-cxa-atexit',
+  'no-use-cxa-atexit',
+  'deduce-init-list',
+  'ext-numeric-literals',
+  'no-ext-numeric-literals',
+  'pretty-templates',
+  'no-pretty-templates',
+))
+
+_CXX_EXTS = (
+  '.cpp',
+  '.cc',
+  '.cxx',
+  '.C',
+  '.c++',
+  '.cp',
+  '.CPP',
+  '.ii',
+  '.ipp',
+  '.hpp',
+  '.hxx',
+  '.h++',
+  '.tcc',
+  '.cppm',
+  '.ixx',
+)
+_ASM_EXTS = ('.s', '.S', '.sx', '.asm')
+_STD_MAP = {
+  '98': '--c++03',
+  '03': '--c++03',
+  '0x': '--c++11',
+  '11': '--c++11',
+  '1y': '--c++14',
+  '14': '--c++14',
+  '1z': '--c++17',
+  '17': '--c++17',
+  '2a': '--c++20',
+  '20': '--c++20',
+  '2b': '--c++23',
+  '23': '--c++23',
+  '2c': '--c++26',
+  '26': '--c++26',
+}
+_C_STD_MAP = {
+  '89': '--c89',
+  '90': '--c89',
+  '99': '--c99',
+  '9x': '--c99',
+  '1990': '--c89',
+  '1999': '--c99',
+  '11': '--c11',
+  '1x': '--c11',
+  '2011': '--c11',
+  '17': '--c17',
+  '18': '--c17',
+  '2018': '--c17',
+  '2x': '--c23',
+  '23': '--c23',
+  '2023': '--c23',
+  '2y': '--c23',
+}
+
+# A command's exit status, or 'timeout'.
+_Status = Union[int, str]
+
+def _expand_response_files(args: List[str], depth: int = 0) -> List[str]:
+  out: List[str] = []
+  for a in args:
+    if a.startswith('@') and depth < 10 and os.path.isfile(a[1:]):
+      with open(a[1:], errors = 'replace') as f:
+        out.extend(_expand_response_files(shlex.split(f.read()), depth + 1))
+    else:
+      out.append(a)
+  return out
+
+def _log_json(name: str, record: Dict[str, object]) -> None:
+  if _LOG_DIR is None:
+    return
+  try:
+    os.makedirs(_LOG_DIR, exist_ok = True)
+    line = json.dumps(record) + '\n'
+    # One write of an O_APPEND file, so that parallel compiles don't
+    # interleave their records.
+    fd = os.open(
+      os.path.join(_LOG_DIR, name),
+      os.O_WRONLY | os.O_APPEND | os.O_CREAT,
+      0o644
+    )
+    try:
+      os.write(fd, line.encode())
+    finally:
+      os.close(fd)
+  except OSError:
+    pass
+
+def _record_failure(stage: str,
+                    argv: List[str],
+                    src: Optional[str],
+                    cmd: List[str],
+                    status: _Status,
+                    output: str,
+                    int_c: Optional[str] = None) -> None:
+  '''Record a failed step with the command line that reproduces it.'''
+  if _LOG_DIR is None:
+    return
+  key = hashlib.sha1((os.getcwd() + '\0' + '\0'.join(argv)).encode())
+  name = key.hexdigest()[:16]
+  fdir = os.path.join(_LOG_DIR, 'failures')
+  os.makedirs(fdir, exist_ok = True)
+  rec: Dict[str, object] = {
+    'stage': stage,
+    'status': status,
+    'cwd': os.getcwd(),
+    'argv': argv,
+    'src': src,
+    'cmd': cmd,
+    'output': output[-40000:],
+    'time': time.time(),
+  }
+  if int_c is not None and os.path.exists(int_c):
+    kept = os.path.join(fdir, name + '.int.c')
+    try:
+      with open(int_c, 'rb') as fi, open(kept, 'wb') as fo:
+        fo.write(fi.read())
+      rec['int_c'] = kept
+    except OSError:
+      pass
+  with open(os.path.join(fdir, name + '.json'), 'w') as f:
+    json.dump(rec, f, indent = 1)
+
+def _run(cmd: List[str],
+         timeout: Optional[int] = None,
+         merge_stderr: bool = True) -> Tuple[_Status, str]:
+  '''Run cmd and return (status, stdout text).  When merge_stderr is True,
+  stderr is combined into that text (for compile-mode logging).  When it is
+  False, stderr is left on this process's stderr so that preprocess and
+  dependency output are not mixed with diagnostics.'''
+  try:
+    p = subprocess.run(
+      cmd,
+      stdout = subprocess.PIPE,
+      stderr = subprocess.STDOUT if merge_stderr else None,
+      timeout = timeout
+    )
+    return p.returncode, p.stdout.decode(errors = 'replace')
+  except subprocess.TimeoutExpired as e:
+    out = (e.stdout or b'').decode(errors = 'replace')
+    notice = f"[edg-gxx] timed out after {timeout}s\n"
+    if merge_stderr:
+      if out and not out.endswith('\n'):
+        out += '\n'
+      return 'timeout', out + notice
+    sys.stderr.write(notice)
+    return 'timeout', out
+
+def _machine_macros(mflags: List[str]) -> List[str]:
+
+  '''Return -D/-U options for the macros that gcc adds or removes for the
+  given -m options (e.g., -mavx2 defines __AVX2__).'''
+  if len(mflags) == 0:
+    return []
+  key = ' '.join(mflags)
+  cache_dir = os.path.join(_LOG_DIR or tempfile.gettempdir(), 'mcache')
+  cache = os.path.join(
+    cache_dir,
+    hashlib.sha1(key.encode()).hexdigest()[:16] + '.json'
+  )
+  if os.path.exists(cache):
+    try:
+      with open(cache) as f:
+        cached: List[str] = json.load(f)
+        return cached
+    except (OSError, ValueError, TypeError, json.JSONDecodeError):
+      # An incomplete write from a parallel compile, or a corrupt entry: treat
+      # as a miss so this invocation can recover.
+      pass
+
+  def macros(extra: List[str]) -> Dict[str, str]:
+    p = subprocess.run(
+      ['gcc'] + extra + ['-dM', '-E', '-x', 'c', '/dev/null'],
+      stdout = subprocess.PIPE,
+      stderr = subprocess.DEVNULL
+    )
+    res: Dict[str, str] = {}
+    for line in p.stdout.decode().splitlines():
+      parts = line.split(None, 2)
+      if len(parts) >= 2 and parts[0] == '#define':
+        res[parts[1]] = parts[2] if len(parts) > 2 else ''
+    return res
+
+  base, withm = macros([]), macros(list(mflags))
+  opts: List[str] = []
+  for k, v in withm.items():
+    if base.get(k) != v:
+      if k in base:
+        opts.append('-U' + k)
+      opts.append(f"-D{k}={v}")
+  for k in base:
+    if k not in withm:
+      opts.append('-U' + k)
+  os.makedirs(cache_dir, exist_ok = True)
+  fd, tmp = tempfile.mkstemp(prefix = 'mcache.', suffix = '.json',
+                             dir = cache_dir)
+  try:
+    with os.fdopen(fd, 'w') as f:
+      json.dump(opts, f)
+    os.replace(tmp, cache)
+  except OSError:
+    try:
+      os.unlink(tmp)
+    except OSError:
+      pass
+  return opts
+
+def _cleanup(d: str) -> None:
+  for root, dirs, files in os.walk(d, topdown = False):
+    for n in files:
+      os.unlink(os.path.join(root, n))
+    os.rmdir(root)
+
+def main() -> NoReturn:
+  prog = os.path.basename(sys.argv[0])
+  is_cxx_driver = not prog.endswith('gcc')
+  real_driver = 'g++' if is_cxx_driver else 'gcc'
+  orig_argv = sys.argv[1:]
+  args = _expand_response_files(orig_argv)
+
+  # Toolchain queries go straight to the real driver.
+  for a in args:
+    if (a in ('-dumpversion',
+              '-dumpfullversion',
+              '-dumpmachine',
+              '--version',
+              '-dumpspecs') or
+        a.startswith('-print-') or
+        a.startswith('--print')):
+      os.execvp(real_driver, [real_driver] + args)
+
+  cpfe = _required_env('CPFE')
+  edgrt_dir = _required_env('ECCP_LIBDIR')
+  mode = 'link'
+  output: Optional[str] = None
+  lang: Optional[str] = None
+  inputs: List[Tuple[str, str]] = []  # (path, language)
+  link_inputs: List[str] = []  # Objects and libraries in order, for the link.
+  fe_incl: List[str] = []      # -I options, in order.
+  isystem: List[str] = []
+  idirafter: List[str] = []
+  fe_macros: List[str] = []    # -D/-U options, in order.
+  fe_extra: List[str] = []     # Other front end options.
+  cc_opts: List[str] = []      # Options for gcc compiling the generated C.
+  link_opts: List[str] = []    # Options only for the link.
+  mflags: List[str] = []
+  std: Optional[str] = None
+  depfile: Optional[str] = None
+  dep_target: Optional[str] = None
+  gen_deps = False  # -MD / -MMD: emit a dependency file while compiling.
+  # None = default; True/False = last -f{,no-}exceptions / -f{,no-}rtti.
+  exceptions: Optional[bool] = None
+  rtti: Optional[bool] = None
+  opt_level = 0
+  pic = 0
+  no_warnings = False
+  # g++'s default -fconstexpr-depth.  (DEBUG builds of cpfe default to 256,
+  # which is lower than some Boost libraries need.)
+  constexpr_depth = '512'
+
+  i = 0
+
+  def next_arg() -> str:
+    nonlocal i
+    i += 1
+    if i >= len(args):
+      sys.exit(f"{prog}: missing argument to {args[i - 1]}")
+    return args[i]
+
+  while i < len(args):
+    a = args[i]
+    if a == '-c':
+      mode = 'compile'
+    elif a == '-E':
+      mode = 'preprocess'
+    elif a == '-S':
+      mode = 'assemble'
+    elif a == '-fsyntax-only':
+      mode = 'syntax'
+    elif a == '-o':
+      output = next_arg()
+    elif a.startswith('-o') and len(a) > 2:
+      output = a[2:]
+    elif a == '-x':
+      lang = next_arg()
+      if lang == 'none':
+        lang = None
+    elif a.startswith('-x') and len(a) > 2:
+      lang = a[2:]
+      if lang == 'none':
+        lang = None
+    elif a == '-I':
+      fe_incl.append('-I' + next_arg())
+    elif a.startswith('-I'):
+      fe_incl.append(a)
+    elif a == '-iquote' or a.startswith('-iquote'):
+      # cpfe has no quote-only include search path; mapping to -I would let
+      # #include <...> find headers that GCC would not.
+      sys.exit(
+        f"{prog}: -iquote is not supported (cpfe has no quote-only "
+        f"include search path)"
+      )
+    elif a == '-isystem':
+      isystem.append(next_arg())
+    elif a.startswith('-isystem'):
+      isystem.append(a[8:])
+    elif a == '-idirafter':
+      idirafter.append(next_arg())
+    elif a.startswith('-idirafter'):
+      idirafter.append(a[10:])
+    elif a in ('-D', '-U'):
+      fe_macros.append(a + next_arg())
+    elif a.startswith('-D') or a.startswith('-U'):
+      fe_macros.append(a)
+    elif a == '-include' or (a.startswith('-include') and len(a) > 8):
+      inc = next_arg() if a == '-include' else a[8:]
+      if not os.path.exists(inc) and os.path.exists(inc + '.gch'):
+        # gcc uses X.gch for "-include X" even when X itself does not exist
+        # (b2 puts only the precompiled header in the build directory).  The
+        # placeholder .gch files written here #include the real header.
+        inc += '.gch'
+      fe_extra.append('--preinclude=' + inc)
+    elif a == '-imacros':
+      fe_extra.append('--preinclude_macros=' + next_arg())
+    elif a.startswith('-std='):
+      std = a[5:]
+    elif a.startswith('-O'):
+      cc_opts.append(a)
+      lvl = a[2:]
+      opt_level = 0 if lvl == '0' else 1
+      fe_extra = [o for o in fe_extra if o != '-D__OPTIMIZE_SIZE__']
+      if lvl in ('s', 'z'):
+        fe_extra.append('-D__OPTIMIZE_SIZE__')
+    elif a.startswith('-g'):
+      cc_opts.append(a)
+    elif a == '-w':
+      no_warnings = True
+    elif (a.startswith('-Wl,') or
+          a in ('-rdynamic',
+                '-shared',
+                '-static',
+                '-s',
+                '-nostdlib',
+                '-nodefaultlibs',
+                '-nostartfiles',
+                '-pie',
+                '-no-pie',
+                '-r') or
+          a.startswith('-static-') or
+          a.startswith('-l') or
+          a.startswith('-L')):
+      # Normalize "-L /opt/lib" / "-l foo" to the attached forms so that
+      # link_inputs keeps option and operand together.
+      if a in ('-l', '-L'):
+        a = a + next_arg()
+      link_opts.append(a)
+      link_inputs.append(a)
+    elif a == '-Xlinker':
+      link_opts += [a, next_arg()]
+      link_inputs += link_opts[-2:]
+    elif a.startswith('-Wa,'):
+      cc_opts.append(a)
+    elif a.startswith('-Wp,'):
+      for p in a[4:].split(','):
+        if p.startswith('-D') or p.startswith('-U'):
+          fe_macros.append(p)
+    elif (a.startswith('-W') or
+          a in ('-pedantic', '-pedantic-errors', '-ansi', '-pipe', '-v', '-H',
+                '-Q')):
+      pass
+    elif a in ('-M', '-MM'):
+      mode = 'deps'
+    elif a in ('-MD', '-MMD'):
+      gen_deps = True
+    elif a == '-MP':
+      pass
+    elif a in ('-MF', '-MT', '-MQ'):
+      val = next_arg()
+      if a == '-MF':
+        depfile = val
+      else:
+        dep_target = val
+    elif a == '-pthread' or a == '-pthreads':
+      fe_macros.append('-D_REENTRANT')
+      cc_opts.append('-pthread')
+      link_opts.append('-pthread')
+    elif a.startswith('-f'):
+      fopt = a[2:]
+      if fopt == 'no-exceptions':
+        exceptions = False
+      elif fopt == 'exceptions':
+        exceptions = True
+      elif fopt == 'no-rtti':
+        rtti = False
+      elif fopt == 'rtti':
+        rtti = True
+      elif fopt.startswith('template-depth'):
+        depth = fopt[len('template-depth'):].lstrip('-=')
+        fe_extra.append('--pending_instantiations=' + depth)
+      elif fopt.startswith('constexpr-depth='):
+        constexpr_depth = fopt.split('=', 1)[1]
+      elif fopt == 'char8_t':
+        fe_extra.append('--char8_t')
+      elif fopt == 'no-char8_t':
+        fe_extra.append('--no_char8_t')
+      elif fopt == 'unsigned-char':
+        fe_extra.append('--unsigned_chars')
+        cc_opts.append(a)
+      elif fopt == 'signed-char':
+        fe_extra.append('--signed_chars')
+        cc_opts.append(a)
+      elif fopt in ('pic', 'PIC', 'pie', 'PIE'):
+        pic = 2 if fopt.isupper() else 1
+        cc_opts.append(a)
+        link_opts.append(a)
+        fe_macros += [f"-D__PIC__={pic}", f"-D__pic__={pic}"]
+        if fopt in ('pie', 'PIE'):
+          fe_macros += [f"-D__PIE__={pic}", f"-D__pie__={pic}"]
+      elif fopt == 'fast-math':
+        fe_macros += [
+          '-D__FAST_MATH__',
+          '-U__FINITE_MATH_ONLY__',
+          '-D__FINITE_MATH_ONLY__=1',
+        ]
+        cc_opts.append(a)
+        link_opts.append(a)
+      elif fopt == 'openmp':
+        # The C-generating front end discards unrecognized pragmas, so
+        # OpenMP would be silently serialized while -D_OPENMP and -fopenmp
+        # still advertised support.
+        sys.exit(
+          f"{prog}: -fopenmp is not supported (the C-generating front end "
+          f"discards OpenMP pragmas)"
+        )
+      elif (fopt.startswith('constexpr-') or
+            fopt.startswith('diagnostics-') or
+            fopt.startswith('message-length') or
+            fopt in _CXX_ONLY_F or
+            fopt.startswith('max-errors') or
+            fopt.startswith('ext-')):
+        pass
+      else:
+        cc_opts.append(a)
+        if (fopt.startswith('sanitize') or
+            fopt.startswith('lto') or
+            fopt.startswith('profile') or
+            fopt.startswith('visibility') or
+            fopt == 'coverage'):
+          link_opts.append(a)
+    elif a.startswith('-m'):
+      cc_opts.append(a)
+      link_opts.append(a)
+      if a != '-m64':
+        mflags.append(a)
+    elif a == '--coverage':
+      cc_opts.append(a)
+      link_opts.append(a)
+    elif a.startswith('--sysroot') or a.startswith('-B'):
+      pass
+    elif a.startswith('-'):
+      # An unknown option: let gcc handle it when it compiles the C.
+      cc_opts.append(a)
+    else:
+      ext = os.path.splitext(a)[1]
+      if lang is not None:
+        inputs.append((a, lang))
+      elif ext in ('.o', '.a', '.so', '.lo') or '.so.' in a:
+        link_inputs.append(a)
+      elif ext in _ASM_EXTS:
+        inputs.append((
+          a,
+          'assembler-with-cpp' if ext in ('.S', '.sx') else 'assembler'
+        ))
+      elif ext == '.c':
+        inputs.append((a, 'c++' if is_cxx_driver else 'c'))
+      elif ext in _CXX_EXTS:
+        inputs.append((a, 'c++'))
+      elif ext == '.h':
+        inputs.append((a, 'c++-header' if is_cxx_driver else 'c-header'))
+      else:
+        link_inputs.append(a)
+    i += 1
+
+  if opt_level != 0:
+    fe_macros.insert(0, '-U__NO_INLINE__')
+    fe_macros.insert(1, '-D__OPTIMIZE__')
+  if exceptions is False:
+    fe_extra.append('--no_exceptions')
+  elif exceptions is True:
+    fe_extra.append('--exceptions')
+  if rtti is False:
+    fe_extra.append('--no_rtti')
+  elif rtti is True:
+    fe_extra.append('--rtti')
+
+  def rewrite_dep_target(text: str, target: str) -> str:
+    '''Replace the makefile target on each dependency rule with target.'''
+    lines: List[str] = []
+    for line in text.splitlines(True):
+      if line[:1].isspace() or ':' not in line:
+        lines.append(line)
+      else:
+        lines.append(target + ':' + line.split(':', 1)[1])
+    return ''.join(lines)
+
+  def write_depfile(fe: List[str],
+                    src: str,
+                    path: str,
+                    target: Optional[str]) -> int:
+    '''Run cpfe -M and write the dependency rules to path.'''
+    st, out = _run(
+      fe + ['-M', src],
+      timeout = _FE_TIMEOUT,
+      merge_stderr = False
+    )
+    if st != 0:
+      return 1
+    if target is not None:
+      out = rewrite_dep_target(out, target)
+    with open(path, 'w') as f:
+      f.write(out)
+    return 0
+
+  def fe_command(src_lang: str) -> Tuple[List[str], bool]:
+    '''Return the cpfe command (without the source) for a source of the given
+    language, and whether it is C.'''
+    is_c = src_lang in ('c', 'c-header', 'cpp-output')
+    cmd = [cpfe, '--gnu_version=' + _GNU_VER, '--no_wrap_diagnostics']
+    if is_c:
+      std_opt = '--c17'
+      strict = '--no_strict_gnu'
+      if std is not None:
+        strict = (
+          '--strict_gnu' if std.startswith('c') or std.startswith('iso')
+          else '--no_strict_gnu'
+        )
+        key = std.replace('gnu', '').replace('c', '').replace('iso9899:', '')
+        mapped = _C_STD_MAP.get(key)
+        if mapped is None:
+          sys.exit(f"{prog}: unsupported -std={std}")
+        std_opt = mapped
+      cmd += ['--c', std_opt, strict]
+    else:
+      std_opt = '--c++17'
+      strict = '--no_strict_gnu'
+      if std is not None:
+        strict = (
+          '--strict_gnu' if std.startswith('c++') else '--no_strict_gnu'
+        )
+        std_opt = _STD_MAP.get(std[-2:], '--c++17')
+      cmd += [
+        std_opt,
+        strict,
+        '--no_auto_instantiation',
+        '-tused',
+        '--max_depth_constexpr_call=' + constexpr_depth,
+      ]
+    if no_warnings:
+      cmd.append('--no_warnings')
+    cmd += fe_incl
+    for d in isystem:
+      cmd.append('--sys_include=' + d)
+    for d in (_C_INCL if is_c else _CXX_INCL):
+      cmd.append('--sys_include=' + d)
+    for d in idirafter:
+      cmd.append('--sys_include=' + d)
+    cmd += _machine_macros(mflags)
+    cmd += fe_macros
+    cmd += fe_extra
+    cmd += shlex.split(os.environ.get('EDG_GXX_FE_OPTIONS', ''))
+    return cmd, is_c
+
+  def compile_one(src: str, src_lang: str, obj: str) -> int:
+    '''Compile src to obj, and return 0 if that succeeded.'''
+    if src_lang.startswith('assembler'):
+      cmd = (
+        ['gcc', '-x', src_lang, '-c', src, '-o', obj] +
+        cc_opts + fe_incl + fe_macros
+      )
+      st, out = _run(cmd)
+      sys.stderr.write(out)
+      if st != 0:
+        _record_failure('asm', orig_argv, src, cmd, st, out)
+        return 1
+      return 0
+    if src_lang.endswith('-header'):
+      # A precompiled header: write a placeholder that includes the real
+      # header (see the -include handling).
+      with open(obj, 'w') as f:
+        f.write(f"#include \"{os.path.abspath(src)}\"\n")
+      return 0
+    fe, is_c = fe_command(src_lang)
+    tmpdir = tempfile.mkdtemp(prefix = 'edg-gxx.')
+    int_c = os.path.join(tmpdir, os.path.basename(src) + '.int.c')
+    fe_cmd = fe + ['--gen_c_file_name=' + int_c, src]
+    t0 = time.time()
+    st, out = _run(fe_cmd, timeout = _FE_TIMEOUT)
+    t1 = time.time()
+    if len(out) != 0:
+      sys.stderr.write(out)
+      _log_json('diags.jsonl', {'src': os.path.abspath(src), 'out': out})
+    rec: Dict[str, object] = {
+      'src': os.path.abspath(src),
+      'obj': obj,
+      'fe_s': round(t1 - t0, 2),
+      'fe_status': st,
+    }
+    if st != 0:
+      _record_failure(
+        'timeout' if st == 'timeout' else 'fe',
+        orig_argv,
+        src,
+        fe_cmd,
+        st,
+        out
+      )
+      _log_json('compiles.jsonl', rec)
+      _cleanup(tmpdir)
+      return 1
+    cc = ['gcc', '-c', int_c, '-o', obj] + _GEN_C_OPTS + cc_opts
+    st, out2 = _run(cc)
+    rec['cc_s'] = round(time.time() - t1, 2)
+    rec['cc_status'] = st
+    _log_json('compiles.jsonl', rec)
+    if st != 0:
+      sys.stderr.write(out2)
+      _record_failure(
+        'cc',
+        orig_argv,
+        src,
+        cc + ['# fe:'] + fe_cmd,
+        st,
+        out2,
+        int_c
+      )
+    elif 'EDG_GXX_KEEP_C' in os.environ:
+      try:
+        os.replace(int_c, obj + '.int.c')
+      except OSError:
+        pass
+    _cleanup(tmpdir)
+    if st == 0 and gen_deps:
+      dep_path = (
+        depfile if depfile is not None
+        else os.path.splitext(obj)[0] + '.d'
+      )
+      if write_depfile(fe, src, dep_path, dep_target or obj) != 0:
+        return 1
+    return 0 if st == 0 else 1
+
+  if mode in ('preprocess', 'deps'):
+    if output is not None and len(inputs) > 1:
+      sys.exit(
+        f"{prog}: cannot specify -o with -E/-M and multiple files"
+      )
+    status = 0
+    for src, src_lang in inputs:
+      fe, _ = fe_command(src_lang)
+      if mode == 'preprocess':
+        st, out = _run(
+          fe + ['-E', src],
+          timeout = _FE_TIMEOUT,
+          merge_stderr = False
+        )
+        if output is not None:
+          with open(output, 'w') as f:
+            f.write(out)
+        else:
+          sys.stdout.write(out)
+      else:
+        st, out = _run(
+          fe + ['-M', src],
+          timeout = _FE_TIMEOUT,
+          merge_stderr = False
+        )
+        if dep_target is not None:
+          out = rewrite_dep_target(out, dep_target)
+        # -MF names the dependency file; -o is accepted as a fallback.
+        dest = depfile if depfile is not None else output
+        if dest is not None:
+          with open(dest, 'w') as f:
+            f.write(out)
+        else:
+          sys.stdout.write(out)
+      if st != 0:
+        status = 1
+    sys.exit(status)
+
+  if mode == 'syntax':
+    status = 0
+    for src, src_lang in inputs:
+      fe, _ = fe_command(src_lang)
+      st, out = _run(fe + ['--no_code_gen', src], timeout = _FE_TIMEOUT)
+      sys.stderr.write(out)
+      if st != 0:
+        status = 1
+    sys.exit(status)
+
+  if mode == 'assemble':
+    sys.exit(f"{prog}: -S is not supported")
+
+  if mode == 'compile':
+    if output is not None and len(inputs) > 1:
+      sys.exit(f"{prog}: cannot specify -o with -c and multiple files")
+    status = 0
+    for src, src_lang in inputs:
+      if output is not None:
+        obj = output
+      elif src_lang.endswith('-header'):
+        obj = src + '.gch'
+      else:
+        obj = os.path.splitext(os.path.basename(src))[0] + '.o'
+      if status == 0:
+        status = compile_one(src, src_lang, obj)
+    sys.exit(status)
+
+  # Link, compiling any sources first.
+  tmpobjs: List[str] = []
+  tmpdir: Optional[str] = None
+  if len(inputs) != 0:
+    tmpdir = tempfile.mkdtemp(prefix = 'edg-gxx-link.')
+    for n, (src, src_lang) in enumerate(inputs):
+      obj = os.path.join(tmpdir, f"{n}.o")
+      if compile_one(src, src_lang, obj) != 0:
+        _cleanup(tmpdir)
+        sys.exit(1)
+      tmpobjs.append(obj)
+  cmd = ['g++'] + tmpobjs
+  # Keep the original order of objects, libraries and linker options.
+  cmd += link_inputs
+  cmd += [o for o in link_opts if o not in link_inputs]
+  cmd += [o for o in cc_opts if o.startswith('-g') or o.startswith('-O')]
+  if output is not None:
+    cmd += ['-o', output]
+  if '-r' not in link_opts:
+    # The EDG runtime (exception handling, RTTI, new and delete, ...) is
+    # position-independent code, so it is linked into shared libraries as
+    # well as executables.
+    cmd += ['-L' + edgrt_dir, '-ledgrt']
+  st, out = _run(cmd)
+  sys.stderr.write(out)
+  if st != 0:
+    _record_failure('link', orig_argv, None, cmd, st, out)
+  if tmpdir is not None:
+    _cleanup(tmpdir)
+  sys.exit(0 if st == 0 else 1)
+
+if __name__ == '__main__':
+  main()
