@@ -110,6 +110,7 @@ Clear the fields of *is.
   is->init_dip = NULL;
   is->decl_parse_state = NULL;
   is->class_to_look_in = NULL;
+  is->braced_class = NULL;
   is->arg_match = NULL;
   is->direct_init = FALSE;
   is->static_lifetime_init = FALSE;

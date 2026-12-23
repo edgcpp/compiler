@@ -3358,6 +3358,69 @@ a) and d.
 }  /* field_range_is_designated */
 
 
+static a_boolean field_is_member_of_class(a_symbol_ptr  sym,
+                                          a_type_ptr    class_type)
+/*
+sym is the symbol found by looking up a designator for class_type (see
+designator_lookup_class).  Return TRUE if it is a field of class_type,
+directly or through nested anonymous unions and (nonstandard) anonymous
+structs.  A field of a base class or of a class enclosing class_type is not.
+*/
+{
+  a_boolean  result = FALSE;
+
+  /* Walk up the anonymous objects that contain the designated field. */
+  while (sym != NULL && symbol_is(sym, sk_field) && !result) {
+    if (same_entities(parent_class_of(sym->variant.field.ptr), class_type)) {
+      result = TRUE;
+    } else {
+      sym = sym->variant.field.anonymous_parent_object;
+    }  /* if */
+  }  /* while */
+  return result;
+}  /* field_is_member_of_class */
+
+
+static a_boolean indirect_anon_designator_allowed(void)
+/*
+Return TRUE if a designator in the initializer of a class can designate a
+member of an anonymous union or (nonstandard) anonymous struct of that class
+without braces around the initializer of the anonymous member:
+  struct S { struct { int i; float f; }; };
+  struct S s = { .i = 1 };
+GNU C++ before gcc 8.1.0 and earlier versions of GNU C do not permit this.
+*/
+{
+  return (C_mode() && !gcc_version_is(< 40600)) ||
+         cpp20_designators_restriction || gpp_version_is(>= 80100) ||
+         clang_version_is(any_version);
+}  /* indirect_anon_designator_allowed */
+
+
+static a_type_ptr designator_lookup_class(a_type_ptr  class_type)
+/*
+class_type is a class type being initialized in C++.  Return the class in
+which designators of its members are looked up.  The members of a C++
+anonymous union and of a (nonstandard) anonymous struct are found in the
+enclosing class, so that is the nearest enclosing class that is neither, even
+when they are nested in each other:
+  struct S { struct { union { struct { int x, y; }; }; }; };
+  S s = { .x = 1, .y = 2 };  // x and y are looked up in S.
+*/
+{
+  a_type_ptr  parent;
+
+  while ((class_type_supp(class_type)->anonymous_union_kind ==
+                                        (an_anonymous_union_kind)auk_field ||
+          class_type->variant.class_struct_union
+                                        .is_nonstd_anonymous_union_type) &&
+         (parent = parent_class_or_null(class_type)) != NULL) {
+    class_type = parent;
+  }  /* while */
+  return class_type;
+}  /* designator_lookup_class */
+
+
 static void aggr_init_field_designator(an_init_component_ptr  *p_icp,
                                        a_type_ptr             class_type,
                                        an_init_state          *is,
@@ -3387,7 +3450,12 @@ initialization. */
   a_field_ptr            orig_field = *field;
   a_type_ptr             anonymous_parent_object = NULL;
 
-  if (class_to_look_in
+  if (!C_mode()) {
+    /* The members of a C++ anonymous union or (nonstandard) anonymous struct
+       are found in the enclosing class.  field_is_member_of_class (below)
+       checks that the field found there is a member of class_type. */
+    class_to_look_in = designator_lookup_class(class_type);
+  } else if (class_to_look_in
                  ->variant.class_struct_union.is_nonstd_anonymous_union_type) {
     /* Nonstandard anonymous-union-like constructs are possible in some modes,
        but no meaningful "parent" structure is available in that case.  *is
@@ -3395,15 +3463,6 @@ initialization. */
        anonymous union type. */
     class_to_look_in = is->class_to_look_in;
     anonymous_parent_object = class_to_look_in;
-  } else if (!C_mode()) {
-    a_class_type_supplement_ptr  ctsp = class_type_supp(class_to_look_in);
-    anonymous_parent_object = class_to_look_in;
-    /* If we're in an anonymous union, look for the field in the enclosing
-       class scope. */
-    while (ctsp->anonymous_union_kind == (an_anonymous_union_kind)auk_field) {
-      class_to_look_in = parent_class_of(class_to_look_in);
-      ctsp = class_type_supp(class_to_look_in);
-    }  /* while */
   }  /* if */
   if (icp->variant.designator.field_name == NULL) {
     /* This is not a field designator, but we're in a class initializer.
@@ -3431,6 +3490,19 @@ initialization. */
       }  /* if */
       is->init_error = TRUE;
       check_assertion(!C_mode());
+    } else if (!C_mode() && !field_is_member_of_class(sym, class_type)) {
+      /* The field found is not a member of class_type, e.g., it is a member
+         of a base class, or of the class enclosing an anonymous union or
+         struct:
+           struct S { union { struct { int x; }; }; int z; };
+           S s = {{{ .z = 7 }}};  // Error: z is not in the anonymous struct.
+         */
+      okay = FALSE;
+      if (!is->no_diagnostics) {
+        pos_stsy_error(ec_not_a_field, init_component_pos(icp),
+                       loc.symbol_header->identifier, symbol_for(class_type));
+      }  /* if */
+      is->init_error = TRUE;
     } else {
       a_type_ptr  anon_parent;
       a_symbol_ptr  saved_sym = sym;
@@ -3442,7 +3514,8 @@ initialization. */
         /* we are initializing an anonymous union or (nonstandard) anonymous
            struct, but the field we found is not within the class we are
            initializing.  Check if it is within a member of the class
-           we are initializing. */
+           we are initializing.  (This is only reached in C modes;
+           field_is_member_of_class checked this in C++ modes.) */
         a_boolean parent_found = FALSE;
         while (sym->variant.field.anonymous_parent_object != NULL) {
           sym = sym->variant.field.anonymous_parent_object;
@@ -3474,9 +3547,7 @@ initialization. */
                struct S s2 = { .i = 1 };    // Sometimes an error.
              In modes where it is permitted, we must generate anonymous
              designators to navigate the aggregate structure. */
-          if ((!C_mode() || gcc_version_is(< 40600)) &&
-              !(cpp20_designators_restriction || gpp_version_is(>= 80100) ||
-                clang_version_is(any_version))) {
+          if (!indirect_anon_designator_allowed()) {
             okay = FALSE;
             pos_error(ec_indirect_anon_union_designator,
                       init_component_pos(icp));
@@ -3747,6 +3818,51 @@ position is available).
 }  /* aggr_init_base */
 
 
+static a_boolean designator_continues_anonymous_struct(
+                                           an_init_component_ptr  icp,
+                                           a_type_ptr             class_type,
+                                           an_init_state          *is)
+/*
+icp is a designator component that follows the initialization of a member of
+class_type, without braces around class_type's initializer.  Return TRUE if
+class_type is a (nonstandard) anonymous struct and icp designates another of
+its members, directly or through a nested anonymous member.  In C++ modes that
+accept anonymous structs, the designators of members of one anonymous struct
+initialize that one subobject, as they do in C:
+  union U { struct { int x, y; }; };
+  U u = { .x = 1, .y = 2 };  // u.x == 1 && u.y == 2
+Each designator of a member of an anonymous union, by contrast, initializes
+the whole anonymous union, so this does not apply to unions.  A designator
+refers to the object of the innermost braces (is->braced_class), so icp
+continues class_type only if class_type is reached from that object through
+anonymous members alone:
+  struct Inner { struct { int x, y; }; };
+  struct Outer { Inner in; int y; };
+  Outer o = { 1, .y = 2 };  // o.in.x == 1 && o.y == 2
+*/
+{
+  a_boolean         result = FALSE;
+  a_symbol_locator  loc;
+  a_symbol_ptr      sym;
+  a_type_ptr        lookup_class;
+
+  if (!C_mode() && !type_is(class_type, tk_union) &&
+      class_type->variant.class_struct_union.is_nonstd_anonymous_union_type &&
+      icp->variant.designator.field_name != NULL &&
+      is->braced_class != NULL && indirect_anon_designator_allowed()) {
+    lookup_class = designator_lookup_class(class_type);
+    if (same_entities(designator_lookup_class(is->braced_class),
+                      lookup_class)) {
+      clear_locator(&loc, init_component_pos(icp));
+      loc.symbol_header = icp->variant.designator.field_name;
+      sym = class_qualified_id_lookup(&loc, lookup_class, IDL_NO_OPTIONS);
+      result = field_is_member_of_class(sym, class_type);
+    }  /* if */
+  }  /* if */
+  return result;
+}  /* designator_continues_anonymous_struct */
+
+
 static void aggr_init_class(an_init_component_ptr  *p_icp,
                             a_type_ptr             class_type,
                             an_init_state          *is,
@@ -3779,12 +3895,16 @@ issued if no more specific position is available.
     a_field_ptr  fp = class_type->variant.class_struct_union.field_list;
     a_boolean    braced = is_braced_init_component(icp),
                  saved_pack_expansion_handled = FALSE;
-    a_type_ptr   saved_class_to_look_in = is->class_to_look_in;
+    a_type_ptr   saved_class_to_look_in = is->class_to_look_in,
+                 saved_braced_class = is->braced_class;
     a_base_class_ptr
                  bcp = NULL;
     if (!class_type
                  ->variant.class_struct_union.is_nonstd_anonymous_union_type) {
       is->class_to_look_in = class_type;
+    }  /* if */
+    if (braced) {
+      is->braced_class = class_type;
     }  /* if */
     /* Skip fields generated by lowering (representing base classes, which are
        handled separately here) and fields (such as unnamed bit fields) that
@@ -3868,7 +3988,8 @@ issued if no more specific position is available.
     while (icp != NULL) {
       if (is_designator_component(icp)) {
         /* One or more designators. */
-        if (!braced && !is->chained_designator_okay) {
+        if (!braced && !is->chained_designator_okay &&
+            !designator_continues_anonymous_struct(icp, class_type, is)) {
           /* The designator doesn't apply at this level.  Return to a previous
              level. */
           break;
@@ -3926,6 +4047,7 @@ issued if no more specific position is available.
       *p_icp = icp;
     }  /* if */
     is->class_to_look_in = saved_class_to_look_in;
+    is->braced_class = saved_braced_class;
     if (exceptions_enabled && !is->initializer_must_be_constant &&
         is->non_top_level_aggregate) {
       /* Check if the aggregate has an associated destructor, and record that

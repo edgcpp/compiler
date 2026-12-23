@@ -1,0 +1,30 @@
+fe_only -DTEST_NUMBER=4 --c++17 --g++ --gnu_version=70500 Test_name.c
+"Test_name.c", line 16: error: a designator for an anonymous union member can only appear within braces corresponding to that anonymous union
+  S s = {.y = 2, .x = 1};          // Error: out of order.
+          ^
+
+"Test_name.c", line 17: error: a designator for an anonymous union member can only appear within braces corresponding to that anonymous union
+  A a = {.a = 1, .b = 2.0f};       // Error: two members of an anonymous union.
+          ^
+
+"Test_name.c", line 18: error: class "B::<unnamed>" has no field "z"
+  B b = {{{.z = 7}}};              // Error: z is not in the anonymous struct.
+            ^
+
+"Test_name.c", line 19: error: class "C::<unnamed>::<unnamed>" has no field "w"
+  C c = {{{{.w = 1}}}};            // Error: w is not in the anonymous struct.
+             ^
+
+"Test_name.c", line 21: error: invalid designator kind
+  E e[2] = {1, .y = 2};            // Error: .y applies to the array.
+                ^
+
+"Test_name.c", line 23: error: class "D" has no field "y"
+  D d = {1, .y = 2};               // Error: .y applies to D, not to its base.
+             ^
+
+"Test_name.c", line 24: error: a designator for an anonymous union member can only appear within braces corresponding to that anonymous union
+  S t = {0, 1, .y = 2};            // Error only before g++ 8.1.
+                ^
+
+7 errors detected in the compilation of "Test_name.c".
