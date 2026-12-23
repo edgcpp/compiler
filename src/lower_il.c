@@ -20695,11 +20695,17 @@ Do IL lowering of the indicated statement and everything under it.
                                                         &insert_location1,
                                                         &statement,
                                                         curr_context->scope);
-          if (gse_return_value_pointer_variable == NULL) {
+          if (gse_return_value_pointer_variable == NULL ||
+              var_has_static_or_thread_storage_duration(
+                                         gse_return_value_pointer_variable)) {
             /* A case where there's no variable being initialized, e.g.,
                  new S(({ S(); }));
                In this case, an initialization position description has been
-               saved that represents the entity being initialized. */
+               saved that represents the entity being initialized.  It is also
+               used for a static variable, e.g.,
+                 static S s = ({ S(); });
+               Otherwise, this would be lowered as another initialization of
+               the whole variable, with a guard variable of its own. */
             check_assertion(gse_init_position != NULL);
             eff_ipdp = gse_init_position;
             /* No need to keep this statement (the lowered initialization will
