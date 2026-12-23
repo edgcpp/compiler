@@ -1,0 +1,64 @@
+[GH #766]
+C-generating back end: packing of promoted base class members
+
+When promoting the members of a base class with reusable tail padding into
+a derived class, the C-generating back end could lose the base class's
+packing alignment.  This could place promoted members at different offsets
+from those used by accesses through the base class type.  In particular,
+aggregate initialization could write a member at one offset and subsequent
+member access could read it at another.
+
+The packing of promoted members is now preserved with field attributes in
+GNU-compatible generated C.  Packing of the enclosing class is retained,
+and explicit padding is inserted where needed so that promoting base members
+does not increase the class's size or alignment.  Constant aggregate
+initializers account for that padding as well, including gaps before unnamed
+bit-fields at the beginning or end of a promoted base.  Omitted members of
+partially initialized promoted bases receive explicit zero initializers so
+that subsequent derived member initializers remain in the correct slots.
+The enclosing class's alignment is preserved even when packed promoted
+bit-fields would otherwise remove its only source of alignment.  Byte
+boundaries enforced by omitted zero-width bit-fields are preserved with
+unnamed padding bit-fields.  When promotion crosses an intermediate packed
+class, its alignment constraint is retained for both padding and emitted
+member attributes, including explicit member alignments.  Gaps recorded for
+omitted zero-width fields are preserved even before members with weaker
+alignment.
+
+Promoted subobjects without initializable fields contribute only the zeros
+needed for declared padding members.  Initializer separators are deferred
+until a value is emitted, so such subobjects do not shift subsequent values.
+Padding declarations and initializers also use the same allocated size for
+promoted no_unique_address members.
+
+Conversions to promoted base class subobjects also preserve the subobject's
+address when its first emitted member has a nonzero offset (for example,
+when an initial empty no_unique_address member is omitted), or when the
+subobject contains only unnamed bit-fields.  Accesses to mutable promoted
+members of const objects also preserve valid address expressions in generated
+C.
+
+For Microsoft C output, a tight packing setting is combined with explicit
+member alignment modifiers to retain the original member offsets and the
+alignment of the containing class.  When a derived class combines different
+packing alignments, its own members also receive the alignment adjustments
+needed to preserve their original layout.  Zero-width bit-fields do not
+allocate containers of their own; padding calculations and container tracking
+now account for that when emitting Microsoft C.  When omitting a zero-width
+field, an unnamed separator preserves a required container boundary if no
+type change or byte padding forces it.  For example, with --ms_c++20:
+
+  #pragma pack(push, 1)
+  struct alignas(16) B { char c; int i; };
+  #pragma pack(pop)
+  struct D : B { char d; };
+  int f() {
+    D x{{'a', 123}, 'z'};
+    return x.i;  // Previously could return an incorrect value, now 123.
+  }
+
+A Microsoft C class whose promoted base members lose the base's alignment
+is now declared with that alignment even when it uses the same packing as
+the base.  Microsoft C also misplaces the values that follow the
+brace-enclosed initializer of a struct ending in an unnamed bit-field, so
+such trailing bit-fields are now emitted with generated names.

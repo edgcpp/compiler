@@ -655,6 +655,12 @@ are diagnosed.
     }  /* if */
   }
 #endif /* IA64_ABI && DO_IL_LOWERING */
+#if (BACK_END_IS_C_GEN_BE || BACK_END_IS_CP_GEN_BE) && !STANDALONE_IL_DISPLAY
+  if (msvc_is_generated_code_target && !targ_microsoft_bit_field_allocation) {
+    internal_error("check_target_config: generating code for MSVC requires "
+                   "targ_microsoft_bit_field_allocation");
+  }  /* if */
+#endif /* (BACK_END_IS_C_GEN_BE || BACK_END_IS_CP_GEN_BE) && ... */
   if (targ_microsoft_bit_field_allocation &&
       targ_bit_field_container_size != -1) {
     internal_error("check_target_config: targ_microsoft_bit_field_allocation "
