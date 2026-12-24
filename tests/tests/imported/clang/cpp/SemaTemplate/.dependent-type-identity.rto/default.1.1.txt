@@ -35,12 +35,12 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
     void f8(typename ::Nalias::X2<type>::template apply<U_type> *); // expected-error{{redeclar}}
          ^
 
-"Test_name.c", line 122: error: expression must be a modifiable lvalue
+"Test_name.c", line 122: warning: parameter "x" was set but never used
     void A<T>::f(int x) { x = 0; }
-                          ^
+                     ^
 
 "Test_name.c", line 126: error: expression must be a modifiable lvalue
       x = 0; // expected-error {{cannot assign to variable 'x'}}
       ^
 
-11 errors detected in the compilation of "Test_name.c".
+10 errors detected in the compilation of "Test_name.c".

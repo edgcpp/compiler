@@ -1,0 +1,28 @@
+[GH #822]
+Top-level cv-qualifiers on parameters of class template members
+
+The top-level cv-qualifiers of a parameter are not part of the function type,
+and the type of a parameter in a function definition is the one written in that
+definition.  Previously, when a member function of a class template was defined
+outside the class, the qualifiers written in the declaration inside the class
+also applied to the definition.  That resulted in spurious errors, and it could
+also silently select a different overload (e.g., a copy constructor instead of
+a move constructor).  That is now fixed.  For example:
+
+  template<typename T> struct S {
+    void f(const int);
+  };
+  template<typename T> void S<T>::f(int p) {
+    p += 42;  // Previously a spurious error, now okay.
+  }
+
+Also, a const or volatile qualifier that comes from a template argument is no
+longer lost for the later elements of a parameter pack:
+
+  struct A { template<typename... T> void g(const T...); };
+  template<typename... T> void A::g(T... p) {
+    int a[] = { (p = 1)... };
+  }
+  void h(A a) {
+    a.g<int, const int>(1, 2);  // Now an error (p is const for "const int").
+  }
