@@ -16338,11 +16338,19 @@ implicitly declared member functions.
        class template are updated when its definition is seen or instantiated.
        That should not affect other functions declared with the same typedef,
        so make a copy of the routine type.  (For nonstatic member functions,
-       that was already done.) */
-    member_type = copy_routine_type_with_param_types(
+       that was already done.)  Some modes allow default arguments in the
+       typedef; those may not have been scanned yet and cannot be copied, so
+       keep the shared type in that case. */
+    a_param_type_ptr  ptp = function_type_params(skip_typerefs(member_type));
+    while (ptp != NULL && !ptp->has_default_arg) {
+      ptp = ptp->next;
+    }  /* while */
+    if (ptp == NULL) {
+      member_type = copy_routine_type_with_param_types(
                                                 skip_typerefs(member_type),
                                                 /*copy_default_args=*/FALSE);
-    decl_state->type = member_type;
+      decl_state->type = member_type;
+    }  /* if */
   }  /* if */
   decl_state->is_definition = func_info->is_definition;
   rtsp = skip_typerefs(member_type)->variant.routine.extra_info;

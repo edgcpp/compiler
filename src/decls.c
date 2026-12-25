@@ -10908,16 +10908,18 @@ def_type is the type of the definition of a function template or a member
 function of a class template, and rout_type is the type recorded for its
 prototype instantiation, which may come from an earlier declaration.  Replace
 the top-level qualifiers recorded for the parameters of rout_type by those of
-the definition.
+the definition.  If rout_type is a typedef, leave it alone: Other functions can
+be declared with the same typedef.
 */
 {
-  a_param_type_ptr  def_ptp = function_type_params(skip_typerefs(def_type));
-  a_param_type_ptr  ptp = function_type_params(skip_typerefs(rout_type));
-
-  for (; ptp != NULL && def_ptp != NULL;
-       ptp = ptp->next, def_ptp = def_ptp->next) {
-    ptp->qualifiers = def_ptp->qualifiers;
-  }  /* for */
+  if (rout_type->kind != (a_type_kind)tk_typeref) {
+    a_param_type_ptr  def_ptp = function_type_params(skip_typerefs(def_type));
+    a_param_type_ptr  ptp = function_type_params(rout_type);
+    for (; ptp != NULL && def_ptp != NULL;
+         ptp = ptp->next, def_ptp = def_ptp->next) {
+      ptp->qualifiers = def_ptp->qualifiers;
+    }  /* for */
+  }  /* if */
 }  /* copy_param_qualifiers_from_definition */
 
 
