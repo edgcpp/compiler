@@ -16331,6 +16331,27 @@ implicitly declared member functions.
     set_to_error_locator(*locator);
   }  /* if */
   remove_routine_typedef_if_needed(locator, decl_state, is_static_member);
+  if (is_static_member && func_info->function_type_from_typedef &&
+      (class_type->variant.class_struct_union.is_nonreal_class ||
+       class_state->corresp_prototype_tag_sym != NULL)) {
+    /* The qualifiers recorded for the parameters of a member function of a
+       class template are updated when its definition is seen or instantiated.
+       That should not affect other functions declared with the same typedef,
+       so make a copy of the routine type.  (For nonstatic member functions,
+       that was already done.)  Some modes allow default arguments in the
+       typedef; those may not have been scanned yet and cannot be copied, so
+       keep the shared type in that case. */
+    a_param_type_ptr  ptp = function_type_params(skip_typerefs(member_type));
+    while (ptp != NULL && !ptp->has_default_arg) {
+      ptp = ptp->next;
+    }  /* while */
+    if (ptp == NULL) {
+      member_type = copy_routine_type_with_param_types(
+                                                skip_typerefs(member_type),
+                                                /*copy_default_args=*/FALSE);
+      decl_state->type = member_type;
+    }  /* if */
+  }  /* if */
   decl_state->is_definition = func_info->is_definition;
   rtsp = skip_typerefs(member_type)->variant.routine.extra_info;
 #if MICROSOFT_EXTENSIONS_ALLOWED
@@ -17143,6 +17164,23 @@ implicitly declared member functions.
         } else {
           find_member_function_template(
                                  sym, class_state->corresp_prototype_tag_sym);
+          if (!func_info->is_definition &&
+              !(microsoft_bugs && microsoft_version < 1500)) {
+            /* The top-level cv-qualifiers on the parameters of this
+               declaration do not apply to a definition that appears outside
+               the class.  For example:
+                 template<typename T> struct S { void f(int const); };
+                 template<typename T> void S<T>::f(int p) {
+                   p += 42;  // Okay.
+                 }
+               The qualifiers of the definition are added when its body is
+               scanned.  Early Microsoft compilers take the qualifiers into
+               account to match virtual functions (see
+               check_for_virtual_override), so keep them in that case. */
+            remove_declared_param_cv_qualifiers(
+                              func_info->param_id_list,
+                              function_type_params(skip_typerefs(rtn->type)));
+          }  /* if */
         }  /* if */
       }  /* if */
       if (!rtn->source_corresp.is_deprecated_or_unavailable) {

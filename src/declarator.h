@@ -305,6 +305,9 @@ Clear a calling convention description.
   ((call_conv_descr)->call_conv = (a_calling_convention)cc_default)
 
 
+extern void remove_declared_param_cv_qualifiers(a_param_id_ptr    pip,
+                                                a_param_type_ptr  ptp);
+
 extern void function_declarator(a_decl_parse_state  *state,
                                 a_decl_flag_set     di_flags,
                                 a_type_ptr          *new_type_ptr,

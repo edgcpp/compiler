@@ -1,0 +1,9 @@
+eccp -DTEST_NUMBER=6 --ms_c++20 --microsoft_version 1950 Test_name.c
+"Test_name.c", line 26: warning: a volatile function parameter is deprecated
+    void is_volatile(volatile T);
+                     ^
+
+"Test_name.c", line 36: warning: "void friend_outside(int, B<T> *)" declares a non-template function -- add <> to refer to a template instance
+    friend void friend_outside(const int, B *);
+                ^
+
