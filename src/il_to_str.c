@@ -4343,12 +4343,15 @@ precedence confusion.  Do the output in the way described by octl.
           le_max_integer_value_of_kind(&local_con->variant.integer_value,
                                        /*is_signed=*/TRUE, ikind)) {
         /* The negative of the constant is a legal constant. */
-      } else if (constant->non_arithmetic) {
+      } else if (constant->non_arithmetic && !is_for_c_gen_be(octl)) {
         /* This constant appeared in the source in a nonstandard way.  Keep
            a single-token form because using the -INT_MAX-1 trick can lead to
            errors.  E.g., -9223372036854775808L would be rendered as
            -(-9223372036854775808L-1) which a constexpr interpreter will
-           diagnose.  Instead, render it as 0x8000000000000000L. */
+           diagnose.  Instead, render it as 0x8000000000000000L.  Don't do
+           this in the C-generating back end: The constant can also be the
+           folded result of a bitwise operation (e.g., ~INT_MAX), and the
+           hexadecimal literal would have an unsigned type. */
         is_negative = FALSE;
       } else {
         /* The negative of the constant is not legal.  Use the -INT_MAX-1

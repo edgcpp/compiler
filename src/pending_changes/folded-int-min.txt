@@ -1,0 +1,13 @@
+[GH #000]
+C-generating back end: bit operations resulting in the most negative value
+
+The changes for EDGcpfe/28310 (in version 6.8) introduced a regression in the
+C-generating back end: When a bit operation on constant values produced the
+most negative value of a signed type, the result was put out in hexadecimal
+notation.  Such a literal has an unsigned type, which could silently change
+the meaning of the generated code.  That is now fixed.  For example (with a
+32-bit int type):
+
+  int f(int x) {
+    return (x & ~0x7fffffff) < 0;  // Folded constant previously put out as
+  }                                // "0x80000000", now "-2147483647-1".
