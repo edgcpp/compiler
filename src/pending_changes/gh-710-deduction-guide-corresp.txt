@@ -1,0 +1,51 @@
+[GH #710]
+Deduction guides declared in several translation units
+
+In multiple translation unit mode, a deduction guide template caused an
+abort when it was declared in several translation units, e.g., in a
+header such as
+
+  template<typename T> struct S { S(T); };
+  template<typename T> S(T) -> S<T>;
+  S(const char *) -> S<const char *>;
+
+and class template argument deduction was done for the class template
+(e.g., "S(0)") in an earlier translation unit.  That deduction adds
+implicit deduction guides, generated from the constructors, to the set of
+deduction guides of the class template, and the search for the
+corresponding guide in the earlier translation unit failed on them.
+
+Also, a nontemplate deduction guide at namespace scope, such as the last
+one above, was diagnosed as incompatible with the class template in an
+earlier translation unit, even if the guide was declared in only one
+translation unit.  It is now matched with the corresponding guide of that
+class template instead.
+
+Deduction guides in different translation units with the same parameters
+but different deduced types, e.g., "S(const char *) -> S<int>;" in one and
+"S(const char *) -> S<const char *>;" in another, or with an explicit
+specifier in only one of them, do not correspond.  That is valid, since
+deduction guides are not entities and the guides are not reachable from
+each other, but it is probably not intended, so it now gets a warning.
+This used to be an error, except for guide templates that deduce
+different types, which were accepted without a diagnostic.
+
+Class template argument deduction through an alias template (C++20) or an
+inherited constructor (C++23) in a secondary translation unit caused an
+abort if the class template had a deduction guide template.  Such
+deduction uses guides transformed from those of the class template.  These
+generated guides are no longer matched with guides in other translation
+units.
+
+Finally, even in a single translation unit, a guide transformed for an
+inherited constructor was diagnosed as a redeclaration of a declared guide
+of the derived class template with the same type, e.g., with
+
+  template<typename T> struct C { template<typename U> C(U); };
+  C(int) -> C<char>;
+  template<typename T> struct B : C<T> { using C<T>::C; };
+  B(int) -> B<char>;
+  B b(1);  // Was an error.
+
+A generated guide is not a declaration, so this is now accepted (and
+deduction prefers the declared guide).
