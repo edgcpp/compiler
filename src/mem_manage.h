@@ -28,66 +28,23 @@ mem_manage.h -- Declarations relating to mem_manage.c (having to do with
 /* Conditionally open the "edg" namespace. */
 BEGIN_EDG_NAMESPACE
 
-/*
-Determine (if possible) the number of low-order zero bits required in
-aligned addresses on the host.  This allows use of masking instead of
-a remainder operation.
-*/
-#if HOST_ALIGNMENT_REQUIRED == 1
-#define ALIGNMENT_BITS 0
-#else /* HOST_ALIGNMENT_REQUIRED != 1 */
-#if HOST_ALIGNMENT_REQUIRED == 2
-#define ALIGNMENT_BITS 0x1
-#else /* HOST_ALIGNMENT_REQUIRED != 2 */
-#if HOST_ALIGNMENT_REQUIRED == 4
-#define ALIGNMENT_BITS 0x3
-#else /* HOST_ALIGNMENT_REQUIRED != 4 */
-#if HOST_ALIGNMENT_REQUIRED == 8
-#define ALIGNMENT_BITS 0x7
-#else /* HOST_ALIGNMENT_REQUIRED != 8 */
-#if HOST_ALIGNMENT_REQUIRED == 16
-#define ALIGNMENT_BITS 0xf
-#else /* HOST_ALIGNMENT_REQUIRED != 16 */
-#if HOST_ALIGNMENT_REQUIRED == 32
-#define ALIGNMENT_BITS 0x1f
-#else /* HOST_ALIGNMENT_REQUIRED != 32 */
-/* Alignment will have to be established with "%". */
-#define ALIGNMENT_BITS (-1)
-#endif /* == 32 */
-#endif /* == 16 */
-#endif /* == 8 */
-#endif /* == 4 */
-#endif /* == 2 */
-#endif /* == 1 */
-
-#if ALIGNMENT_BITS == 0
-/* No alignment required. */
-#define align_expr(value) 0
-#else /* ALIGNMENT_BITS != 0 */
-#if ALIGNMENT_BITS == -1
-/* Alignment requirement is not a recognized small power of two.  Use "%". */
-#define align_expr(value) ((value) % HOST_ALIGNMENT_REQUIRED)
-#else /* ALIGNMENT_BITS >= 0 */
-/* Alignment requirement is a recognized small power of two.  Use masking. */
-#define align_expr(value) ((value) & ALIGNMENT_BITS)
-#endif /* ALIGNMENT_BITS == -1 */
-#endif /* ALIGNMENT_BITS == 0 */
-
-
 template<typename a_Size_type>
-inline void do_host_alignment(ARG_UNUSED a_Size_type *size)
+inline void do_host_alignment(a_Size_type *size)
 /*
 Round up the given size -- if required -- to make it evenly divisible by
 HOST_ALIGNMENT_REQUIRED.
 */
 {
-#if ALIGNMENT_BITS != 0
-  a_Size_type excess_bytes = align_expr(*size);
+#if (HOST_ALIGNMENT_REQUIRED & (HOST_ALIGNMENT_REQUIRED - 1)) == 0
+  /* The alignment is a power of two, so masking can be used. */
+  *size = round_up_to_alignment(*size, (a_Size_type)HOST_ALIGNMENT_REQUIRED);
+#else /* HOST_ALIGNMENT_REQUIRED is not a power of two */
+  a_Size_type excess_bytes = *size % HOST_ALIGNMENT_REQUIRED;
 
   if (excess_bytes != 0) {
     *size += HOST_ALIGNMENT_REQUIRED - excess_bytes;
   }  /* if */
-#endif /* ALIGNMENT_BITS != 0 */
+#endif /* HOST_ALIGNMENT_REQUIRED is a power of two */
 }  /* do_host_alignment */
 
 

@@ -4537,8 +4537,6 @@ sizeof_t do_page_alignment(sizeof_t size)
 Return "size" adjusted as needed to be a multiple of the system page size.
 */
 {
-  sizeof_t	size2;
-
   /* On the first call of this routine, get the host page size. */
   if (page_size == 0) {
     page_size = get_page_size();
@@ -4546,11 +4544,7 @@ Return "size" adjusted as needed to be a multiple of the system page size.
     check_assertion_str(HOST_ALLOCATION_INCREMENT % page_size == 0,
                         "invalid HOST_ALLOCATION_INCREMENT for page size");
   }  /* if */
-  size2 = (size / (sizeof_t)(unsigned int)page_size) * (sizeof_t)page_size;
-  if (size2 < size) {
-    size2 += (sizeof_t)page_size;
-  }  /* if */
-  return size2;
+  return round_up_to_alignment(size, (sizeof_t)page_size);
 }  /* do_page_alignment */
 
 
