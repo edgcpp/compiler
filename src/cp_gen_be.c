@@ -18536,6 +18536,7 @@ Generate code for the given lambda.
 #endif /* IL_SHOULD_BE_WRITTEN_TO_FILE */
     /* Render the lambda body from the prototype instantiation. */
     scope = scope_for_routine(rp);
+    push_temporary_naming_region(mem_region_for_routine(rp));
     save_source_sequence_scan_state(&saved_state);
     curr_source_sequence_entry = scope->source_sequence_list;
     adv_to_signif_source_sequence_entry();
@@ -18609,6 +18610,7 @@ Generate code for the given lambda.
     gen_statement(scope->assoc_block);
     pop_name_context();
     restore_function_state(&state);
+    pop_temporary_naming_region();
     restore_source_sequence_scan_state(&saved_state);
 #if IL_SHOULD_BE_WRITTEN_TO_FILE
     /* Now that we're done with the function, free its IL information if it
@@ -26239,6 +26241,7 @@ handle_as_definition:
     }  /* if */
 #endif /* IL_SHOULD_BE_WRITTEN_TO_FILE */
     scope = scope_for_routine(rout);
+    push_temporary_naming_region(mem_region_for_routine(rout));
     if (in_generated_instance) {
       /* Scan the body of the function for any pseudo-destructors (e.g.,
          int::~int()) and create temporary typedefs that can be used in
@@ -26796,6 +26799,7 @@ handle_as_definition:
     gen_statement(scope->assoc_block);
     /* Pop the name context for the function. */
     pop_name_context();
+    pop_temporary_naming_region();
 #if IL_SHOULD_BE_WRITTEN_TO_FILE
     /* Now that we're done with the function, free its IL information if it
        is the top-level function of a memory region and if there are no

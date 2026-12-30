@@ -10901,6 +10901,7 @@ by dump_routine_decl.
   /* Get the top-level scope for the routine definition.  Read it in if
      necessary. */
   scope = get_scope_for_routine_definition(rout, &scope_region_number);
+  push_temporary_naming_region(scope_region_number);
   innermost_function_scope = curr_scope = scope;
   skip_this_parameter = FALSE;
   if (skip_typerefs(rout->type)->variant.routine.extra_info->has_ellipsis) {
@@ -10950,6 +10951,7 @@ by dump_routine_decl.
     master_routine_scope =
                  get_scope_for_routine_definition(master_routine,
                                                   &master_scope_region_number);
+    push_temporary_naming_region(master_scope_region_number);
     num_master_params_added = 0;
 #if IA64_ABI
     if (rout->primary_ctor_or_dtor != NULL) {
@@ -10965,6 +10967,8 @@ by dump_routine_decl.
   dump_func_definition_type(rout, scope);
   /* Generate the body statement. */
   dump_statement(scope->assoc_block);
+  if (master_routine != NULL) pop_temporary_naming_region();
+  pop_temporary_naming_region();
   innermost_function_scope = NULL;
   octl.suppress_local_typedefs = TRUE;
   curr_scope = saved_curr_scope;

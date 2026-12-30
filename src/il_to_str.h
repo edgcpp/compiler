@@ -702,6 +702,10 @@ using a_temp_var_name_buffer = Small_string<50>;
 
 extern a_temp_var_name_buffer form_temporary_name_for_back_end(void *ptr);
 
+extern void push_temporary_naming_region(a_memory_region_number region);
+
+extern void pop_temporary_naming_region();
+
 extern void il_to_str_back_end_file_init();
 
 #endif /* BACK_END_IS_C_GEN_BE || BACK_END_IS_CP_GEN_BE */

@@ -128,7 +128,7 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
             ^
 
 "SemaCXX/coro-lifetimebound.cpp", line 106: error: identifier "co_return" is undefined
-  auto lamb2 = [a]()->Co< int>  { co_return a; } ; typedef decltype(lamb2) __T5;
+  auto lamb2 = [a]()->Co< int>  { co_return a; } ; typedef decltype(lamb2) __TF5;
                                   ^
 
 "SemaCXX/coro-lifetimebound.cpp", line 108: error: expected a ";"

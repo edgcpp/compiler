@@ -498,6 +498,11 @@ extern void check_for_done_with_all_function_memory_regions(void);
 #endif /* !STANDALONE_UTILITY_PROGRAM */
 /* Free the space in a memory region. */
 extern void free_memory_region(a_memory_region_number region_number);
+/* Return TRUE if an object at ptr of the given size is in the space allocated
+   so far in a memory region. */
+extern a_boolean is_in_memory_region(char                   *ptr,
+                                     sizeof_t               size,
+                                     a_memory_region_number region_number);
 /* Free all of the memory regions. */
 extern void free_all_memory_regions(void);
 /* Free the unused space in the final block of a memory region. */

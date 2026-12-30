@@ -3,8 +3,8 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
   return (&__T1)->i; 
            ^
 
-"Test_name.c", line 16: error: identifier "__T2" is undefined
-  return (&__T2)->i; 
+"Test_name.c", line 16: error: identifier "__T1" is undefined
+  return (&__T1)->i; 
            ^
 
 2 errors detected in the compilation of "Test_name.c".

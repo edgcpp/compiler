@@ -1791,11 +1791,9 @@ text can be added).
   }  /* if */
 }  /* remove_null_terminator_from_text_buffer */
 
-#if EXPENSIVE_CHECKING
-
-static a_boolean is_in_memory_region(char                   *ptr,
-                                     sizeof_t               size,
-                                     a_memory_region_number region_number)
+a_boolean is_in_memory_region(char                   *ptr,
+                              sizeof_t               size,
+                              a_memory_region_number region_number)
 /*
 Return TRUE if the given pointer for an object of the given size is in one of
 the memory region blocks; otherwise, return FALSE.
@@ -1813,8 +1811,6 @@ the memory region blocks; otherwise, return FALSE.
   }  /* for */
   return result;
 }  /* is_in_memory_region */
-
-#endif /* EXPENSIVE_CHECKING */
 
 namespace detail {
 
