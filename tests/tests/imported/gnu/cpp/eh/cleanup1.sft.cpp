@@ -1,5 +1,5 @@
 //type: fp
-//options: 
+//options:--disable-expensive-check=find_pragma_validation
 struct vector { ~vector(); };
 struct C      { C();
                 vector x; };

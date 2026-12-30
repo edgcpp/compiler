@@ -1,5 +1,5 @@
 //type: fp
-//options: 
+//options:--disable-expensive-check=find_pragma_validation
 /* Test for buffer overrun stringizing named operators longer than 4
    characters.  */
 /* { dg-do compile } */

@@ -10452,7 +10452,7 @@ for more than one instantiation to exist for types based on dependent
 argument lists.
 */
 {
-  if (!no_very_expensive_checking) {
+  if (expensive_checking(eck_class_instantiation)) {
     a_symbol_list_entry_ptr		slep;
     an_equiv_templ_arg_options_set	eta_options;
 
@@ -10461,6 +10461,8 @@ argument lists.
          slep != NULL; slep = slep->next) {
       a_template_arg_ptr	old_list;
       a_symbol_ptr	sym;
+
+      tally_expensive_op(1);
       sym = slep->symbol;
       old_list = orig_template_arg_list_for_symbol(sym);
       if (equiv_template_arg_lists(old_list, template_arg_list,

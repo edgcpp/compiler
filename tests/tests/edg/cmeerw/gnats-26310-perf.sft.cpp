@@ -1,5 +1,5 @@
 //type:fp
-//options:--c++11 --set_flag no_very_expensive_checking --pending_instantiations 1000
+//options:--c++11 --disable-expensive-check=all --pending_instantiations 1000
 
 template<int N> struct C : C<N-1>
 { };

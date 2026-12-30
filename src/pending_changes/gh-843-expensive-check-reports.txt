@@ -1,0 +1,8 @@
+[GH #843]
+Named expensive checks and work-count alarms
+
+Expensive checks can now be disabled individually in DEBUG builds with
+--disable-expensive-check <check-name>, replacing the corresponding
+--set_flag controls.  When DEBUG and EXPENSIVE_CHECKING are enabled, checks
+that exceed configured operation-count and ratio limits are reported at
+compilation exit with the option needed to disable them.

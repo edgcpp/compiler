@@ -636,6 +636,85 @@ of the ``db_flag_is_set`` call is specified in a command-line debug option, so
 a new "flag" is added by adding a call of ``db_flag_is_set`` with some new
 string; there is no central registry of debug "flags."
 
+Optional expensive checks use the enum-indexed API in ``checking.h``.  The
+``an_expensive_check_kind`` enumeration indexes a fixed array of check objects
+owned by ``checking.c``.  A parallel enum-indexed configuration array uses
+brace-initialized entries containing each check's name, alarm ratio, and
+minimum iteration count.  For example:
+
+.. code:: c++
+
+   if (expensive_checking(eck_find_pragma_validation)) {
+     /* Helpers can use tally_expensive_op(n). */
+   }
+
+With EXPENSIVE_CHECKING enabled, ``expensive_checking(kind)`` binds the guard
+returned by ``f_expensive_checking(kind)`` in a condition declaration.  The
+guard stays alive for the entire if statement, including its else branch.
+It converts to FALSE when disabled.  An enabled guard starts the check and
+automatically finishes it on ordinary scope exit, including an early return.
+Each guard stores only an enabled flag; counter-stack entries live separately
+in ``checking.c``.  Moving a guard transfers ownership without changing the
+stack, including when copy elision is disabled in C++11 or C++14.  The macro
+uses ``__LINE__`` for its local name, so put invocations on separate lines.
+
+Without EXPENSIVE_CHECKING (or in standalone utilities),
+``expensive_checking(kind)`` is an INLINE constexpr function returning FALSE.
+Check state, guards, and the counter stack are compiled out; initialization
+is an inline no-op.  DEBUG builds retain name validation for the debug-only
+disable option, without creating check state.
+
+In DEBUG builds, text names are resolved only while processing
+``--disable-expensive-check <check-name>``.  The option is not accepted by
+release front ends.  The test driver omits these controls in release test
+invocations.  Repeat the option to disable
+several checks, or use ``all`` to disable all optional expensive checks.
+Unknown names are rejected.  Known names are accepted even when a build omits
+a check.  The check names are ``checking_pragmas``,
+``find_pragma_validation``, ``class_instantiation``, ``base_path_consistency``,
+``member_parent_scope``, ``symbol_table``, and ``binary_search_order``.
+Symbol tracking, memory-region validation, and translation-unit validation
+share one check because the validation phases depend on each other.
+
+Reporting builds keep active check identifiers in a per-thread ``Dyn_array``.
+An enabled guard pushes its identifier and pops it on destruction, restoring
+the parent's counter.  Shared helpers can call
+``tally_expensive_op(n)`` at any depth without passing a counter through their
+interfaces.  Work is charged only to the innermost active check.  Disabled
+checks do not push an entry, including in an else branch.  With no active
+check, counting has no effect.
+
+The array uses ``Direct_allocator`` so its storage is independent of
+compilation memory regions and memory-manager lifetime.  After final alarm
+analysis, ``checking_cleanup()`` destroys the array and frees its storage on
+both callable and process-exit paths.  This also discards unfinished entries
+left by a non-local exit.  The cleanup hook is available and called even
+when expensive checking or reporting is disabled.  ``checking_early_init()``
+starts a new empty stack
+for each compilation.  Stack entries contain no pointers to native stack
+frames; each scope object contains only its enabled flag.
+
+``EXPENSIVE_CHECKING_REPORTING`` is defined as
+``EXPENSIVE_CHECKING && DEBUG``.  When it is enabled, operation tallies always
+count explicit work.  For example, pragma validation counts each pragma list
+node visited.
+An alarm is printed to ``f_debug`` once per check at the end of a compilation
+when total iterations and the iterations-per-invocation ratio reach the
+check's limits, without requiring a debug flag.  Counting only accumulates
+work; a separate post-processing pass evaluates the totals against the
+configuration entries.  Each check has its own limits, calibrated from
+test-suite work totals and iterations-per-invocation ratios.
+The alarm uses the same enum-indexed configuration as command-line lookup to
+print the exact ``--disable-expensive-check <check-name>`` option.  Counts
+use saturating 64-bit arithmetic and do not depend on processor speed or
+system load.  Alarms do not disable, sample, or otherwise change the checks.
+The macro expands to nothing outside builds with EXPENSIVE_CHECKING and
+DEBUG (and in standalone utilities); its argument is not evaluated in those
+configurations.  These counts describe instrumented operations, rather than
+every instruction executed by a check.  Counter and stack state is reset
+before each invocation of the front end, including after an earlier
+compilation failed.
+
 A similar facility for tracing names is provided by the ``--db_name=``\ *xxxx*
 command-line option and the ``db_has_traced_name`` macro.  This can be used to
 control extra output about processing of entities with specific names.

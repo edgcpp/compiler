@@ -1,5 +1,5 @@
 //type: rp
-//options: 
+//options:--disable-expensive-check=find_pragma_validation
 # 0 "./builtin-dynamic-object-size-8.c"
 # 0 "<built-in>"
 # 0 "<command-line>"

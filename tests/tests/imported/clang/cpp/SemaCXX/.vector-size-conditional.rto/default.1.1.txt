@@ -1,4 +1,4 @@
-fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_version 999999 --set_flag=no_very_expensive_checking --exceptions --exceptions --c++17 Test_name.c
+fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_version 999999 --disable-expensive-check=all --exceptions --exceptions --c++17 Test_name.c
 "Test_name.c", line N: error: vector operation does not apply to vector with non-integral type
     (void)(four_floats ? 1 : 1); // expected-error {{is not contextually convertible to 'bool'}}}
                          ^

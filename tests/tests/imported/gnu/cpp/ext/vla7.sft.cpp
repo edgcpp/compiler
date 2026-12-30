@@ -1,6 +1,6 @@
 //type: fp
 //options: 
-//options_all: --set_flag=no_checking_pragmas
+//options_all: --disable-expensive-check=checking_pragmas
 // PR c++/40013
 // { dg-options "" }
 // { dg-require-effective-target alloca }

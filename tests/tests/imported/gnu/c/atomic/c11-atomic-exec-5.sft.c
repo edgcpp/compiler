@@ -1,5 +1,5 @@
 //type: rp
-//options: --c11
+//options:--c11 --disable-expensive-check=binary_search_order
 # 0 "./atomic/c11-atomic-exec-5.c"
 # 0 "<built-in>"
 # 0 "<command-line>"

@@ -1,4 +1,4 @@
-fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_diagnostics --c++23 Test_name.c
+fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_diagnostics --c++23 --disable-expensive-check=member_parent_scope Test_name.c
 "./cpp23/ext-floating12.C", line 28: error: no suitable user-defined conversion from "std::complex<double>" to "std::complex<float>" exists
     complex<float> a04 = complex<double>(1.0, 2.0);
                          ^

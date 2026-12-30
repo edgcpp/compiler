@@ -1,5 +1,5 @@
 //type: fp
-//options: --c17 --strict_gnu
+//options:--c17 --strict_gnu --disable-expensive-check=find_pragma_validation
 /* PR debug/43058 */
 /* { dg-do compile } */
 /* { dg-options "-std=gnu17 -g -O2" } */

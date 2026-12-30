@@ -1,4 +1,4 @@
-eccp -DTEST_NUMBER=1 --gnu_version=999999 -e 200 --no_wrap --no_wrap_diagnostics --gcc --set_flag=no_checking_pragmas Test_name.c
+eccp -DTEST_NUMBER=1 --gnu_version=999999 -e 200 --no_wrap --no_wrap_diagnostics --gcc --disable-expensive-check=checking_pragmas Test_name.c
 "Test_name.c", line 8: warning: unknown attribute "noipa"
   __attribute__((noipa)) void
                  ^

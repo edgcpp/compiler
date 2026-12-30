@@ -709,14 +709,16 @@ otherwise return FALSE.
     }  /* for */
   }
 #if ADD_CHECKING_PRAGMAS_FOR_INTERNAL_TESTING
-  if (curr_construct_list->is_empty() && !no_checking_pragmas &&
-      !no_very_expensive_checking) {
-    curr_construct_list->push_back(shared_obj<a_pending_pragma>(
-                 pragma_description_for_pragma_kind[(int)pk_checking_pragma]));
+  if (curr_construct_list->is_empty() && !no_checking_pragmas) {
+    if (expensive_checking(eck_checking_pragmas)) {
+      tally_expensive_op(1);
+      curr_construct_list->push_back(shared_obj<a_pending_pragma>(
+                pragma_description_for_pragma_kind[(int)pk_checking_pragma]));
 #if GENERATE_SOURCE_SEQUENCE_LISTS
-    curr_construct_list->back_elem()->source_sequence_entry =
+      curr_construct_list->back_elem()->source_sequence_entry =
                                              add_empty_source_sequence_entry();
 #endif /* GENERATE_SOURCE_SEQUENCE_LISTS */
+    }  /* if */
   }  /* if */
 #endif /* ADD_CHECKING_PRAGMAS_FOR_INTERNAL_TESTING */
   *curr_list_of_curr_construct_pragmas() = curr_construct_list;
@@ -841,7 +843,7 @@ there is additional processing to be done.
                                      entity_kind);
 #if EXPENSIVE_CHECKING
       /* Verify that the constructed IL pragma can be found. */
-      if (!no_find_pragma_validation && !no_very_expensive_checking) {
+      if (expensive_checking(eck_find_pragma_validation)) {
         a_pragma_ptr                npp = NULL;
         a_boolean                   tu_pushed = FALSE;
         a_scope_ptr                 scope_for_function_local = NULL;

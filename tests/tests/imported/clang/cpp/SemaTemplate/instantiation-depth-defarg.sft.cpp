@@ -1,5 +1,5 @@
 //type: fn
-//options: 
+//options:--disable-expensive-check=class_instantiation
 // RUN: %clang_cc1 -fsyntax-only -verify -ftemplate-depth=128 -ftemplate-backtrace-limit=4 %s
 
 template<int N> struct S {

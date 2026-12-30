@@ -1,5 +1,5 @@
 //type: fn
-//options:--time_limit 1
+//options:--time_limit 1 --disable-expensive-check=class_instantiation
 // PR c++/49118
 // { dg-do compile }
 

@@ -1,5 +1,5 @@
 //type: fp
-//options: 
+//options:--disable-expensive-check=find_pragma_validation
 //options_all: --gnu_version=80200 -tused -e 200 --no_wrap
 # 1 "./ext/mvc4.C"
 # 1 "<built-in>"

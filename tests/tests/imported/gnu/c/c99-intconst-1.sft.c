@@ -1,5 +1,5 @@
 //type: fp
-//options: --c99 --strict_gnu
+//options:--c99 --strict_gnu --disable-expensive-check=binary_search_order --disable-expensive-check=find_pragma_validation
 # 0 "./c99-intconst-1.c"
 # 0 "<built-in>"
 # 0 "<command-line>"

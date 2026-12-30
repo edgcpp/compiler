@@ -1,4 +1,4 @@
-//options_all:-r -x -tused --set_flag=no_checking_pragmas
+//options_all:-r -x -tused --disable-expensive-check=checking_pragmas
 //options: --strict;rp:;rp
 //filter:sed -e 's/EH stack entry at 0x[0-9a-f]*/EH stack entry at 0xXXXXXXXX/g'
 

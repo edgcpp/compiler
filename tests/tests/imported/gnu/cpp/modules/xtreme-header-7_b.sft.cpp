@@ -1,5 +1,5 @@
 //type: fp
-//options:  --c++20 --modules
+//options:--c++20 --modules --disable-expensive-check=member_parent_scope
 # 0 "./modules/xtreme-header-7_b.C"
 # 0 "<built-in>"
 # 0 "<command-line>"

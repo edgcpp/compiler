@@ -1,6 +1,6 @@
 //type: rp
 //options: --c++20
-//options_all: --set_flag=no_checking_pragmas
+//options_all: --disable-expensive-check=checking_pragmas
 # 0 "./cpp2a/destroying-delete1.C"
 # 0 "<built-in>"
 # 0 "<command-line>"

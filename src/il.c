@@ -28708,6 +28708,7 @@ is bound to the il_entity).
     assoc_pragma = il_scope->pragmas;
   }  /* if */
   for (; assoc_pragma != NULL; assoc_pragma = assoc_pragma->next) {
+    tally_expensive_op(1);
     if (assoc_pragma->entity.ptr == entity_ptr) break;
   }  /* for */
   check_assertion_str((assoc_pragma != NULL) || (prev_assoc_pragma != NULL),

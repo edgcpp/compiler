@@ -1,4 +1,4 @@
-cpfe -DTEST_NUMBER=2 --diag_suppress 174,177 -tused --set_flag=no_checking_pragmas --c++17 -r Test_name.c
+cpfe -DTEST_NUMBER=2 --diag_suppress 174,177 -tused --disable-expensive-check=checking_pragmas --c++17 -r Test_name.c
 "Test_name.c", line 26: remark: a volatile operand to an increment expression is deprecated
     vi++; // Deprecated
     ^

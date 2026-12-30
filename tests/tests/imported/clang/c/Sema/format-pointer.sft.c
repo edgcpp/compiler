@@ -1,6 +1,6 @@
 //type: fp
 //options:  --c23: --c23
-//options_all: --set_flag=no_checking_pragmas
+//options_all: --disable-expensive-check=checking_pragmas
 // RUN: %clang_cc1 -Wformat %s -verify
 // RUN: %clang_cc1 -Wformat -std=c23 %s -verify
 // RUN: %clang_cc1 -xc++ -Wformat %s -verify

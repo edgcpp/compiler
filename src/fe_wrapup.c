@@ -920,6 +920,10 @@ memory used by the compilation.
      closed prior to memory management wrapup (or else odd segfaults will
      occur on older systems). */
   pch_late_cleanup();
+#if EXPENSIVE_CHECKING_REPORTING
+  analyze_expensive_checking();
+#endif /* EXPENSIVE_CHECKING_REPORTING */
+  checking_cleanup();
   /* This should remain the final cleanup operation. */
   error_late_cleanup();
 }  /* fe_cleanup */

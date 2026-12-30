@@ -1,5 +1,5 @@
 //type: fp
-//options:  --c
+//options:--c --disable-expensive-check=find_pragma_validation
 // RUN: %clang_cc1 -E -x c %s > /dev/tty
 // The original bug requires UNIX line endings to trigger.
 // The original bug triggers only when outputting directly to console.

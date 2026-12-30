@@ -3763,7 +3763,8 @@ Provide a generic printing interface for generic function diagnostics.
 }  /* db_f_print_t */
 
 #endif /* DEBUG */
-#if EXPENSIVE_CHECKING && !STANDALONE_UTILITY_PROGRAM
+#if EXPENSIVE_CHECKING && !STANDALONE_UTILITY_PROGRAM && \
+    defined(EDG_CHECKING_H)
 
 template<typename a_Value_Fn>
 inline void validate_elements_in_order(size_t     num_elements,
@@ -3779,6 +3780,8 @@ minimize the number of operators that need to be implemented.
 
   for (size_t i = 1; i < num_elements; ++i) {
     auto &&curr_value = value_fn(i);
+
+    tally_expensive_op(1);
     if (!(last_value < curr_value || last_value == curr_value)) {
       fprintf(stderr, "Binary search element %td (", i);
 #if DEBUG
@@ -3796,12 +3799,7 @@ minimize the number of operators that need to be implemented.
   check_assertion(!any_out_of_order);
 }  /* validate_elements_in_order */
 
-
-/* Forward declare no_very_expensive_checking. */
-extern EDG_THREAD a_boolean
-                no_very_expensive_checking;
-
-#endif /* EXPENSIVE_CHECKING && !STANDALONE_UTILITY_PROGRAM */
+#endif /* EXPENSIVE_CHECKING && !STANDALONE_UTILITY_PROGRAM && ... */
 
 template<typename T, typename a_Value_Fn>
 inline ptrdiff_t low_bound(size_t     num_elements,
@@ -3820,11 +3818,14 @@ found.
   size_t    begin_idx = 0;
   size_t    curr_size = num_elements;
 
-#if EXPENSIVE_CHECKING && !STANDALONE_UTILITY_PROGRAM
-  if (!no_very_expensive_checking && num_elements >= 2) {
-    validate_elements_in_order(num_elements, value_fn);
+#if EXPENSIVE_CHECKING && !STANDALONE_UTILITY_PROGRAM && \
+    defined(EDG_CHECKING_H)
+  if (num_elements >= 2) {
+    if (expensive_checking(eck_binary_search_order)) {
+      validate_elements_in_order(num_elements, value_fn);
+    }  /* if */
   }  /* if */
-#endif /* EXPENSIVE_CHECKING && !STANDALONE_UTILITY_PROGRAM */
+#endif /* EXPENSIVE_CHECKING && !STANDALONE_UTILITY_PROGRAM && ... */
   while (curr_size > 0) {
     /* Calculate the current index.  First compute an index relative to the
        amount of data we have.  Then add the relative index to our starting

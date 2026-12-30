@@ -1,4 +1,4 @@
-fe_only -DTEST_NUMBER=1 --gnu_version=999999 -e 200 --no_wrap --no_wrap_diagnostics --gcc --c99 --strict_gnu Test_name.c
+fe_only -DTEST_NUMBER=1 --gnu_version=999999 -e 200 --no_wrap --no_wrap_diagnostics --gcc --c99 --strict_gnu --disable-expensive-check=binary_search_order --disable-expensive-check=find_pragma_validation Test_name.c
 "./binary-constants-1.c", line 152: warning: a value of type "ctypepp" (aka "unsigned long **") cannot be assigned to an entity of type "typepp" (aka "void **")
    )))))))0))0)) type; typedef type **typepp; typedef __typeof__(((0b1ul))) ctype; typedef ctype **ctypepp; typepp x = 0; ctypepp y = 0; x = y; y = x; } while (0); do { typedef __typeof__(*((__typeof__(0 ? (__typeof__(0 ? (unsigned long int *)0 : (void *)(!(((((0b1uL)) <= 
                                                                                                                                            ^

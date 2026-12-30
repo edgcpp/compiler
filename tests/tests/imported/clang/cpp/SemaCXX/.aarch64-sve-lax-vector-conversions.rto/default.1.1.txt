@@ -1,4 +1,4 @@
-fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_version 999999 --target linux_aarch64 Test_name.c
+fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_version 999999 --target linux_aarch64 --disable-expensive-check=find_pragma_validation Test_name.c
 "/mds/clang/clang-22.1.0/build/lib/clang/22/include/arm_vector_types.h", line 31: warning: unknown attribute "__nodebug__"
   static __inline__ fpm_t __attribute__((__always_inline__, __nodebug__))
                                                             ^

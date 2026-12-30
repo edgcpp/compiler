@@ -1,5 +1,5 @@
 //type: fn
-//options: 
+//options:--disable-expensive-check=base_path_consistency
 // RUN: %clang_cc1 -fsyntax-only -verify -ftemplate-backtrace-limit=2 %if {{ubsan}} %{ -Wno-stack-exhausted %} %s
 //
 // FIXME: Disable this test when Clang was built with ASan, because ASan

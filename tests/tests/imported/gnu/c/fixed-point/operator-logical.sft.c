@@ -1,5 +1,5 @@
 //type: rp
-//options: --c99 --strict_gnu
+//options:--c99 --strict_gnu --disable-expensive-check=find_pragma_validation
 /* { dg-do run } */
 /* { dg-options "-std=gnu99" } */
 

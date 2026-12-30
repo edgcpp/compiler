@@ -1,4 +1,4 @@
-eccp -DTEST_NUMBER=1 --gnu_version=999999 -e 200 --no_wrap --no_wrap_diagnostics --gcc Test_name.c
+eccp -DTEST_NUMBER=1 --gnu_version=999999 -e 200 --no_wrap --no_wrap_diagnostics --gcc --disable-expensive-check=find_pragma_validation Test_name.c
 "/mds/gnu/build/gcc-15-20250413/lib/gcc/x86_64-pc-linux-gnu/15.0.1/include/bmi2intrin.h", line 86: error: expected a ";"
     unsigned __int128 __res = (unsigned __int128) __X * __Y;
                       ^

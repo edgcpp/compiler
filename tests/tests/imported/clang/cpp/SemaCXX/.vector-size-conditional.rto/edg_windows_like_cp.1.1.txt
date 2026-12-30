@@ -1,4 +1,4 @@
-fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_version 999999 --set_flag=no_very_expensive_checking --exceptions --exceptions --c++17 Test_name.c
+fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_version 999999 --disable-expensive-check=all --exceptions --exceptions --c++17 Test_name.c
 "Test_name.c", line N: error: operand types are incompatible ("void" and "FourInts" (aka "int"))
     (void)(four_ints ? (void)1 : four_ints); // expected-error {{GNU vector conditional operand cannot be void}}
                                ^

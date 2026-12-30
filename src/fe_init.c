@@ -1761,6 +1761,7 @@ line processing is done.
      routine. */
   debug_early_init();
 #endif /* DEBUG */
+  checking_early_init();
 #if CHECKING
   check_int_type_config();
 #endif /* CHECKING */

@@ -1,4 +1,4 @@
-cpfe -DTEST_NUMBER=1 --c++20 --set_flag=coroutines --set_flag=no_checking_pragmas -tused Test_name.c
+cpfe -DTEST_NUMBER=1 --c++20 --set_flag=coroutines --disable-expensive-check=checking_pragmas -tused Test_name.c
 eccp: diagnostics generated from compilation of Test_name.int.c:
 Test_name.c: In function 'f__FiRf1BP1BR1BE1B':
 Test_name.c:38:7: error: '__T17' undeclared (first use in this function); did you mean '__T16'?

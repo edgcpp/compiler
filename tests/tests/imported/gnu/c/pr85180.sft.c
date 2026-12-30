@@ -1,5 +1,5 @@
 //type: fp
-//options: 
+//options:--disable-expensive-check=find_pragma_validation
 /* { dg-do compile } */
 /* { dg-options "-O" } */
 

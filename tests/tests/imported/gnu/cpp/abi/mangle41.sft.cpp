@@ -1,5 +1,5 @@
 //type: fn
-//options: 
+//options:--disable-expensive-check=find_pragma_validation
 # 0 "./abi/mangle41.C"
 # 0 "<built-in>"
 # 0 "<command-line>"

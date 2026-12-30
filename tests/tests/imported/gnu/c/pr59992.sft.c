@@ -1,5 +1,5 @@
 //type: fp
-//options: 
+//options:--disable-expensive-check=binary_search_order --disable-expensive-check=find_pragma_validation
 /* PR debug/59992 */
 /* { dg-do compile } */
 /* { dg-require-effective-target run_expensive_tests } */

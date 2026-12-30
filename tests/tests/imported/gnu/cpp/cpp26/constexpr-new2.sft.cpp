@@ -1,5 +1,5 @@
 //type: fp
-//options: --c++26
+//options:--c++26 --disable-expensive-check=member_parent_scope
 # 0 "./cpp26/constexpr-new2.C"
 # 0 "<built-in>"
 # 0 "<command-line>"

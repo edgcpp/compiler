@@ -1,4 +1,4 @@
-fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_diagnostics --c++20 --modules Test_name.c
+fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_diagnostics --c++20 --modules --disable-expensive-check=member_parent_scope Test_name.c
 "/mds/gnu/build/gcc-15.1.0/include/c++/15.1.0/type_traits", line 519: error: identifier "__float128" is undefined
       struct __is_floating_point_helper<__float128>
                                         ^

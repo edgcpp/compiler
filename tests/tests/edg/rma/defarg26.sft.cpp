@@ -1,4 +1,4 @@
-//options_all:-r -x -tused --set_flag=no_checking_pragmas
+//options_all:-r -x -tused --disable-expensive-check=checking_pragmas
 //options: --strict;cn: --diag_warning=949;fp
 
 extern "C" void printf(char *, ...);

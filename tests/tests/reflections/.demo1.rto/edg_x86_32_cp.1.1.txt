@@ -1,4 +1,4 @@
-eccp -DTEST_NUMBER=1 --c++26 --set_flag=reflection Test_name.c
+eccp -DTEST_NUMBER=1 --c++26 --set_flag=reflection --disable-expensive-check=member_parent_scope Test_name.c
 "/usr/include/c++/15/type_traits", line 514: error: namespace "__gnu_cxx" has no member "__bfloat16_t"
       struct __is_floating_point_helper<__gnu_cxx::__bfloat16_t>
                                                    ^

@@ -1,6 +1,6 @@
 //type: rp
 //options: --c++23
-//options_all: --set_flag=no_checking_pragmas
+//options_all: --disable-expensive-check=checking_pragmas
 // P0847R7
 // { dg-do run { target c++23 } }
 

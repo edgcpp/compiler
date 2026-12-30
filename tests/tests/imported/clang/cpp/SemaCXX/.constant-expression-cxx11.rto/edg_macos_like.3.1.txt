@@ -1,4 +1,4 @@
-fe_only -DTEST_NUMBER=3 --clang -tused -e 200 --no_wrap_diagnostics --clang_version 999999 --c++11 --exceptions Test_name.c
+fe_only -DTEST_NUMBER=3 --clang -tused -e 200 --no_wrap_diagnostics --clang_version 999999 --c++11 --exceptions --disable-expensive-check=base_path_consistency Test_name.c
 "SemaCXX/constant-expression-cxx11.cpp", line 12: error: this operator is not allowed in a constant expression
   static_assert(++x, "test");
                 ^

@@ -1,5 +1,5 @@
 //type: fp
-//options: --c++11
+//options:--c++11 --disable-expensive-check=find_pragma_validation
 # 0 "./opt/pr66119.C"
 # 0 "<built-in>"
 # 0 "<command-line>"

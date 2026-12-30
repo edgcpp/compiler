@@ -1,4 +1,4 @@
-fe_only -DTEST_NUMBER=1 --clang -e 200 --no_wrap_diagnostics --clang_version 999999 --c Test_name.c
+fe_only -DTEST_NUMBER=1 --clang -e 200 --no_wrap_diagnostics --clang_version 999999 --c --disable-expensive-check=symbol_table Test_name.c
 "Sema/attr-riscv-rvv-vector-bits.c", line 9: error: identifier "__rvv_bool64_t" is undefined
   typedef __rvv_bool64_t vbool64_t;
           ^

@@ -1,5 +1,5 @@
 //type: fp
-//options: 
+//options:--disable-expensive-check=base_path_consistency
 // PR c++/107163
 // { dg-additional-options "-Wsequence-point" }
 

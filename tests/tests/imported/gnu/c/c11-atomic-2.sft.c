@@ -1,5 +1,5 @@
 //type: fp
-//options: --c11
+//options:--c11 --disable-expensive-check=find_pragma_validation
 /* Test for _Atomic in C11.  Test of valid assignment cases for
    arithmetic types.  */
 /* { dg-do compile } */

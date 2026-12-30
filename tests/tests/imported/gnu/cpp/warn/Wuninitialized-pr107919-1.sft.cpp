@@ -1,5 +1,5 @@
 //type: fp
-//options:  --c++17
+//options:--c++17 --disable-expensive-check=member_parent_scope
 # 0 "./warn/Wuninitialized-pr107919-1.C"
 # 0 "<built-in>"
 # 0 "<command-line>"

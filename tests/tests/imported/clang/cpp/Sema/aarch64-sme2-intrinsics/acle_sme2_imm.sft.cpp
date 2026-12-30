@@ -1,5 +1,5 @@
 //type: fn
-//options:  --target linux_aarch64
+//options:--target linux_aarch64 --disable-expensive-check=find_pragma_validation
 # 1 "Sema/aarch64-sme2-intrinsics/acle_sme2_imm.cpp"
 # 1 "<built-in>" 1
 # 1 "<built-in>" 3

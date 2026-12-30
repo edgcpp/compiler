@@ -1,5 +1,5 @@
 //type: lp
-//options:  -w -w -w -w
+//options:-w -w -w -w --disable-expensive-check=find_pragma_validation
 /* Copyright (C) 2007  Free Software Foundation.
 
    Verify that built-in folding of ldexp et al. is correctly performed

@@ -1,5 +1,5 @@
 //type: fp
-//options:  --c++17
+//options:--c++17 --disable-expensive-check=class_instantiation --disable-expensive-check=find_pragma_validation
 // RUN: %clang_cc1 -std=c++17 %s -verify
 // expected-no-diagnostics
 

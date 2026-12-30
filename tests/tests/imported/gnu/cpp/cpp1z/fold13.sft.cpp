@@ -1,5 +1,5 @@
 //type: fp
-//options: --c++17
+//options:--c++17 --disable-expensive-check=class_instantiation
 // { dg-do compile { target c++17 } }
 // Verify constexpr evaluation of a large left fold logical expression
 // isn't quadratic in the size of the expanded expression.

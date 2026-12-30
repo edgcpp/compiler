@@ -69,6 +69,7 @@ class BuildConstants:
     self.version = version
     self.build_timestamp = build_timestamp
     self.config_dump = config_dump
+    self.debug = _check_config_enables_macro(config_dump, 'DEBUG')
     self.target_configurations = target_configurations
     self.target_modes = target_modes
 

@@ -1,5 +1,5 @@
 //type:rp
-//options_all:--gnu_version=150000 --set_flag=no_checking_pragmas
+//options_all:--gnu_version=150000 --disable-expensive-check=checking_pragmas
 //options:--g++:--clang
 inline void *operator new(decltype(sizeof 0), void *p) noexcept { return p; }
 int deletes;

@@ -1,5 +1,5 @@
 //type: fp
-//options:  --c++17
+//options:--c++17 --disable-expensive-check=find_pragma_validation
 /* PR tree-optimization/96979 */
 /* { dg-do compile } */
 /* { dg-options "-std=c++17 -O2" } */

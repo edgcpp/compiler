@@ -1,6 +1,6 @@
 //type: rp
 //options: --c99 --strict_gnu
-//options_all: --set_flag=no_checking_pragmas
+//options_all: --disable-expensive-check=checking_pragmas
 /* { dg-do run } 
  * { dg-options "-std=gnu99" }
  * */

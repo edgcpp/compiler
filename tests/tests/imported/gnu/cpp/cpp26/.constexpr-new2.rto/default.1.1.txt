@@ -1,4 +1,4 @@
-fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_diagnostics --c++26 Test_name.c
+fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_diagnostics --c++26 --disable-expensive-check=member_parent_scope Test_name.c
 "./cpp26/constexpr-new2.C", line 74: error: expression must have a constant value
   static_assert (foo ());
                  ^

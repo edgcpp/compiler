@@ -1,5 +1,5 @@
 //type:fp
-//options:--c++20 -tused -d-hash_stats
+//options:--c++20 -tused -d-hash_stats --disable-expensive-check=class_instantiation
 
 // Hash statistics shouldn't show anything above 8.
 

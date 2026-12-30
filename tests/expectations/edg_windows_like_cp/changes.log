@@ -20,7 +20,7 @@ EDGcpfe28339.sft.cpp:fp:-DTEST_NUMBER=1:FAIL:Deduction of Clang "ext_vector" typ
 EDGcpfe28368.sft.cpp:fp:-DTEST_NUMBER=1:FAIL:[6.8] Abort on lowering of __mfp8 initialization
 EDGcpfe28918.sft.cpp:fp:-DTEST_NUMBER=1:FAIL:GCC compatibility: PODness and [[no_unique_address]
 EDGcpfe9313.sft.cpp:fp:-DTEST_NUMBER=1:FAIL:[4.1] GNU compatibility: V16 vector mode name prefix
-GH36.sft.cpp:fp:-DTEST_NUMBER=1 --c++26 --set_flag reflection:FAIL:[GH #36] <meta> defines __cpp_lib_reflection
+GH36.sft.cpp:fp:-DTEST_NUMBER=1 --c++26 --set_flag reflection --disable-expensive-check=member_parent_scope:FAIL:[GH #36] <meta> defines __cpp_lib_reflection
 GH447.sft.cpp:fp:-DTEST_NUMBER=1 --c++23:FAIL:[GH #447] co_await has the value category of await_resume()
 GH546.sft.cpp:fp:-DTEST_NUMBER=1 --c++20:FAIL:[GH #546] Parentheses around co_await and co_yield in generated C++
 GH546.sft.cpp:fp:-DTEST_NUMBER=2 --c++20 --gnu_version 150200:FAIL:[GH #546] Parentheses around co_await and co_yield in generated C++

@@ -905,6 +905,7 @@ check_abbreviation()
 --clang_version
 --class_name_injection
 --clear_flag
+--disable-expensive-check
 --clr
 --colors
 --command
@@ -2066,6 +2067,7 @@ process_option()
          --context_limit | \
          --set_flag | \
          --clear_flag | \
+         --disable-expensive-check | \
 	 --upc_threads | \
          --pack_alignment | \
          --unicode_source_kind | \
@@ -2196,6 +2198,7 @@ process_option()
           --context_limit=* | \
           --set_flag=* | \
           --clear_flag=* | \
+          --disable-expensive-check=* | \
 	  --upc_threads=* | \
           --definition_list_file=* | \
           --pack_alignment=* | \

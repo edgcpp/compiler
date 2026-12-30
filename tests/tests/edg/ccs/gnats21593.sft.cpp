@@ -1,6 +1,6 @@
 //type:cp
 //options:--c++17:--c++17 -r:--c++20
-//options_all:--diag_suppress 174,177 -tused --set_flag=no_checking_pragmas
+//options_all:--diag_suppress 174,177 -tused --disable-expensive-check=checking_pragmas
 
 typedef decltype(sizeof(0)) size_t;
 namespace std {

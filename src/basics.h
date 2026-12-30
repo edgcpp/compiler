@@ -736,6 +736,9 @@ extern void debug_exit(void);
  #error -- EXPENSIVE_CHECKING requires CHECKING to be TRUE
 #endif /* EXPENSIVE_CHECKING && !CHECKING */
 
+/* Include work counters and alarm reports for expensive checks. */
+#define EXPENSIVE_CHECKING_REPORTING (EXPENSIVE_CHECKING && DEBUG)
+
 #ifndef ABORT_ON_INIT_COMPONENT_LEAKAGE
 /* Abort if not all init-component entries are freed by the end of the
    compilation. */

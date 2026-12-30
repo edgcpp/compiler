@@ -1,5 +1,5 @@
 //type: rp
-//options: 
+//options:--disable-expensive-check=find_pragma_validation
 /* { dg-do run } */
 /* { dg-options "-O2 -fno-reorder-blocks" } */
 /* { dg-skip-if "limited code space" { pdp11-*-* } } */

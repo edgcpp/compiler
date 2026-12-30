@@ -1,5 +1,5 @@
 //type: lp
-//options: 
+//options:--disable-expensive-check=find_pragma_validation
 /* Copyright (C) 2006  Free Software Foundation.
 
    Verify that built-in math function constant folding of constant

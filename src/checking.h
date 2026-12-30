@@ -93,6 +93,113 @@ NORETURN extern void exit_unrecoverable_compilation();
 #define default_is_unexpected_str(x) /* Nothing */
 #endif /* CHECK_SWITCH_DEFAULT_UNEXPECTED */
 
+extern void checking_cleanup();
+
+/*
+Kinds of optional expensive checks.  Keep expensive_check_configs in
+checking.c in the same order.  Call sites use constant-time lookup.
+*/
+enum an_expensive_check_kind {
+  eck_checking_pragmas,
+                /* Insert internal checking pragmas to exercise pragma
+                   processing. */
+  eck_find_pragma_validation,
+                /* Verify that each newly attached entity pragma can be
+                   found again. */
+  eck_class_instantiation,
+                /* Verify that a new class template instantiation is not
+                   already in the template's instantiation list. */
+  eck_base_path_consistency,
+                /* Verify derivation paths and their consistency with the
+                   class's base class list. */
+  eck_member_parent_scope,
+                /* Verify parent_scope pointers on entities belonging to
+                   a scope. */
+  eck_symbol_table,
+                /* Track allocated symbols, mark them when their IL memory
+                   regions are freed, and validate their translation unit
+                   ownership. */
+  eck_binary_search_order,
+                /* Verify that input elements are ordered before a binary
+                   search. */
+  eck_last
+                /* End of the valid check kinds and configuration array
+                   size. */
+};  /* an_expensive_check_kind */
+
+#if EXPENSIVE_CHECKING && !STANDALONE_UTILITY_PROGRAM
+
+/*
+A guard for one optional check.  The counter stack is managed in checking.c;
+the guard keeps only whether it owns an enabled checking invocation.
+*/
+class an_expensive_check_scope {
+public:
+  explicit an_expensive_check_scope(an_expensive_check_kind kind);
+  an_expensive_check_scope(an_expensive_check_scope &&other) noexcept;
+  ~an_expensive_check_scope();
+
+  explicit operator bool() const
+    { return this->enabled; }
+
+  an_expensive_check_scope(const an_expensive_check_scope&) = delete;
+  an_expensive_check_scope &operator=(
+                                    const an_expensive_check_scope&) = delete;
+
+private:
+  a_boolean     enabled = FALSE;
+                        /* TRUE if this guard owns an enabled invocation. */
+};  /* an_expensive_check_scope */
+
+extern an_expensive_check_scope f_expensive_checking(
+                                                an_expensive_check_kind kind);
+
+/*
+Bind the guard for the entire if statement, including its else branch.
+*/
+#define expensive_checking_scope_decl(kind, line)                         \
+  an_expensive_check_scope EDG_CONCAT(expensive_check_scope_, line) =       \
+    f_expensive_checking((kind))
+
+#define expensive_checking(kind) expensive_checking_scope_decl(kind, __LINE__)
+
+extern void checking_early_init();
+
+#else /* !(EXPENSIVE_CHECKING && !STANDALONE_UTILITY_PROGRAM) */
+
+INLINE constexpr a_boolean expensive_checking(an_expensive_check_kind)
+/*
+Expensive checking is absent in this configuration.  Keep the condition a
+constant expression so guarded code can be left in ordinary if statements.
+*/
+{
+  return FALSE;
+}  /* expensive_checking */
+
+INLINE void checking_early_init() {}
+
+#endif /* EXPENSIVE_CHECKING && !STANDALONE_UTILITY_PROGRAM */
+
+#if !STANDALONE_UTILITY_PROGRAM && (EXPENSIVE_CHECKING || DEBUG)
+
+extern a_boolean disable_expensive_check(a_const_char *name);
+
+#endif /* !STANDALONE_UTILITY_PROGRAM && (EXPENSIVE_CHECKING || DEBUG) */
+
+#if EXPENSIVE_CHECKING_REPORTING && !STANDALONE_UTILITY_PROGRAM
+
+extern void analyze_expensive_checking();
+
+extern void f_tally_expensive_op(uint64_t iterations);
+
+#define tally_expensive_op(n) f_tally_expensive_op((n))
+
+#else /* !(EXPENSIVE_CHECKING_REPORTING && !STANDALONE_UTILITY_PROGRAM) */
+
+#define tally_expensive_op(n) /* Nothing */
+
+#endif /* EXPENSIVE_CHECKING_REPORTING && !STANDALONE_UTILITY_PROGRAM */
+
 /* Conditionally close the "edg" namespace. */
 END_EDG_NAMESPACE
 
