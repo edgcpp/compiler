@@ -1,5 +1,163 @@
 Version 7.1
 
+12/29/26 [GH #724]
+__builtin_addressof of an unresolved function name
+
+Previously, __builtin_addressof applied to a template-id naming a function
+template specialization, or to the name of a set of overloaded functions,
+caused an internal error.  For example, with --c++20 --g++
+--gnu_version=150000:
+
+  template <class T> void f(T) {}
+  void g(int) {}
+  void g(double) {}
+  void (*p)(int) = __builtin_addressof(f<int>);  // Previously an internal
+                                                 // error, now okay.
+  void (*q)(int) = __builtin_addressof(g);       // Likewise.
+
+A template-id that designates a single specialization now gives the address of
+that function, as for "&".  As for std::addressof, an overload set is an error,
+and so is the name of a nonstatic member function, which previously also caused
+an internal error.  GNU and Microsoft modes (but not clang mode) are more
+permissive, as GCC and Microsoft C++ are: There an overload set is resolved by
+the destination type, as for "&" (with an error if there is none).
+
+Also, an operand of __builtin_addressof inside a template that is not an
+lvalue (for example, "&f<int>") caused an internal error unless the operand
+was dependent; it is now an error.
+
+
+12/29/26 [GH #606]
+Array designators in initializers of variable-length arrays
+
+In GNU C++ mode, a position-changing array designator, a range designator, or
+a template-dependent array designator in the initializer of a variable-length
+array was lowered as if the array had a constant size: The designated values
+were silently lost, rows were written past the end of the array, or an
+internal error occurred.  Such designators are now diagnosed.  For example,
+with --c++11 --g++:
+
+  void f(int n) {
+    int a[n] = {[1] = 7};          // Previously the 7 was lost, now an error.
+    int b[3][n] = {[1] = {1, 2}};  // Previously an internal error.
+  }
+
+Trivial designators that do not change the current position (e.g., "[0] = 1,
+[1] = 2") remain accepted, as do designators for arrays of constant size
+within such an initializer and field designators.
+
+
+12/29/26 [GH #737]
+Default constructors of classes that inherit abstractness
+
+The front end could incorrectly delete a default constructor when a class
+inherited a pure virtual function and had a virtual base with no usable
+default constructor.  The default constructor deletion check now takes
+inherited abstractness into account, as required by core issue 1658.
+Microsoft mode checks base constructors during the early direct-base scan.
+It skips virtual bases with an indirect inheritance path and skips all
+virtual bases if the class is already known to be abstract.  GNU C++11 mode
+follows GCC and checks virtual bases whether abstractness is inherited or
+declared in the class itself.
+
+  class A {
+    A();
+    virtual void f() = 0;
+  };
+  struct B : virtual A {};
+  struct C : B {
+    C() {}  // Previously a spurious error about B's constructor.
+  };
+
+
+12/29/26 [GH #441]
+Generated C keeps vector_size on unnamed vector types
+
+The C-generating back end dropped the vector_size attribute when the
+type rendered for a typedef was a GNU vector with no typedef name of
+its own.  An intrinsically-resolved member such as
+std::remove_cv<T>::type is a named typeref for which no typedef is
+emitted, so the underlying vector was rendered as its element type and
+the deferred attribute was not put out.  A typedef for a pointer to, or
+an array of, such a vector dropped the attribute as well: It was
+emitted only when the typedef type itself was the vector.  gcc then
+rejected the generated C with incompatible types.  The changes for
+EDGcpfe/28899 (in version 6.9) introduced the intrinsically-resolved
+member case as a regression; the pointer and array cases are older.
+For example, with --c++17 --g++:
+
+  typedef long long m128 __attribute__((__vector_size__(16)));
+
+  struct S {
+    alignas(16) unsigned char b[16];
+    template <class V> operator V() const {
+      using P = V *;
+      return *(P)b;
+    }
+  };
+
+  m128 f(const S &s) { return s; }  // Previously an error from gcc.
+
+
+12/29/26 [GH #485]
+Signedness of scoped enumerations and enumeration bit fields
+
+The C-generating back end emitted a scoped enumeration as a C enum type.  The
+C compiler could give that enum type an unsigned representation, so a negative
+value of a scoped enumeration whose underlying type is signed (int, when no
+enum-base is specified) was converted to a large positive value.  The
+underlying integer type is now used instead, as it already was for enums with
+an explicit enum-base.  For example:
+
+  enum class E { ZERO = 0 };
+  int main() {
+    E e = static_cast<E>(-1);
+    long widened = static_cast<long>(e);  // Was 4294967295, now -1.
+  }
+
+Bit fields of enumerations with a fixed underlying type now take their
+signedness from that type, as in GCC and Clang.  This affects all back ends
+and constant evaluation.  Previously, a bit field of a scoped enumeration
+without an explicit enum-base was usually unsigned if no enumerator was
+negative.  For example, with --c++17:
+
+  enum class F { a, b, c, d };
+  struct S { F f : 2; };  // Now warns that the bit field is too small.
+  constexpr int g() { S s{}; s.f = F::d; return (int)s.f; }
+  static_assert(g() == -1);  // g() previously returned 3.
+
+A one-bit field of an enumeration with underlying type bool was signed, so
+true converted to int as -1.  It now converts to 1.  The warning that a bit
+field cannot hold all enumerator values now also applies to enumerations
+with an explicit enum-base.
+
+
+12/29/26 [GH #734]
+Type checking for bit-fields and static data member initializers
+
+Previously, the front end rejected in-class initializers of static const data
+members and declarations of bit-fields when their types came from a template
+template parameter or a dependent member template.  The type might not be known
+to be integral until instantiation.  For example, with --c++11:
+
+  template<template<typename> class T> struct S {
+    static const T<int> n = 0;  // Previously a spurious error, now okay.
+    T<int> b : 3;               // Previously a spurious error, now okay.
+  };
+  template<typename T> using A = T;
+  S<A> s;
+
+In C++14 and later, the front end could likewise reject a valid initializer of
+a static constexpr member variable template of such a type, even when the type
+resolved to a class with a suitable constexpr constructor.
+
+GNU C++ emulation could previously accept an in-class initializer for a
+non-inline, non-constexpr static const data member even when the substituted
+member type did not permit one.  These initializers are now diagnosed at
+instantiation.  In C++11 and later, the error is discretionary for literal
+types other than arrays of unknown bound.  Otherwise, it is a hard error.
+
+
 12/22/26 [GH #741]
 Accept thread_local static data member templates
 
