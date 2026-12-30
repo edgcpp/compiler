@@ -11,12 +11,8 @@ fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_d
     D c : 3;	// { dg-warning "'S::c' is too small to hold all values of 'enum D'" }
           ^
 
-"Test_name.c", line 19: warning: enum bit fields are always unsigned, but enum "E" includes negative enumerator
+"Test_name.c", line 19: warning: bit field cannot contain all values of the enumerated type
     E e : 2;	// { dg-warning "'S::e' is too small to hold all values of 'enum class E'" }
-          ^
-
-"Test_name.c", line 20: warning: enum bit fields are always unsigned, but enum "E" includes negative enumerator
-    E f : 3;	// { dg-bogus "'S::f' is too small to hold all values of 'enum class E'" }
           ^
 
 "Test_name.c", line 21: warning: bit field cannot contain all values of the enumerated type
