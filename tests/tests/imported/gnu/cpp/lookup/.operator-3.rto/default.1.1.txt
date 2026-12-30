@@ -267,13 +267,7 @@ fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_d
 "./lookup/operator-3.C", line 34: note: built-in operator<(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
     x < x;
       ^
-"./lookup/operator-3.C", line 34: note: built-in operator<(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
-    x < x;
-      ^
 "./lookup/operator-3.C", line 34: note: built-in operator<=>(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
-    x < x;
-      ^
-"./lookup/operator-3.C", line 34: note: built-in operator<=>(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
     x < x;
       ^
           detected during instantiation of "void f(T) [with T=N::A]" at line 58
@@ -285,13 +279,7 @@ fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_d
 "./lookup/operator-3.C", line 35: note: built-in operator>(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
     x > x;
       ^
-"./lookup/operator-3.C", line 35: note: built-in operator>(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
-    x > x;
-      ^
 "./lookup/operator-3.C", line 35: note: built-in operator<=>(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
-    x > x;
-      ^
-"./lookup/operator-3.C", line 35: note: built-in operator<=>(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
     x > x;
       ^
           detected during instantiation of "void f(T) [with T=N::A]" at line 58
@@ -303,13 +291,7 @@ fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_d
 "./lookup/operator-3.C", line 36: note: built-in operator<=(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
     x <= x;
       ^
-"./lookup/operator-3.C", line 36: note: built-in operator<=(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
-    x <= x;
-      ^
 "./lookup/operator-3.C", line 36: note: built-in operator<=>(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
-    x <= x;
-      ^
-"./lookup/operator-3.C", line 36: note: built-in operator<=>(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
     x <= x;
       ^
           detected during instantiation of "void f(T) [with T=N::A]" at line 58
@@ -321,13 +303,7 @@ fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_d
 "./lookup/operator-3.C", line 37: note: built-in operator>=(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
     x >= x;
       ^
-"./lookup/operator-3.C", line 37: note: built-in operator>=(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
-    x >= x;
-      ^
 "./lookup/operator-3.C", line 37: note: built-in operator<=>(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
-    x >= x;
-      ^
-"./lookup/operator-3.C", line 37: note: built-in operator<=>(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
     x >= x;
       ^
           detected during instantiation of "void f(T) [with T=N::A]" at line 58
@@ -337,9 +313,6 @@ fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_d
     x <=> x;
       ^
 "./lookup/operator-3.C", line 39: note: built-in operator<=>(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
-    x <=> x;
-      ^
-"./lookup/operator-3.C", line 39: note: built-in operator<=>(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
     x <=> x;
       ^
           detected during instantiation of "void f(T) [with T=N::A]" at line 58

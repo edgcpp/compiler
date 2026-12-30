@@ -8,13 +8,7 @@ fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_d
 "./cpp2a/spaceship-sfinae3.C", line 19: note: built-in operator<(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
     u < v;
       ^
-"./cpp2a/spaceship-sfinae3.C", line 19: note: built-in operator<(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
-    u < v;
-      ^
 "./cpp2a/spaceship-sfinae3.C", line 19: note: built-in operator<=>(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
-    u < v;
-      ^
-"./cpp2a/spaceship-sfinae3.C", line 19: note: built-in operator<=>(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
     u < v;
       ^
           detected during instantiation of "void f(T, T) [with T=C]" at line 22

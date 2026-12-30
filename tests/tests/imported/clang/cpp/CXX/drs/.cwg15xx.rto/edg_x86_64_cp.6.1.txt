@@ -1,13 +1,4 @@
 fe_only -DTEST_NUMBER=6 --clang -tused -e 200 --no_wrap_diagnostics --clang_version 999999 --c++23 --exceptions --exceptions Test_name.c
-"Test_name.c", line 85: error: more than one instance of overloaded function "cwg1512::composite_pointer_type_is_unord" matches the argument list:
-            function template "void cwg1512::composite_pointer_type_is_unord<A,B,C>(int)" (declared at line 61)
-            function template "void cwg1512::composite_pointer_type_is_unord<A,B,C>(__typeof__((<expression>)) *)" (declared at line 65)
-            function template "void cwg1512::composite_pointer_type_is_unord<A,B,C>(__typeof__((<expression>)) *)" (declared at line 67)
-            function template "void cwg1512::composite_pointer_type_is_unord<A,B,C>(__typeof__((<expression>)) *)" (declared at line 69)
-            function template "void cwg1512::composite_pointer_type_is_unord<A,B,C>(__typeof__((<expression>)) *)" (declared at line 71)
-      composite_pointer_type_is_unord<nullptr_t, nullptr_t, nullptr_t>();
-      ^
-
 "Test_name.c", line 88: error: more than one instance of overloaded function "cwg1512::composite_pointer_type_is_unord" matches the argument list:
             function template "void cwg1512::composite_pointer_type_is_unord<A,B,C>(int)" (declared at line 61)
             function template "void cwg1512::composite_pointer_type_is_unord<A,B,C>(__typeof__((<expression>)) *)" (declared at line 65)
@@ -43,6 +34,50 @@ fe_only -DTEST_NUMBER=6 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
             function template "void cwg1512::no_composite_pointer_type<A,B>(int)" (declared at line 76)
       no_composite_pointer_type<int (**)() noexcept, int (**)()>();
       ^
+
+"Test_name.c", line 144: error: no operator "<" matches these operands
+            operand types are: cwg1512::Wrap<std::nullptr_t> < cwg1512::Wrap<std::nullptr_t>
+      void(Wrap<nullptr_t>() < Wrap<nullptr_t>());
+                             ^
+"Test_name.c", line 144: note: built-in operator<(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
+      void(Wrap<nullptr_t>() < Wrap<nullptr_t>());
+                             ^
+"Test_name.c", line 144: note: built-in operator<=>(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
+      void(Wrap<nullptr_t>() < Wrap<nullptr_t>());
+                             ^
+
+"Test_name.c", line 146: error: no operator ">" matches these operands
+            operand types are: cwg1512::Wrap<std::nullptr_t> > cwg1512::Wrap<std::nullptr_t>
+      void(Wrap<nullptr_t>() > Wrap<nullptr_t>());
+                             ^
+"Test_name.c", line 146: note: built-in operator>(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
+      void(Wrap<nullptr_t>() > Wrap<nullptr_t>());
+                             ^
+"Test_name.c", line 146: note: built-in operator<=>(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
+      void(Wrap<nullptr_t>() > Wrap<nullptr_t>());
+                             ^
+
+"Test_name.c", line 148: error: no operator "<=" matches these operands
+            operand types are: cwg1512::Wrap<std::nullptr_t> <= cwg1512::Wrap<std::nullptr_t>
+      void(Wrap<nullptr_t>() <= Wrap<nullptr_t>());
+                             ^
+"Test_name.c", line 148: note: built-in operator<=(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
+      void(Wrap<nullptr_t>() <= Wrap<nullptr_t>());
+                             ^
+"Test_name.c", line 148: note: built-in operator<=>(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
+      void(Wrap<nullptr_t>() <= Wrap<nullptr_t>());
+                             ^
+
+"Test_name.c", line 150: error: no operator ">=" matches these operands
+            operand types are: cwg1512::Wrap<std::nullptr_t> >= cwg1512::Wrap<std::nullptr_t>
+      void(Wrap<nullptr_t>() >= Wrap<nullptr_t>());
+                             ^
+"Test_name.c", line 150: note: built-in operator>=(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
+      void(Wrap<nullptr_t>() >= Wrap<nullptr_t>());
+                             ^
+"Test_name.c", line 150: note: built-in operator<=>(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
+      void(Wrap<nullptr_t>() >= Wrap<nullptr_t>());
+                             ^
 
 "Test_name.c", line 181: error: enum "cwg1514::S::E" has already been defined (previous definition at line 180)
       enum E : int {};
@@ -354,4 +389,4 @@ fe_only -DTEST_NUMBER=6 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
     constexpr F f = F(0);
                 ^
 
-49 errors detected in the compilation of "Test_name.c".
+52 errors detected in the compilation of "Test_name.c".

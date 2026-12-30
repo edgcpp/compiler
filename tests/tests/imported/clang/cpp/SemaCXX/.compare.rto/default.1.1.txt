@@ -33,9 +33,6 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
 "Test_name.c", line 211: note: built-in operator<(<enum>, <enum>) does not match because argument #1 does not match parameter
     if (test1 < e) { } // expected-error{{comparison between pointer and integer}}
               ^
-"Test_name.c", line 211: note: built-in operator<(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
-    if (test1 < e) { } // expected-error{{comparison between pointer and integer}}
-              ^
 
 "Test_name.c", line 225: warning: variable "a" is used before its value is set
     (void) (true ? a : b);

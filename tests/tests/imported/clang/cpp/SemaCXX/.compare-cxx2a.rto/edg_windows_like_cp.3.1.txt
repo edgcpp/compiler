@@ -176,9 +176,6 @@ fe_only -DTEST_NUMBER=3 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
 "SemaCXX/compare-cxx2a.cpp", line 274: note: built-in operator<=>(<enum>, <enum>) does not match because argument #1 does not match parameter
     (void)(EnumA::A <=> EnumB::B);
                     ^
-"SemaCXX/compare-cxx2a.cpp", line 274: note: built-in operator<=>(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
-    (void)(EnumA::A <=> EnumB::B);
-                    ^
 
 "SemaCXX/compare-cxx2a.cpp", line 275: error: no operator "<=>" matches these operands
             operand types are: EnumCompareTests::EnumB <=> EnumCompareTests::EnumA
@@ -191,9 +188,6 @@ fe_only -DTEST_NUMBER=3 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
     (void)(EnumB::B <=> EnumA::A);
                     ^
 "SemaCXX/compare-cxx2a.cpp", line 275: note: built-in operator<=>(<enum>, <enum>) does not match because argument #1 does not match parameter
-    (void)(EnumB::B <=> EnumA::A);
-                    ^
-"SemaCXX/compare-cxx2a.cpp", line 275: note: built-in operator<=>(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
     (void)(EnumB::B <=> EnumA::A);
                     ^
 
