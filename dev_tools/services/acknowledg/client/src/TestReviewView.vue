@@ -17,7 +17,7 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
   import { useRoute, useRouter } from 'vue-router'
 
   import { protocolMessage } from './sockets.js'
-  import { computeGradientStyleForConfigs } from './config-color.js'
+  import { createConfigSheet } from './config-sheet.js'
   import { formatTestAnchor, parseTestAnchor } from './review-anchor.js'
   import {
     parseDiagnostics,
@@ -27,12 +27,14 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
   } from './diagnostics.js'
   import { displayLines } from './display-content.js'
 
+  import ConfigSlots from './ConfigSlots.vue'
   import DiffLine from './DiffLine.vue'
   import LoadingSpinner from './LoadingSpinner.vue'
   import NumberedSource from './NumberedSource.vue'
   import ScrollableContentArea from './ScrollableContentArea.vue'
   import SourcePopover from './SourcePopover.vue'
   import TestStatus from './TestStatus.vue'
+  import AnchoredPopover from './AnchoredPopover.vue'
   import AppButton from './AppButton.vue'
   import AppSelect from './AppSelect.vue'
 
@@ -61,7 +63,20 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
   const currDiffDivergenceNotice = ref(null)
   const displayedOutput = ref("")
   const outputViewModeTarget = ref("test.src.show-diff")
-  const isMultiConfig = ref(false)
+  // All configs of the run, in the order their slots are shown.
+  const runConfigs = ref([])
+  // Every reconnect or section change gets a new list, usually with the same
+  // configs, so this only draws a new sheet if the names differ.
+  const configSheetUrl = ref(null)
+  watch(() => JSON.stringify(runConfigs.value), () => {
+    URL.revokeObjectURL(configSheetUrl.value)
+    configSheetUrl.value = createConfigSheet(runConfigs.value)
+  }, { flush: 'sync' })
+  onUnmounted(() => URL.revokeObjectURL(configSheetUrl.value))
+
+  // The popover naming the configs, toggled by the icon in the heading.
+  const configsButtonRef = ref(null)
+  const configsPopoverOpen = ref(false)
 
   const displayedOutputLines = computed(() => {
     return displayLines(displayedOutput.value, displayedLinesTruncated.value)
@@ -74,7 +89,8 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
   // Expose selection state to child components (namely to TestStatus).
   provide('activeTestName', displayedTestName)
   provide('activeDiffHash', displayedDiffHash)
-  provide('multiConfig', isMultiConfig)
+  provide('runConfigs', runConfigs)
+  provide('configSheetUrl', configSheetUrl)
   provide('statusListSelection', testStatusSelection)
 
   const clearContentArea = () => {
@@ -451,7 +467,7 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
       return
     }
     if (message.t === "test.src.list-statuses") {
-      isMultiConfig.value = message.v.configs.length > 1
+      runConfigs.value = message.v.configs
       testStatuses.value = message.v.statuses
       applyHashSelection()
     } else if (message.t === "test.src.show-diff" ||
@@ -605,17 +621,31 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
         class="cell cell-colors content-width content">
       <div class="heading cell-content cell-colors" style="text-align: left;">
         <div>
-          <div class="heading-name" :title="displayedTestName">
-            <div class="test-config-badge"
-                  :style="{
-                    background: computeGradientStyleForConfigs(
-                      displayedGroupConfigs
-                    )
-                  }">
-              {{ displayedGroupConfigs.join(', ') }}
+          <div class="heading-title">
+            <app-button bare
+                        class="configs-button"
+                        ref="configsButtonRef"
+                        aria-label="Show configs"
+                        title="Show configs"
+                        :aria-expanded="configsPopoverOpen"
+                        @click="configsPopoverOpen = !configsPopoverOpen">
+              <config-slots variant="icon"
+                            :configs="runConfigs"
+                            :group-configs="displayedGroupConfigs" />
+            </app-button>
+            <div class="heading-name" :title="displayedTestName">
+              {{ displayedTestName }}
             </div>
-            {{ displayedTestName }}
           </div>
+          <anchored-popover :anchor="configsButtonRef?.$el"
+                            label="Configs"
+                            max-width="90vw"
+                            :open="configsPopoverOpen"
+                            @close="configsPopoverOpen = false">
+            <config-slots variant="list"
+                          :configs="runConfigs"
+                          :group-configs="displayedGroupConfigs" />
+          </anchored-popover>
           <div class="view-mode-selector">
             <app-button
                 :pressed="outputViewModeTarget === 'test.src.show-diff'"
@@ -791,11 +821,29 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
       color: skyblue;
     }
   }
-  .test-config-badge {
-    display: inline-block;
-    color: white;
-    padding: 3px;
-    border-radius: 3px;
+  .heading-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .heading-name {
+    min-width: 0;
+  }
+  .configs-button {
+    flex: none;
+    padding: 4px;
+    border: 1px solid #a0a0a0;
+    border-radius: 5px;
+    background: none;
+    cursor: pointer;
+  }
+  .configs-button:hover,
+  .configs-button[aria-expanded="true"] {
+    border-color: currentcolor;
+  }
+  .configs-button:focus-visible {
+    outline: 2px solid skyblue;
+    outline-offset: 2px;
   }
   .heading {
     position: sticky;
@@ -815,8 +863,10 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
     margin: 10px;
   }
   @media (width >= 1300px) {
-    .heading-name {
+    .heading-title {
       max-width: calc(100% - 400px);
+    }
+    .heading-name {
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
