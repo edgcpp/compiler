@@ -1,12 +1,12 @@
 [GH #813]
 Failure to open a precompiled header file for writing is now a warning
 
-Previously, if the precompiled header file to be created could not be opened
-for writing, a catastrophic error was issued, and the compilation would
-terminate.  With --pch, a warning is now issued instead, and the compilation
-proceeds.  With --create_pch, the file was explicitly requested, so the
-failure remains a catastrophic error.  For example, with --pch --pch_dir dir,
-where "dir" is an empty read-only directory:
+Previously, if the precompiled header file to be created could not be
+opened for writing, a catastrophic error was issued, and the compilation
+would terminate.  With --pch, a warning is now issued instead, and the
+compilation proceeds.  With --create_pch, the file was explicitly
+requested, so the failure remains a catastrophic error.  For example,
+with "--pch --pch_dir dir", where "dir" is an empty read-only directory:
 
 Before:
 
