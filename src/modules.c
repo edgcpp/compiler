@@ -250,9 +250,9 @@ module file exists but cannot be opened.
     /* Open failed.  Most reasons are likely valid, but check for specific
        problem cases. */
     if (open_result.flags & OFR_CANNOT_OPEN) {
-      /* Note that file_open_error does not return when called from here. */
-      file_open_error(es_error, ec_module_file, module_file,
-                      &open_result);
+      /* Note that file_open_diag does not return when called from here. */
+      file_open_diag(es_error, ec_module_file, module_file,
+                     &open_result);
     }  /* if */
 
     a_diagnostic_ptr dp = pos_start_catastrophe(ec_file_for_module_not_found,

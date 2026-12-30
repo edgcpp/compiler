@@ -5831,11 +5831,11 @@ NORETURN static void error_code_errno_catastrophe(
                                       int           errno_value);
 
 
-static void file_open_error_full(an_error_severity	severity,
-				 an_error_code		file_kind,
-                                 a_const_char		*file_name,
-				 an_open_file_result	*open_result,
-				 a_source_position	*error_pos)
+static void file_open_diag_full(an_error_severity	severity,
+				an_error_code		file_kind,
+                                a_const_char		*file_name,
+				an_open_file_result	*open_result,
+				a_source_position	*error_pos)
 /*
 Write an error message about opening the file named file_name.  file_kind is
 an error code for a message that describes the kind of file being opened.
@@ -5879,13 +5879,13 @@ returned by the file open routine.
     add_string_fill_in(dp, reason);
   }  /* if */
   wrap_up_diagnostic(dp);
-}  /* file_open_error_full */
+}  /* file_open_diag_full */
 
 
-void file_open_error(an_error_severity		severity,
-		     an_error_code		file_kind,
-                     a_const_char		*file_name,
-		     an_open_file_result	*open_result)
+void file_open_diag(an_error_severity		severity,
+		    an_error_code		file_kind,
+                    a_const_char		*file_name,
+		    an_open_file_result		*open_result)
 /*
 Write an error message about opening the file named file_name.  file_kind is
 an error code for a message that describes the kind of file being opened.
@@ -5893,9 +5893,9 @@ open_result is the entry returned by the file open routine that describes
 the kind of failure.
 */
 {
-  file_open_error_full(severity, file_kind, file_name, open_result,
-                       &error_position);
-}  /* file_open_error */
+  file_open_diag_full(severity, file_kind, file_name, open_result,
+                      &error_position);
+}  /* file_open_diag */
 
 
 NORETURN void output_file_open_error(a_boolean         bad_name,
@@ -5920,7 +5920,7 @@ error is issued instead.
   if (severity == (an_error_severity)es_command_line_error) {
     set_position_to(error_position, 0, SP_COL_CMD_LINE);
   }  /* if */
-  file_open_error(severity, file_kind, file_name, &open_result);
+  file_open_diag(severity, file_kind, file_name, &open_result);
   /* Avoid spurious warning.  The function above does not return. */
   exit_compilation(es_internal_error);
 }  /* output_file_open_error */
@@ -5943,7 +5943,7 @@ errno_value provides information about the cause of the failure.
 }  /* file_write_error */
 
 
-static a_boolean open_error_should_be_issued(
+static a_boolean open_diag_should_be_issued(
 					an_open_file_flag_set	open_flags,
 					an_open_file_result	*open_result,
 					an_error_severity	*severity)
@@ -5988,7 +5988,7 @@ to the error severity of the error to be issued.
     *severity = es_catastrophe;
   }  /* if */
   return issue_error;
-}  /* open_error_should_be_issued */
+}  /* open_diag_should_be_issued */
 
 
 FILE *open_source_file_with_error_handling(
@@ -6017,10 +6017,10 @@ is not Unicode.
   }  /* if */
 #endif /* DEBUG */
   if (file == NULL &&
-      open_error_should_be_issued(open_flags, open_result, &severity)) {
-    /* Note that file_open_error typically terminates the compilation; see
-       file_open_error for more information. */
-    file_open_error(severity, ec_source, file_name, open_result);
+      open_diag_should_be_issued(open_flags, open_result, &severity)) {
+    /* Note that file_open_diag typically terminates the compilation; see
+       file_open_diag for more information. */
+    file_open_diag(severity, ec_source, file_name, open_result);
   }  /* if */
   return file;
 }  /* open_source_file_with_error_handling */
@@ -6072,10 +6072,10 @@ code for the description of the file to be used if an error is issued.
   }  /* if */
 #endif /* DEBUG */
   if (file == NULL &&
-      open_error_should_be_issued(open_flags, &open_result, &severity)) {
-    /* Note that file_open_error typically terminates the compilation; see
-       file_open_error for more information. */
-    file_open_error(severity, file_kind, file_name, &open_result);
+      open_diag_should_be_issued(open_flags, &open_result, &severity)) {
+    /* Note that file_open_diag typically terminates the compilation; see
+       file_open_diag for more information. */
+    file_open_diag(severity, file_kind, file_name, &open_result);
   }  /* if */
   return file;
 }  /* fopen_with_error */
@@ -6111,10 +6111,10 @@ the description of the file to be used if an error is issued.
   }  /* if */
 #endif /* DEBUG */
   if (file == NULL &&
-      open_error_should_be_issued(open_flags, &open_result, &severity)) {
-    /* Note that file_open_error typically terminates the compilation; see
-       file_open_error for more information. */
-    file_open_error(severity, file_kind, file_name, &open_result);
+      open_diag_should_be_issued(open_flags, &open_result, &severity)) {
+    /* Note that file_open_diag typically terminates the compilation; see
+       file_open_diag for more information. */
+    file_open_diag(severity, file_kind, file_name, &open_result);
   }  /* if */
   return file;
 }  /* open_output_file_with_error_handling */
@@ -6148,10 +6148,10 @@ error is issued.
   }  /* if */
 #endif /* DEBUG */
   if (file == NULL &&
-      open_error_should_be_issued(open_flags, &open_result, &severity)) {
-    /* Note that file_open_error typically terminates the compilation; see
-       file_open_error for more information. */
-    file_open_error(severity, file_kind, file_name, &open_result);
+      open_diag_should_be_issued(open_flags, &open_result, &severity)) {
+    /* Note that file_open_diag typically terminates the compilation; see
+       file_open_diag for more information. */
+    file_open_diag(severity, file_kind, file_name, &open_result);
   }  /* if */
   return file;
 }  /* open_input_file_with_error_handling */

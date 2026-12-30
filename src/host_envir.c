@@ -1506,7 +1506,7 @@ is the name of the file, which is used for diagnostic purposes.
              in the file since last it was opened. */
           an_open_file_result	open_result;
           clear_open_file_result(&open_result);
-          file_open_error(es_catastrophe, ec_source, file_name, &open_result);
+          file_open_diag(es_catastrophe, ec_source, file_name, &open_result);
         }  /* if */
       }  /* if */
     }  /* if */

@@ -473,10 +473,10 @@ extern void str_command_line_warning(an_error_code error_code,
                                      a_const_char  *concat_string);
 #endif /* !STANDALONE_UTILITY_PROGRAM */
 extern
-void file_open_error(an_error_severity		severity,
-		     an_error_code		file_kind,
-                     a_const_char		*file_name,
-		     an_open_file_result	*open_result);
+void file_open_diag(an_error_severity		severity,
+		    an_error_code		file_kind,
+                    a_const_char		*file_name,
+		    an_open_file_result		*open_result);
 
 /*lint -sem(output_file_open_error, r_no)*/
 NORETURN extern void output_file_open_error(a_boolean         bad_name,
