@@ -1580,7 +1580,6 @@ current point.
   if (!open_pch_output_file()) {
     goto done;
   }  /* if */
-
   pch_message(ec_creating_pch, format_file_name(pch_file_name));
 #if DEBUG
   if (debug_level >= 3) {
