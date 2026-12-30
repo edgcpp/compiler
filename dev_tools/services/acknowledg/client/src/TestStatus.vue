@@ -14,14 +14,14 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
     watch
   } from 'vue'
 
-  import { computeGradientStyleForConfigs } from './config-color.js'
+  import ConfigSlots from './ConfigSlots.vue'
 
   const emit = defineEmits(['status-clicked'])
   const props = defineProps(['test', 'statusInfo'])
 
   const activeTestName = inject('activeTestName')
   const activeDiffHash = inject('activeDiffHash')
-  const multiConfig = inject('multiConfig')
+  const runConfigs = inject('runConfigs')
   const statusListSelection = inject('statusListSelection')
 
   const groupContainerEls = new Map()
@@ -72,13 +72,6 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
     return null
   }
 
-  const styleForGroup = (group) => {
-    const muted = !isActive.value || group.diff_hash !== activeDiffHash.value
-    return {
-      background: computeGradientStyleForConfigs(group.configs, { muted })
-    }
-  }
-
   const emitStatusClick = (group) => {
     if (group) {
       emit('status-clicked', props.test, group)
@@ -112,7 +105,6 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
            :class="{
              'active-cfg': isActive && group.diff_hash === activeDiffHash
            }"
-           :style="styleForGroup(group)"
            @click="emitStatusClick(group)">
         <div class="status-line-container">
           <div v-for="(lineInfo, lineIndex) in group.lines"
@@ -131,11 +123,10 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
             </div>
           </div>
         </div>
-        <div v-if="multiConfig" class="group-config-names">
-          <span v-for="config in group.configs"
-                :key="config"
-                class="group-config-name">{{ config }}</span>
-        </div>
+        <config-slots v-if="runConfigs.length > 1"
+                      class="group-config-slots"
+                      :configs="runConfigs"
+                      :group-configs="group.configs" />
       </div>
     </div>
   </div>
@@ -179,17 +170,12 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
   .config-status-container {
     margin-top: 3px;
     margin-bottom: 3px;
-    padding: 4px;
+    padding: 2px;
+    border: 2px solid transparent;
     border-radius: 3px;
   }
-  .group-config-names {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    margin-top: 4px;
-  }
-  .group-config-name {
-    font-size: 0.85em;
+  .group-config-slots {
+    margin: 5px;
   }
   .status-line-container {
     border-radius: 3px;
@@ -219,9 +205,6 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
   .status-line-status {
     font-weight: bold;
     display: inline-block;
-  }
-  .active-cfg.config-status-container {
-    color: white;
   }
   .green-badge {
     color: #618555;
@@ -273,10 +256,11 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
       color: black;
     }
     .config-status-container {
-      color: rgb(255, 255, 255, .8);
+      background-color: #ececec;
     }
-    .status-line-container {
-      background: rgb(255, 255, 255, .4);
+    .active-cfg.config-status-container {
+      background-color: white;
+      border-color: black;
     }
     .status-line {
       background: rgb(255, 255, 255, .9);
@@ -291,9 +275,6 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
     .active-test .test-status-inner-container {
       background-color: #555555;
       color: white;
-    }
-    .active-cfg .status-line-container {
-      background: rgb(255, 255, 255, .9);
     }
   }
   @media (prefers-color-scheme: dark) {
@@ -322,10 +303,11 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
       color: white;
     }
     .config-status-container {
-      color: rgb(255, 255, 255, .5);
+      background-color: #181A1B;
     }
-    .status-line-container {
-      background: rgb(0, 0, 0, .4);
+    .active-cfg.config-status-container {
+      background-color: black;
+      border-color: white;
     }
     .status-line {
       background: black;
@@ -336,9 +318,6 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
     .active-test .test-status-inner-container {
       background-color: #484848;
       color: white;
-    }
-    .active-cfg .status-line-container {
-      background: rgb(0, 0, 0, .9);
     }
   }
 </style>
