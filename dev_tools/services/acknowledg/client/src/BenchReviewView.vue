@@ -444,20 +444,20 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
             keyshortcuts="P K"
             aria-label="Previous benchmark"
             @click="previous()">
-          Previous (p/k)
+          Previous
         </app-button>
         <app-button
             v-if="canUpdateBaseline"
             keyshortcuts="Enter"
             aria-label="Update baseline"
             @click="updateBaseline()">
-          Update Baseline (enter)
+          Update Baseline
         </app-button>
         <app-button
             keyshortcuts="N J"
             aria-label="Next benchmark"
             @click="next()">
-          Next (n/j)
+          Next
         </app-button>
       </div>
     </div>

@@ -53,6 +53,10 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
   const emit = defineEmits(['click'])
 
+  const shortcutKeys = computed(() => {
+    return props.keyshortcuts?.trim().split(/\s+/).filter(Boolean) ?? []
+  })
+
   const isLink = computed(() => props.to != null)
 
   const ariaPressed = computed(() => {
@@ -85,6 +89,10 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
       @click="onClick"
       @keydown.enter.stop>
     <slot />
+    <span v-if="shortcutKeys.length" class="app-btn-shortcuts"
+          aria-hidden="true">
+      <kbd v-for="key in shortcutKeys" :key="key">{{ key }}</kbd>
+    </span>
   </RouterLink>
   <button
       v-else
@@ -98,13 +106,53 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
       @click="onClick"
       @keydown.enter.stop>
     <slot />
+    <span v-if="shortcutKeys.length" class="app-btn-shortcuts"
+          aria-hidden="true">
+      <kbd v-for="key in shortcutKeys" :key="key">{{ key }}</kbd>
+    </span>
   </button>
 </template>
 
 <style>
+  .app-btn-shortcuts {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    margin-left: 6px;
+    /* Include the keycaps' lower edge when centering them with the label. */
+    padding-bottom: 2px;
+  }
+  .app-btn-shortcuts kbd {
+    display: inline-block;
+    box-sizing: border-box;
+    min-width: 1.8em;
+    padding: 2px 5px;
+    border: 1px solid #000;
+    border-radius: 5px;
+    background-color: #e8e8e8;
+    color: #333;
+    box-shadow: inset 0 1px 0 #fafafa, 0 2px 0 -1px #999, 0 2px 0 #000,
+                0 3px 2px rgba(0, 0, 0, 0.12);
+    font-family: monospace;
+    font-size: 11px;
+    font-weight: normal;
+    line-height: 1.3;
+    text-align: center;
+  }
+  @media (prefers-color-scheme: dark) {
+    .app-btn-shortcuts kbd {
+      background-color: #555;
+      color: #f5f5f5;
+      box-shadow: inset 0 1px 0 #6b6b6b, 0 2px 0 -1px #333, 0 2px 0 #000,
+                  0 3px 2px rgba(0, 0, 0, 0.25);
+    }
+  }
   /* Unscoped so RouterLink and native button roots share one chrome. */
   .app-btn {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
     box-sizing: border-box;
     margin: 0;
     padding: 4px 8px;

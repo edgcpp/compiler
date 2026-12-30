@@ -570,7 +570,13 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
       return
     }
 
-    if (event.key === "n" || event.key === "j") {
+    if (event.key === "g" && !event.altKey && !event.ctrlKey &&
+        !event.metaKey && !event.repeat && !event.defaultPrevented &&
+        !event.target?.closest?.('input, textarea, select, [contenteditable]') &&
+        socketOpen.value && sectionAvailable.value) {
+      event.preventDefault()
+      configsPopoverOpen.value = !configsPopoverOpen.value
+    } else if (event.key === "n" || event.key === "j") {
       next()
     } else if (event.key === "p" || event.key === "k") {
       previous()
@@ -626,7 +632,8 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
                         class="configs-button"
                         ref="configsButtonRef"
                         aria-label="Show configs"
-                        title="Show configs"
+                        title="Show configs (G)"
+                        keyshortcuts="G"
                         :aria-expanded="configsPopoverOpen"
                         @click="configsPopoverOpen = !configsPopoverOpen">
               <config-slots variant="icon"
@@ -652,7 +659,7 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
                 keyshortcuts="Z"
                 :aria-label="canShowCurrentDiff ? 'Static Diff' : 'Diff'"
                 @click="setOutputMode('test.src.show-diff')">
-              {{ canShowCurrentDiff ? 'Static Diff' : 'Diff' }} (z)
+              {{ canShowCurrentDiff ? 'Static Diff' : 'Diff' }}
             </app-button>
             <app-button
                 v-if="canShowCurrentDiff"
@@ -660,21 +667,21 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
                 keyshortcuts="X"
                 aria-label="Current Diff"
                 @click="setOutputMode('test.src.show-diff-curr')">
-              Curr Diff (x)
+              Curr Diff
             </app-button>
             <app-button
                 :pressed="outputViewModeTarget === 'test.src.show-output'"
                 keyshortcuts="C"
                 aria-label="Raw Output"
                 @click="setOutputMode('test.src.show-output')">
-              Raw Output (c)
+              Raw Output
             </app-button>
             <app-button
                 :pressed="outputViewModeTarget === 'test.src.show-src'"
                 keyshortcuts="V"
                 aria-label="Source"
                 @click="setOutputMode('test.src.show-src')">
-              Source (v)
+              Source
             </app-button>
           </div>
         </div>
@@ -759,20 +766,20 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
             keyshortcuts="P K"
             aria-label="Previous test"
             @click="previous()">
-          Previous (p/k)
+          Previous
         </app-button>
         <app-button
             v-if="canRerecord"
             keyshortcuts="Enter"
             aria-label="Update recording"
             @click="rerecord()">
-          Update Recording (enter)
+          Update Recording
         </app-button>
         <app-button
             keyshortcuts="N J"
             aria-label="Next test"
             @click="next()">
-          Next (n/j)
+          Next
         </app-button>
       </div>
     </div>
@@ -830,6 +837,9 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
     min-width: 0;
   }
   .configs-button {
+    display: inline-flex;
+    align-items: center;
+    color: inherit;
     flex: none;
     padding: 4px;
     border: 1px solid #a0a0a0;
