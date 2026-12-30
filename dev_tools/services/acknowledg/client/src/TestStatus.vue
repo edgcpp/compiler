@@ -307,7 +307,7 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
     }
     .active-cfg.config-status-container {
       background-color: black;
-      border-color: white;
+      border-color: #858585;
     }
     .status-line {
       background: black;

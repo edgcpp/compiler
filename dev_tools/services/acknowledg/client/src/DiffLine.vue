@@ -76,6 +76,14 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
     margin-left: 2px;
   }
   @media (prefers-color-scheme: dark) {
+    pre {
+      color: #d8dee9;
+      line-height: 1.5;
+    }
+    .comment {
+      background-color: #203341;
+      color: #b9ddef;
+    }
     .gutter {
       background-color: #181A1B;
     }

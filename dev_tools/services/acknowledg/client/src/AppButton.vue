@@ -166,7 +166,7 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
     text-align: center;
     text-decoration: none;
     cursor: pointer;
-    transition: background-color .4s;
+    transition: background-color .4s, color .4s;
   }
   .app-btn:hover:not(:disabled):not(.app-btn-disabled) {
     background-color: black;
@@ -184,5 +184,16 @@ SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
   .app-btn.app-btn-disabled {
     opacity: 0.45;
     cursor: not-allowed;
+  }
+  @media (prefers-color-scheme: dark) {
+    .app-btn {
+      color: #202020;
+    }
+    .app-btn:hover:not(:disabled):not(.app-btn-disabled),
+    .app-btn.router-link-active,
+    .app-btn.app-btn-active,
+    .app-btn[aria-pressed="true"] {
+      color: #f5f5f5;
+    }
   }
 </style>
