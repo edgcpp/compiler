@@ -1,5 +1,11 @@
 ./compile_pch -DTEST_NUMBER=1 Test_name.c
-"header.h", line 1: warning: cannot open precompiled header file "pch_dir/Test_name.pch": Permission denied
+The PCH directory is read-only:
+"header.h", line 1: warning: cannot open precompiled header file "read_only_dir/Test_name.pch": Permission denied
+  struct A {
+  ^
+
+A directory has the name of the PCH file:
+"header.h", line 1: warning: cannot open precompiled header file "pch_dir/Test_name.pch": Is a directory
   struct A {
   ^
 
