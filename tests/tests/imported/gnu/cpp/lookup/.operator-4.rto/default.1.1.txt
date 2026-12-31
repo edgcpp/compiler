@@ -320,9 +320,6 @@ fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_d
 "./lookup/operator-4.C", line 39: note: built-in operator<(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
     (xs < ...);
         ^
-"./lookup/operator-4.C", line 39: note: built-in operator<(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
-    (xs < ...);
-        ^
           detected during instantiation of "void f(Ts...) [with Ts=<N::A, N::A>]" at line 73
 
 "./lookup/operator-4.C", line 40: error: no operator "<" matches these operands
@@ -330,9 +327,6 @@ fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_d
     (... < xs);
          ^
 "./lookup/operator-4.C", line 40: note: built-in operator<(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
-    (... < xs);
-         ^
-"./lookup/operator-4.C", line 40: note: built-in operator<(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
     (... < xs);
          ^
           detected during instantiation of "void f(Ts...) [with Ts=<N::A, N::A>]" at line 73
@@ -344,9 +338,6 @@ fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_d
 "./lookup/operator-4.C", line 41: note: built-in operator>(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
     (xs > ...);
         ^
-"./lookup/operator-4.C", line 41: note: built-in operator>(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
-    (xs > ...);
-        ^
           detected during instantiation of "void f(Ts...) [with Ts=<N::A, N::A>]" at line 73
 
 "./lookup/operator-4.C", line 42: error: no operator ">" matches these operands
@@ -354,9 +345,6 @@ fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_d
     (... > xs);
          ^
 "./lookup/operator-4.C", line 42: note: built-in operator>(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
-    (... > xs);
-         ^
-"./lookup/operator-4.C", line 42: note: built-in operator>(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
     (... > xs);
          ^
           detected during instantiation of "void f(Ts...) [with Ts=<N::A, N::A>]" at line 73
@@ -368,9 +356,6 @@ fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_d
 "./lookup/operator-4.C", line 43: note: built-in operator<=(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
     (xs <= ...);
         ^
-"./lookup/operator-4.C", line 43: note: built-in operator<=(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
-    (xs <= ...);
-        ^
           detected during instantiation of "void f(Ts...) [with Ts=<N::A, N::A>]" at line 73
 
 "./lookup/operator-4.C", line 44: error: no operator "<=" matches these operands
@@ -378,9 +363,6 @@ fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_d
     (... <= xs);
          ^
 "./lookup/operator-4.C", line 44: note: built-in operator<=(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
-    (... <= xs);
-         ^
-"./lookup/operator-4.C", line 44: note: built-in operator<=(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
     (... <= xs);
          ^
           detected during instantiation of "void f(Ts...) [with Ts=<N::A, N::A>]" at line 73
@@ -392,9 +374,6 @@ fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_d
 "./lookup/operator-4.C", line 45: note: built-in operator>=(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
     (xs >= ...);
         ^
-"./lookup/operator-4.C", line 45: note: built-in operator>=(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
-    (xs >= ...);
-        ^
           detected during instantiation of "void f(Ts...) [with Ts=<N::A, N::A>]" at line 73
 
 "./lookup/operator-4.C", line 46: error: no operator ">=" matches these operands
@@ -402,9 +381,6 @@ fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_d
     (... >= xs);
          ^
 "./lookup/operator-4.C", line 46: note: built-in operator>=(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
-    (... >= xs);
-         ^
-"./lookup/operator-4.C", line 46: note: built-in operator>=(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
     (... >= xs);
          ^
           detected during instantiation of "void f(Ts...) [with Ts=<N::A, N::A>]" at line 73

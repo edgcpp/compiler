@@ -260,13 +260,7 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
 "Test_name.c", line 110: note: built-in operator<(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
     E() < E();
         ^
-"Test_name.c", line 110: note: built-in operator<(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
-    E() < E();
-        ^
 "Test_name.c", line 110: note: built-in operator<=>(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
-    E() < E();
-        ^
-"Test_name.c", line 110: note: built-in operator<=>(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
     E() < E();
         ^
 
@@ -277,13 +271,7 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
 "Test_name.c", line 111: note: built-in operator>(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
     E() > E();
         ^
-"Test_name.c", line 111: note: built-in operator>(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
-    E() > E();
-        ^
 "Test_name.c", line 111: note: built-in operator<=>(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
-    E() > E();
-        ^
-"Test_name.c", line 111: note: built-in operator<=>(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
     E() > E();
         ^
 
@@ -294,13 +282,7 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
 "Test_name.c", line 112: note: built-in operator<=(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
     E() <= E();
         ^
-"Test_name.c", line 112: note: built-in operator<=(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
-    E() <= E();
-        ^
 "Test_name.c", line 112: note: built-in operator<=>(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
-    E() <= E();
-        ^
-"Test_name.c", line 112: note: built-in operator<=>(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
     E() <= E();
         ^
 
@@ -311,13 +293,7 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
 "Test_name.c", line 113: note: built-in operator>=(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
     E() >= E();
         ^
-"Test_name.c", line 113: note: built-in operator>=(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
-    E() >= E();
-        ^
 "Test_name.c", line 113: note: built-in operator<=>(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
-    E() >= E();
-        ^
-"Test_name.c", line 113: note: built-in operator<=>(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
     E() >= E();
         ^
 
@@ -354,9 +330,6 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
     E() <=> E();
         ^
 "Test_name.c", line 117: note: built-in operator<=>(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
-    E() <=> E();
-        ^
-"Test_name.c", line 117: note: built-in operator<=>(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
     E() <=> E();
         ^
 

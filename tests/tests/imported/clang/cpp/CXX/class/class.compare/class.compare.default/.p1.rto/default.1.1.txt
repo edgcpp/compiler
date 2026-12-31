@@ -129,16 +129,10 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
 "Test_name.c", line 125: note: built-in operator<(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
         N::h() < N::h(); // expected-error {{implicitly deleted}}
                ^
-"Test_name.c", line 125: note: built-in operator<(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
-        N::h() < N::h(); // expected-error {{implicitly deleted}}
-               ^
 "Test_name.c", line 120: note: function "LookupContext::M::operator<=>" does not match because argument #1 does not match parameter
       void operator<=>(const A &, const A &) = delete;
            ^
 "Test_name.c", line 125: note: built-in operator<=>(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
-        N::h() < N::h(); // expected-error {{implicitly deleted}}
-               ^
-"Test_name.c", line 125: note: built-in operator<=>(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
         N::h() < N::h(); // expected-error {{implicitly deleted}}
                ^
 
@@ -149,16 +143,10 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
 "Test_name.c", line 126: note: built-in operator<=(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
         N::h() <= N::h(); // expected-error {{implicitly deleted}}
                ^
-"Test_name.c", line 126: note: built-in operator<=(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
-        N::h() <= N::h(); // expected-error {{implicitly deleted}}
-               ^
 "Test_name.c", line 120: note: function "LookupContext::M::operator<=>" does not match because argument #1 does not match parameter
       void operator<=>(const A &, const A &) = delete;
            ^
 "Test_name.c", line 126: note: built-in operator<=>(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
-        N::h() <= N::h(); // expected-error {{implicitly deleted}}
-               ^
-"Test_name.c", line 126: note: built-in operator<=>(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
         N::h() <= N::h(); // expected-error {{implicitly deleted}}
                ^
 
@@ -169,16 +157,10 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
 "Test_name.c", line 127: note: built-in operator>(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
         N::h() > N::h(); // expected-error {{implicitly deleted}}
                ^
-"Test_name.c", line 127: note: built-in operator>(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
-        N::h() > N::h(); // expected-error {{implicitly deleted}}
-               ^
 "Test_name.c", line 120: note: function "LookupContext::M::operator<=>" does not match because argument #1 does not match parameter
       void operator<=>(const A &, const A &) = delete;
            ^
 "Test_name.c", line 127: note: built-in operator<=>(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
-        N::h() > N::h(); // expected-error {{implicitly deleted}}
-               ^
-"Test_name.c", line 127: note: built-in operator<=>(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
         N::h() > N::h(); // expected-error {{implicitly deleted}}
                ^
 
@@ -189,16 +171,10 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
 "Test_name.c", line 128: note: built-in operator>=(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
         N::h() >= N::h(); // expected-error {{implicitly deleted}}
                ^
-"Test_name.c", line 128: note: built-in operator>=(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
-        N::h() >= N::h(); // expected-error {{implicitly deleted}}
-               ^
 "Test_name.c", line 120: note: function "LookupContext::M::operator<=>" does not match because argument #1 does not match parameter
       void operator<=>(const A &, const A &) = delete;
            ^
 "Test_name.c", line 128: note: built-in operator<=>(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
-        N::h() >= N::h(); // expected-error {{implicitly deleted}}
-               ^
-"Test_name.c", line 128: note: built-in operator<=>(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
         N::h() >= N::h(); // expected-error {{implicitly deleted}}
                ^
 

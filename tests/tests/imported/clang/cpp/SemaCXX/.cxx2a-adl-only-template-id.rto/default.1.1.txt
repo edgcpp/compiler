@@ -6,13 +6,7 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
 "Test_name.c", line 32: note: built-in operator>(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #2 does not match parameter
     f<0>(q); // expected-error {{invalid operands to binary expression}} // expected-error {{chained comparison 'X < Y > Z' does not behave the same as a mathematical expression}}
        ^
-"Test_name.c", line 32: note: built-in operator>(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
-    f<0>(q); // expected-error {{invalid operands to binary expression}} // expected-error {{chained comparison 'X < Y > Z' does not behave the same as a mathematical expression}}
-       ^
 "Test_name.c", line 32: note: built-in operator<=>(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #2 does not match parameter
-    f<0>(q); // expected-error {{invalid operands to binary expression}} // expected-error {{chained comparison 'X < Y > Z' does not behave the same as a mathematical expression}}
-       ^
-"Test_name.c", line 32: note: built-in operator<=>(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
     f<0>(q); // expected-error {{invalid operands to binary expression}} // expected-error {{chained comparison 'X < Y > Z' does not behave the same as a mathematical expression}}
        ^
 

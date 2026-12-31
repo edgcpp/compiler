@@ -7,6 +7,10 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
     uintptr_t i = nullptr;
                   ^
 
+"SemaCXX/nullptr.cpp", line 35: error: expression must have arithmetic, unscoped enum, or pointer type but has type "std::nullptr_t"
+    (void)(null <= nullptr);
+                   ^
+
 "SemaCXX/nullptr.cpp", line 46: error: operand types are incompatible ("int" and "std::nullptr_t")
     (void)(1 > nullptr);
              ^
@@ -70,6 +74,54 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
       f("%p", nullptr);
               ^
 
+"SemaCXX/nullptr.cpp", line 121: error: expression must have arithmetic, unscoped enum, or pointer type but has type "std::nullptr_t"
+  static_assert(!(nullptr < nullptr), "");
+                            ^
+
+"SemaCXX/nullptr.cpp", line 122: error: expression must have arithmetic, unscoped enum, or pointer type but has type "std::nullptr_t"
+  static_assert(!(nullptr > nullptr), "");
+                            ^
+
+"SemaCXX/nullptr.cpp", line 123: error: expression must have arithmetic, unscoped enum, or pointer type but has type "std::nullptr_t"
+  static_assert( nullptr <= nullptr, "");
+                            ^
+
+"SemaCXX/nullptr.cpp", line 124: error: expression must have arithmetic, unscoped enum, or pointer type but has type "std::nullptr_t"
+  static_assert( nullptr >= nullptr, "");
+                            ^
+
+"SemaCXX/nullptr.cpp", line 157: error: no operator "<=" matches these operands
+            operand types are: overloading::ConvertsToNullPtr <= overloading::ConvertsToNullPtr
+      (void)(ctn <= ctn);
+                 ^
+"SemaCXX/nullptr.cpp", line 157: note: built-in operator<=(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
+      (void)(ctn <= ctn);
+                 ^
+
+"SemaCXX/nullptr.cpp", line 158: error: no operator ">=" matches these operands
+            operand types are: overloading::ConvertsToNullPtr >= overloading::ConvertsToNullPtr
+      (void)(ctn >= ctn);
+                 ^
+"SemaCXX/nullptr.cpp", line 158: note: built-in operator>=(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
+      (void)(ctn >= ctn);
+                 ^
+
+"SemaCXX/nullptr.cpp", line 159: error: no operator "<" matches these operands
+            operand types are: overloading::ConvertsToNullPtr < overloading::ConvertsToNullPtr
+      (void)(ctn < ctn);
+                 ^
+"SemaCXX/nullptr.cpp", line 159: note: built-in operator<(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
+      (void)(ctn < ctn);
+                 ^
+
+"SemaCXX/nullptr.cpp", line 160: error: no operator ">" matches these operands
+            operand types are: overloading::ConvertsToNullPtr > overloading::ConvertsToNullPtr
+      (void)(ctn > ctn);
+                 ^
+"SemaCXX/nullptr.cpp", line 160: note: built-in operator>(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #1 does not match parameter
+      (void)(ctn > ctn);
+                 ^
+
 "SemaCXX/nullptr.cpp", line 187: error: a value of type "int" cannot be used to initialize an entity of type "void *"
   void *p = S().n;
             ^
@@ -78,4 +130,4 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
   void *q = null();
             ^
 
-11 errors detected in the compilation of "Test_name.c".
+20 errors detected in the compilation of "Test_name.c".

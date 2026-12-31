@@ -32848,10 +32848,12 @@ describe the location of the operator.
 #endif /* UPC_EXTENSIONS_ALLOWED */
       } else if (opnd1_is_nullptr || is_nullptr_type(opnd2->type)) {
         /* At least one of the operands has a nullptr type. */
-        if (is_ptr_to_member_type(opnd2->type)) {
-          /* Pointer to member types cannot be compared using relational
-             operators.  (The case where opnd1 has a pointer to member
-             type was already caught above.) */
+        if (is_ptr_to_member_type(opnd2->type) ||
+            (!C_mode() && is_standard_nullptr_type(opnd1->type) &&
+             is_standard_nullptr_type(opnd2->type))) {
+          /* Unlike equality operators, relational operators cannot compare
+             two std::nullptr_t operands or take a pointer to member.  A
+             pointer to member on the left was already diagnosed above. */
           expr_pos_ty_error(type_not_arithmetic_or_pointer_code(),
                             &opnd2->position, opnd2->type);
           operation_type = error_type();

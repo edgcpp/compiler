@@ -17252,10 +17252,12 @@ end_of_search:
 
 static a_const_char *operand_type_pattern_for_operator(
                                                  an_opname_kind kind,
-                                                 a_boolean      unary_operator)
+                                                 a_boolean      unary_operator,
+                                                 a_boolean      rewritten)
 /*
 Return a string describing the argument type patterns permitted for the
-indicated operator (the unary version if unary_operator is TRUE).
+indicated operator (the unary version if unary_operator is TRUE).  rewritten
+is TRUE when considering a rewritten comparison candidate.
 The argument string contains one or more possible patterns separated
 by semicolons, e.g., "AA;OI;IO"; each pattern has one letter (for
 unary operators) or two letters (for binary operators) giving the type
@@ -17338,18 +17340,23 @@ as its first operand.
       case onk_gt:
       case onk_ge:
       case onk_spaceship:
-        /* Relational operators take arithmetic, enum, pointer, or nullptr
-           operands.   The same applies to the C++20 spaceship operator. */
+        /* Relational operators and the C++20 spaceship operator take
+           arithmetic, enum, or pointer operands. */
         if (cfront_2_1_mode) {
           /* cfront 2.1 is confused and allows pointers to members on this
              case (they get rejected if chosen). */
-          operand_type_pattern = "AA;=PP;=MM;=EE;NN";
+          operand_type_pattern = "AA;=PP;=MM;=EE";
         } else if (microsoft_bugs && microsoft_version < 1310) {
           /* Microsoft considers only arithmetic types, not pointers.
              This is fixed in MSVC++ 7.1. */
           operand_type_pattern = "AA;=EE";
-        } else {
+        } else if (kind == onk_spaceship && !rewritten &&
+                   ms_version_is(<1925)) {
+          /* Early Microsoft implementations allow nullptr <=> nullptr, but
+             its strong_equality result cannot be used for ordering. */
           operand_type_pattern = "AA;=PP;=EE;NN";
+        } else {
+          operand_type_pattern = "AA;=PP;=EE";
         }  /* if */
         break;
       case onk_eq:
@@ -18742,12 +18749,14 @@ in some way, e.g., two pointers that must have the same type.
 static void try_conversions_for_builtin_operator(
                                  an_opname_kind           kind,
                                  a_boolean                unary_operator,
+                                 a_boolean                rewritten,
                                  an_arg_list_elem_ptr     operand_list,
                                  a_candidate_function_ptr *candidate_functions)
 /*
 See if conversion functions can be used to convert the operands of an
 operator to built-in types that would be suitable for the built-in
 version of the operator.  The operator is specified by kind and unary_operator.
+rewritten is TRUE when considering a rewritten comparison candidate.
 The operands are specified by operand_list.  If the built-in operator
 can be used, it is added to the candidate_functions list.
 */
@@ -18766,7 +18775,8 @@ can be used, it is added to the candidate_functions list.
      pattern for "-=" is "LaA;OI", indicating that the operator requires
      an lvalue and takes operands of types arith-=arith or pointer-=int. */
   operand_type_pattern = operand_type_pattern_for_operator(kind,
-                                                           unary_operator);
+                                                           unary_operator,
+                                                           rewritten);
   if (*operand_type_pattern == LVALUE_FIRST_OPERAND_TYPE_CODE) {
     /* The operator requires an lvalue as its first operand.  Check that.
        If the operand has a class type it might be convertible to an lvalue
@@ -19991,6 +20001,7 @@ find_more_operator_candidates:
            matches are compared to the best match so far from the above
            searches. */
         try_conversions_for_builtin_operator(kind, unary_operator,
+                                             find_supplemental_candidates,
                                              arg_list,
                                              &candidate_functions);
       }  /* if */

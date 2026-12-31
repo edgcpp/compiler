@@ -243,6 +243,22 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
     b = a != nullptr || nullptr != a; // expected-error 2{{invalid operands to binary expression}}
                                 ^
 
+"Test_name.c", line 55: error: expression must have arithmetic, unscoped enum, or pointer type but has type "std::nullptr_t"
+    b = nullptr < nullptr || nullptr > nullptr; // expected-error 2{{invalid operands to binary expression}}
+                  ^
+
+"Test_name.c", line 55: error: expression must have arithmetic, unscoped enum, or pointer type but has type "std::nullptr_t"
+    b = nullptr < nullptr || nullptr > nullptr; // expected-error 2{{invalid operands to binary expression}}
+                                       ^
+
+"Test_name.c", line 56: error: expression must have arithmetic, unscoped enum, or pointer type but has type "std::nullptr_t"
+    b = nullptr <= nullptr || nullptr >= nullptr; // expected-error 2{{invalid operands to binary expression}}
+                   ^
+
+"Test_name.c", line 56: error: expression must have arithmetic, unscoped enum, or pointer type but has type "std::nullptr_t"
+    b = nullptr <= nullptr || nullptr >= nullptr; // expected-error 2{{invalid operands to binary expression}}
+                                         ^
+
 "Test_name.c", line 59: error: operand types are incompatible ("std::nullptr_t" and "int")
     b = ((nullptr)) != a;  // expected-error{{invalid operands to binary expression}}
                     ^
@@ -263,4 +279,4 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
     bool b;
          ^
 
-64 errors detected in the compilation of "Test_name.c".
+68 errors detected in the compilation of "Test_name.c".

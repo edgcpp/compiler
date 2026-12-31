@@ -307,9 +307,6 @@ fe_only -DTEST_NUMBER=3 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
 "Test_name.c", line 401: note: built-in operator<=>(<enum>, <enum>) does not match because argument #1 does not match parameter
       0 <=> E_int::e; // expected-error {{invalid operands to binary expression ('int' and 'GH24265::E_int')}}
         ^
-"Test_name.c", line 401: note: built-in operator<=>(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
-      0 <=> E_int::e; // expected-error {{invalid operands to binary expression ('int' and 'GH24265::E_int')}}
-        ^
 
 "Test_name.c", line 405: error: no operator "<" matches these operands
             operand types are: int < GH24265::E_int
@@ -321,16 +318,10 @@ fe_only -DTEST_NUMBER=3 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
 "Test_name.c", line 405: note: built-in operator<(<enum>, <enum>) does not match because argument #1 does not match parameter
       0 < E_int::e; // expected-error {{invalid operands to binary expression ('int' and 'GH24265::E_int')}}
         ^
-"Test_name.c", line 405: note: built-in operator<(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
-      0 < E_int::e; // expected-error {{invalid operands to binary expression ('int' and 'GH24265::E_int')}}
-        ^
 "Test_name.c", line 405: note: built-in operator<=>(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #2 does not match parameter
       0 < E_int::e; // expected-error {{invalid operands to binary expression ('int' and 'GH24265::E_int')}}
         ^
 "Test_name.c", line 405: note: built-in operator<=>(<enum>, <enum>) does not match because argument #1 does not match parameter
-      0 < E_int::e; // expected-error {{invalid operands to binary expression ('int' and 'GH24265::E_int')}}
-        ^
-"Test_name.c", line 405: note: built-in operator<=>(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
       0 < E_int::e; // expected-error {{invalid operands to binary expression ('int' and 'GH24265::E_int')}}
         ^
 
@@ -344,16 +335,10 @@ fe_only -DTEST_NUMBER=3 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
 "Test_name.c", line 407: note: built-in operator>(<enum>, <enum>) does not match because argument #1 does not match parameter
       0 > E_int::e; // expected-error {{invalid operands to binary expression ('int' and 'GH24265::E_int')}}
         ^
-"Test_name.c", line 407: note: built-in operator>(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
-      0 > E_int::e; // expected-error {{invalid operands to binary expression ('int' and 'GH24265::E_int')}}
-        ^
 "Test_name.c", line 407: note: built-in operator<=>(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #2 does not match parameter
       0 > E_int::e; // expected-error {{invalid operands to binary expression ('int' and 'GH24265::E_int')}}
         ^
 "Test_name.c", line 407: note: built-in operator<=>(<enum>, <enum>) does not match because argument #1 does not match parameter
-      0 > E_int::e; // expected-error {{invalid operands to binary expression ('int' and 'GH24265::E_int')}}
-        ^
-"Test_name.c", line 407: note: built-in operator<=>(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
       0 > E_int::e; // expected-error {{invalid operands to binary expression ('int' and 'GH24265::E_int')}}
         ^
 
@@ -367,16 +352,10 @@ fe_only -DTEST_NUMBER=3 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
 "Test_name.c", line 409: note: built-in operator<=(<enum>, <enum>) does not match because argument #1 does not match parameter
       0 <= E_int::e; // expected-error {{invalid operands to binary expression ('int' and 'GH24265::E_int')}}
         ^
-"Test_name.c", line 409: note: built-in operator<=(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
-      0 <= E_int::e; // expected-error {{invalid operands to binary expression ('int' and 'GH24265::E_int')}}
-        ^
 "Test_name.c", line 409: note: built-in operator<=>(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #2 does not match parameter
       0 <= E_int::e; // expected-error {{invalid operands to binary expression ('int' and 'GH24265::E_int')}}
         ^
 "Test_name.c", line 409: note: built-in operator<=>(<enum>, <enum>) does not match because argument #1 does not match parameter
-      0 <= E_int::e; // expected-error {{invalid operands to binary expression ('int' and 'GH24265::E_int')}}
-        ^
-"Test_name.c", line 409: note: built-in operator<=>(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
       0 <= E_int::e; // expected-error {{invalid operands to binary expression ('int' and 'GH24265::E_int')}}
         ^
 
@@ -390,16 +369,10 @@ fe_only -DTEST_NUMBER=3 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
 "Test_name.c", line 411: note: built-in operator>=(<enum>, <enum>) does not match because argument #1 does not match parameter
       0 >= E_int::e; // expected-error {{invalid operands to binary expression ('int' and 'GH24265::E_int')}}
         ^
-"Test_name.c", line 411: note: built-in operator>=(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
-      0 >= E_int::e; // expected-error {{invalid operands to binary expression ('int' and 'GH24265::E_int')}}
-        ^
 "Test_name.c", line 411: note: built-in operator<=>(<promoted arithmetic>, <promoted arithmetic>) does not match because argument #2 does not match parameter
       0 >= E_int::e; // expected-error {{invalid operands to binary expression ('int' and 'GH24265::E_int')}}
         ^
 "Test_name.c", line 411: note: built-in operator<=>(<enum>, <enum>) does not match because argument #1 does not match parameter
-      0 >= E_int::e; // expected-error {{invalid operands to binary expression ('int' and 'GH24265::E_int')}}
-        ^
-"Test_name.c", line 411: note: built-in operator<=>(<nullptr>, <nullptr>) does not match because argument #1 does not match parameter
       0 >= E_int::e; // expected-error {{invalid operands to binary expression ('int' and 'GH24265::E_int')}}
         ^
 
