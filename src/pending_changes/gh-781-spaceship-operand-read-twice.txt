@@ -1,0 +1,20 @@
+[GH #781]
+Lowered <=> could read an operand around the other operand's side effects
+
+When <=> was lowered, an operand without side effects (e.g., a variable) was
+read twice without being saved in a temporary, even if the other operand had
+side effects that could change it.  For example, in
+
+  int g = 2;
+  int mutate() { g = 0; return 1; }
+  auto r = g <=> mutate();
+
+the generated C code could read g once before and once after the call, and
+yield "equivalent", which no evaluation order of the C++ source can produce.
+Such an operand is now saved in a temporary.  This was a regression in 7.0,
+introduced by the change for EDGcpfe/28822.
+
+Also, when LOWERING_NORMALIZES_BOOLEAN_CONTROLLING_EXPRESSIONS was TRUE, the
+C-generating back end failed with an internal error (an assertion failure) on
+a lowered <=> of floating-point operands, because the test of whether either
+operand is a NaN was not normalized to produce 0 or 1.
