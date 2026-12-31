@@ -76,6 +76,11 @@ typedef struct a_disambig_state {
   a_boolean	suppress_packs;
 			/* TRUE if the pack processing should be suppressed
 			   in the current context. */
+  a_boolean	is_template_argument;
+			/* TRUE if a template argument is being scanned.  The
+			   parameters of a function declarator in its type-id
+			   are not a context in which "typename" can be
+			   omitted. */
   a_token_sequence_number
 		first_tsn;
 			/* The value of curr_token_sequence_number at the
@@ -115,6 +120,7 @@ cache of the tokens fetched for disambiguation should be created.
   dsp->static_specifier_seen = FALSE;
 #endif /* MICROSOFT_EXTENSIONS_ALLOWED */
   dsp->suppress_packs = suppress_packs;
+  dsp->is_template_argument = FALSE;
   dsp->first_tsn = curr_token_sequence_number;
   /* dsp->pack_expansion_stack_entry set below. */
   if (cache_tokens) {
@@ -1106,7 +1112,7 @@ part of a function declarator is found, may_be_decl is set to FALSE.
         a_disambig_flag_set  param_flags = DFS_ABSTRACT_DECLARATOR_ALLOWED |
                                            DFS_REAL_DECLARATOR_ALLOWED |
                                            DFS_SINGLE_TYPE_REQUIRED;
-        if (relaxed_typename_enabled) {
+        if (relaxed_typename_enabled && !state->is_template_argument) {
           param_flags |= DFS_IMPLICIT_TYPENAME_CONTEXT;
         }  /* if */
         prescan_declaration(state, param_flags, /*is_top_level=*/FALSE);
@@ -1810,6 +1816,7 @@ types separated by commas (when single_type_required is FALSE).
     init_disambig_state(&state, /*check_if_is_decl=*/TRUE,
                         /*suppress_packs=*/TRUE,
                         /*cache_tokens=*/TRUE);
+    state.is_template_argument = is_template_argument(flags);
     /* Scan forward as far as required to determine whether this is a
        declaration.  Each token that is encountered is cached away, so
        that they can be restored for the actual scan. */

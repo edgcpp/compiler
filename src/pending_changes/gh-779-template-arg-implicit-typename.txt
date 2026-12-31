@@ -1,0 +1,16 @@
+//allowed_words: Ws
+[GH #779]
+Functional cast in a template argument erroneously parsed as a function type
+
+In C++20 mode, a functional-notation cast with more than one argument in a
+template argument list could mistakenly be interpreted as a function type
+with a parameter whose type is denoted with a qualified name with an implied
+"typename", which is not allowed in a template argument.  For example:
+
+  struct W { int a, b; constexpr W(int x, int y) : a(x), b(y) {} };
+  template<class... Ts> int f() { return 1; }
+  template<W... Ws> int f() { return 2; }
+  template<class T> int g() { return f<W(int(), T::value)>(); }
+
+Previously, template g() was spuriously rejected.  Now it is accepted,
+with the W(...) construct treated as a functional-notation cast.
