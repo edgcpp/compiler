@@ -7371,21 +7371,33 @@ done:
 }  /* function_template_head_requires_clause */
 
 
-static a_boolean deduction_guides_are_redeclarations(a_symbol_ptr  sym1,
-                                                     a_symbol_ptr  sym2)
+static a_boolean deduction_guides_correspond(a_symbol_ptr  sym1,
+                                             a_symbol_ptr  sym2)
 /*
 Return TRUE if sym1 and sym2, two user-declared deduction guides, have
-the same type and equivalent requires-clauses (template-head and trailing).
+equivalent parameter-declaration-clauses ([temp.deduct.guide]): the same
+parameter types and equivalent requires-clauses (template-head and
+trailing).  The return types of guides that are not templates are not
+compared, but those of function templates are, along with their template
+parameter lists, since they are part of the signature of a function template
+([temp.over.link]).
 */
 {
   a_type_ptr             type1, type2;
   a_routine_ptr          rp1, rp2;
   a_requires_clause_ptr  head_rcp1, head_rcp2;
-  a_boolean              result = FALSE;
+  a_boolean              is_template, result = FALSE;
 
+  reduce_projection_symbol_to_fundamental_symbol(sym1);
+  reduce_projection_symbol_to_fundamental_symbol(sym2);
   type1 = function_or_template_symbol_type(sym1);
   type2 = function_or_template_symbol_type(sym2);
-  if (identical_types(type1, type2)) {
+  is_template = symbol_is(sym1, sk_function_template);
+  if (is_template != symbol_is(sym2, sk_function_template)) {
+    /* A template and a non-template are never equivalent. */
+  } else if (is_template ? identical_types(type1, type2)
+                         : param_types_are_compatible(type1, type2,
+                                                      TCF_NO_FLAGS)) {
     rp1 = func_sym_routine(sym1);
     rp2 = func_sym_routine(sym2);
     if (equiv_requires_clauses(trailing_requires_clause(rp1),
@@ -7396,9 +7408,17 @@ the same type and equivalent requires-clauses (template-head and trailing).
         result = TRUE;
       }  /* if */
     }  /* if */
+    if (result && is_template) {
+      result = equiv_template_param_lists(templ_params_of(sym1),
+                                          templ_params_of(sym2),
+                                          /*issue_errors=*/FALSE,
+                                          ETP_NO_OPTIONS,
+                                          (a_source_position *)NULL,
+                                          es_error);
+    }  /* if */
   }  /* if */
   return result;
-}  /* deduction_guides_are_redeclarations */
+}  /* deduction_guides_correspond */
 
 
 static a_boolean deduction_guide_redeclaration_is_cross_context(
@@ -7481,21 +7501,28 @@ static a_boolean check_for_deduction_guide_redeclaration(
                                                    a_symbol_ptr  new_guide,
                                                    a_symbol_ptr  guide_set)
 /*
-If new_guide has the same type and equivalent requires-clauses as an
+If new_guide has a parameter-declaration-clause equivalent to that of an
 existing user-declared deduction guide in guide_set, issue an error unless
-the redeclaration is permitted because the guides were introduced in
-different contexts.  Return FALSE if new_guide should not be added to
-guide_set (because an error was issued or because a permitted cross-context
-redeclaration was detected).  Return TRUE otherwise.  Ill-formed guides
-(with invalid return types) are ignored.
+the two guides have the same type and were introduced in different contexts
+(e.g., the same guide in the global module fragments of two modules).  Return
+FALSE if new_guide should not be added to guide_set (because an error was
+issued or because a permitted cross-context redeclaration was detected).
+Return TRUE otherwise.  Ill-formed guides (with invalid return types) are
+ignored, and so are guides generated from inheriting constructors (C++23),
+including those transformed from user-declared guides of a base class
+template: such a guide can have the same parameters as a user-declared guide,
+which overload resolution then prefers ([over.match.best]).
 */
 {
   a_routine_ptr  new_rp = func_sym_routine(new_guide);
   a_symbol_ptr   ct_sym = symbol_for(new_rp->variant.class_template);
+  a_symbol_ptr   sym;
   a_type_ptr     new_type, rout_type;
   a_boolean      result = TRUE;
 
-  if (new_rp->compiler_generated || deduction_guide_redeclaration_allowed) {
+  if (new_rp->compiler_generated ||
+      new_rp->is_deduction_guide_from_inheriting_ctor ||
+      deduction_guide_redeclaration_allowed) {
     goto done;
   }  /* if */
   rout_type = deduction_guide_routine_type(new_guide);
@@ -7503,47 +7530,28 @@ redeclaration was detected).  Return TRUE otherwise.  Ill-formed guides
     goto done;
   }  /* if */
   new_type = function_or_template_symbol_type(new_guide);
-  if (symbol_is(guide_set, sk_overloaded_function)) {
-    a_symbol_ptr  sym;
-
-    for (sym = guide_set->variant.overloaded_function.symbols;
-         sym != NULL; sym = sym->next) {
-      a_routine_ptr  rp = func_sym_routine(sym);
-      a_type_ptr     existing_rout_type = deduction_guide_routine_type(sym);
-
-      if (!rp->compiler_generated &&
-          deduction_guide_return_type_is_strictly_valid(existing_rout_type,
-                                                        ct_sym) &&
-          deduction_guides_are_redeclarations(new_guide, sym)) {
-        if (deduction_guide_redeclaration_is_cross_context(new_guide, sym)) {
-          result = FALSE;
-          goto done;
-        }  /* if */
-        pos_error(ec_deduction_guide_redeclaration, &new_guide->decl_position,
-                  new_type, &sym->decl_position);
-        result = FALSE;
-        goto done;
-      }  /* if */
-    }  /* for */
-  } else {
-    a_routine_ptr  rp = func_sym_routine(guide_set);
-    a_type_ptr     existing_rout_type =
-                                   deduction_guide_routine_type(guide_set);
+  sym = symbol_is(guide_set, sk_overloaded_function)
+          ? guide_set->variant.overloaded_function.symbols : guide_set;
+  for (; sym != NULL && result; sym = sym->next) {
+    a_routine_ptr  rp = func_sym_routine(sym);
+    a_type_ptr     existing_rout_type = deduction_guide_routine_type(sym);
 
     if (!rp->compiler_generated &&
+        !rp->is_deduction_guide_from_inheriting_ctor &&
         deduction_guide_return_type_is_strictly_valid(existing_rout_type,
                                                       ct_sym) &&
-        deduction_guides_are_redeclarations(new_guide, guide_set)) {
-      if (deduction_guide_redeclaration_is_cross_context(new_guide,
-                                                       guide_set)) {
-        result = FALSE;
-      } else {
+        deduction_guides_correspond(new_guide, sym)) {
+      if (!identical_types(new_type, function_or_template_symbol_type(sym)) ||
+          !deduction_guide_redeclaration_is_cross_context(new_guide, sym)) {
         pos_error(ec_deduction_guide_redeclaration, &new_guide->decl_position,
-                  new_type, &guide_set->decl_position);
-        result = FALSE;
+                  new_type, &sym->decl_position);
       }  /* if */
+      result = FALSE;
     }  /* if */
-  }  /* if */
+    if (!symbol_is(guide_set, sk_overloaded_function)) {
+      break;
+    }  /* if */
+  }  /* for */
 done:
   return result;
 }  /* check_for_deduction_guide_redeclaration */

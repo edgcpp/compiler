@@ -11,6 +11,10 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
   A() -> A<int>; // expected-note {{previous}}
   ^
 
+"Test_name.c", line 16: error: redeclaration of deduction guide "()->A<float>" (previous declaration at line 8)
+  A() -> A<float>; // FIXME: "functions" is a poor term. expected-error {{functions that differ only in their return type cannot be overloaded}}
+  ^
+
 "Test_name.c", line 26: warning: class template argument deduction for alias templates is a C++20 feature
   B() -> B<int>; // expected-error {{cannot specify deduction guide for alias template 'B'}}
   ^
@@ -97,4 +101,4 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
       Local(int) -> Local<int>; // expected-error {{expected}}
       ^
 
-23 errors detected in the compilation of "Test_name.c".
+24 errors detected in the compilation of "Test_name.c".

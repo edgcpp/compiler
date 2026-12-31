@@ -1,0 +1,10 @@
+fe_only -DTEST_NUMBER=1 --c++20 Test_name.c
+"Test_name.c", line 7: error: redeclaration of deduction guide "()->A<float>" (previous declaration at line 6)
+  A() -> A<float>;  // error: redeclaration
+  ^
+
+"Test_name.c", line 17: error: redeclaration of deduction guide "(int)->B<long>" (previous declaration at line 16)
+  B(int) -> B<long>;  // error: redeclaration
+  ^
+
+2 errors detected in the compilation of "Test_name.c".

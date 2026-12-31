@@ -3,6 +3,10 @@ fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_d
   S() -> S<int>; // { dg-error "redefinition" }
   ^
 
+"Test_name.c", line 15: error: redeclaration of deduction guide "()->S<float>" (previous declaration at line 12)
+  S() -> S<float>; // { dg-error "ambiguating new declaration of" }
+  ^
+
 "Test_name.c", line 18: error: redeclaration of deduction guide "(bool)->S<int>" (previous declaration at line 17)
   explicit S(bool) -> S<int>; // { dg-error "redefinition" }
   ^
@@ -15,4 +19,4 @@ fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_d
   template<typename T> S(T, T) -> S<int>; // { dg-error "redefinition" }
                        ^
 
-4 errors detected in the compilation of "Test_name.c".
+5 errors detected in the compilation of "Test_name.c".
