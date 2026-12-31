@@ -8787,6 +8787,11 @@ file.
 #else /* !defined(MULTIBYTE_CHARS_IN_SOURCE_SUPPORTED) */
   comment_undefined_macro_name(MULTIBYTE_CHARS_IN_SOURCE_SUPPORTED);
 #endif /* defined(MULTIBYTE_CHARS_IN_SOURCE_SUPPORTED) */
+#if defined(MULTIBYTE_SEQUENCES_BEGIN_WITH_HIGH_BIT_SET)
+  define_numeric_valued_macro(MULTIBYTE_SEQUENCES_BEGIN_WITH_HIGH_BIT_SET);
+#else /* !defined(MULTIBYTE_SEQUENCES_BEGIN_WITH_HIGH_BIT_SET) */
+  comment_undefined_macro_name(MULTIBYTE_SEQUENCES_BEGIN_WITH_HIGH_BIT_SET);
+#endif /* defined(MULTIBYTE_SEQUENCES_BEGIN_WITH_HIGH_BIT_SET) */
 #if defined(NAMED_ADDRESS_SPACES_ALLOWED)
   define_numeric_valued_macro(NAMED_ADDRESS_SPACES_ALLOWED);
 #else /* !defined(NAMED_ADDRESS_SPACES_ALLOWED) */
@@ -10415,6 +10420,11 @@ file.
 #else /* !defined(USE_QUADMATH_LIBRARY) */
   comment_undefined_macro_name(USE_QUADMATH_LIBRARY);
 #endif /* defined(USE_QUADMATH_LIBRARY) */
+#if defined(USE_SIMD_CHAR_SCANNING)
+  define_numeric_valued_macro(USE_SIMD_CHAR_SCANNING);
+#else /* !defined(USE_SIMD_CHAR_SCANNING) */
+  comment_undefined_macro_name(USE_SIMD_CHAR_SCANNING);
+#endif /* defined(USE_SIMD_CHAR_SCANNING) */
 #if defined(USE_SOFTFLOAT)
   define_numeric_valued_macro(USE_SOFTFLOAT);
 #else /* !defined(USE_SOFTFLOAT) */
