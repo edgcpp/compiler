@@ -1,0 +1,33 @@
+fe_only -DTEST_NUMBER=3 --g++ --gnu_version=40600 Test_name.c
+"Test_name.c", line 23: warning: routine is both "inline" and "noinline"
+  __attribute__((noinline, always_inline)) void na() { baz(); }
+                                                ^
+
+"Test_name.c", line 24: warning: routine is both "inline" and "noinline"
+  __attribute__((always_inline, noinline)) void an() { baz(); }
+                                ^
+
+"Test_name.c", line 26: warning: routine is both "inline" and "noinline"
+  __attribute__((always_inline)) void dna() { baz(); }
+                                      ^
+
+"Test_name.c", line 28: warning: routine is both "inline" and "noinline"
+  __attribute__((noinline)) void dan() { baz(); }
+                 ^
+
+"Test_name.c", line 34: warning: routine is both "inline" and "noinline"
+  template <> __attribute__((noinline, always_inline)) void ts<int>() { baz(); }
+                                                            ^
+
+"Test_name.c", line 41: warning: routine is both "inline" and "noinline"
+  __attribute__((noinline)) void daan() { baz(); }
+                 ^
+
+"Test_name.c", line 44: warning: routine is both "inline" and "noinline"
+  __attribute__((always_inline)) void dnna() { baz(); }
+                                      ^
+
+"Test_name.c", line 50: warning: routine is both "inline" and "noinline"
+  template <> __attribute__((always_inline)) void tsn<int>() { baz(); }
+                                                  ^
+

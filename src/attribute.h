@@ -320,6 +320,8 @@ extern void get_attr_corresp_checking_info(
 #if GNU_EXTENSIONS_ALLOWED
 extern a_type_ptr copy_gnu_type_properties(a_type_ptr  dst,
                                            a_type_ptr  src);
+
+extern void drop_template_inline_attrs(a_routine_ptr  rp);
 #endif /* GNU_EXTENSIONS_ALLOWED */
 
 extern a_hash_value hash_attribute_kind(a_void_ptr  key);

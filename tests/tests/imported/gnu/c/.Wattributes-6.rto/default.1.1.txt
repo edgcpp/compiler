@@ -15,7 +15,7 @@ fe_only -DTEST_NUMBER=1 --gnu_version=999999 -e 200 --no_wrap --no_wrap_diagnost
   falways_inline1 (void);
   ^
 
-"Test_name.c", line 100: warning: the "always_inline" attribute is ignored on non-inline functions
+"Test_name.c", line 100: warning: attribute "always_inline" conflicts with earlier attribute "noinline"
   void ATTR ((always_inline))
        ^
 

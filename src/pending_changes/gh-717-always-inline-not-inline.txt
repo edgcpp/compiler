@@ -1,0 +1,44 @@
+[GH #717]
+GNU compatibility: always_inline attribute on functions not declared inline
+
+When emulating GCC 4.7 or later (and in Clang mode), the GNU always_inline
+attribute on a function that is not declared "inline" was diagnosed with a
+warning and then ignored, so the routine's always_inline flag was not set
+in the IL (see the entry for EDGcpfe/14103 of 7/3/13).  However, GCC and
+Clang both honor the attribute in this case, and inline calls of such a
+function even when not optimizing.  The attribute is now kept (without
+implicitly making the function inline).  The warning, which is no longer
+given in Clang mode (Clang gives none), now says that calls of the function
+might not be inlined, as GCC's does.  For example, with --g++:
+
+  void g();
+  __attribute__((always_inline)) void f() { g(); }
+                  // Warning: calls to a non-inline function with
+                  // "always_inline" might not be inlined.  The routine f
+                  // now has always_inline set.
+
+The C-generating back end doesn't put out the attribute on the declaration
+of such a routine that isn't defined in the generated file (e.g., a template
+instance defined in another translation unit), because gcc gives an error on
+calls of an always_inline function whose body is not available.
+
+If such a function also has the noinline attribute, only one of the two is
+kept, as with GCC and Clang.  In GNU mode, the later attribute is ignored with
+a warning that it conflicts with the earlier one.  In Clang mode, noinline is
+kept, without a warning.  For example, with --g++:
+
+  __attribute__((noinline, always_inline)) void h() {}
+                  // Warning: attribute "always_inline" conflicts with
+                  // earlier attribute "noinline".  The routine h has
+                  // never_inline set, but not always_inline.
+
+Also, in GNU mode (but not in Clang mode), an explicit specialization of a
+function template no longer gets the always_inline and noinline attributes
+from the primary template, as with GCC.  (This was already a problem for an
+"inline" template: the C-generating back end gave the attribute to the
+explicit specialization, so gcc rejected the generated code if, e.g., the
+specialization calls itself.)  For example, with --g++:
+
+  template<class T> __attribute__((always_inline)) inline int f(T);
+  template<> int f<int>(int x) { return x ? f(x - 1) + 1 : 0; }
+                  // The routine f<int> no longer has always_inline set.

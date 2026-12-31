@@ -1,0 +1,390 @@
+edg-first-stage-il -DTEST_NUMBER=1 --il_display --no_il_lowering --g++ Test_name.c
+file-scope routine#1
+  name:                  file-scope id-name#1: "baz"
+  decl_position.seq:     18
+  attributes:            NULL
+storage_class:           sc_extern
+
+file-scope attribute#1
+kind:                    always_inline
+on_primary_declaration:  TRUE
+position.seq:            20
+
+file-scope routine#2
+  name:                  file-scope id-name#2: "ni"
+  decl_position.seq:     20
+  attributes:            file-scope attribute#1
+storage_class:           sc_unspecified
+always_inline:           TRUE
+
+file-scope attribute#2
+kind:                    always_inline
+on_primary_declaration:  TRUE
+position.seq:            21
+
+file-scope routine#3
+  name:                  file-scope id-name#3: "sni"
+  decl_position.seq:     21
+  attributes:            file-scope attribute#2
+storage_class:           sc_static
+always_inline:           TRUE
+
+file-scope attribute#3
+kind:                    always_inline
+position.seq:            22
+
+file-scope routine#4
+  name:                  file-scope id-name#4: "nd"
+  decl_position.seq:     23
+  attributes:            file-scope attribute#3
+storage_class:           sc_unspecified
+always_inline:           TRUE
+
+file-scope attribute#4
+kind:                    always_inline
+on_primary_declaration:  TRUE
+position.seq:            24
+
+file-scope routine#5
+  name:                  file-scope id-name#5: "ii"
+  decl_position.seq:     24
+  attributes:            file-scope attribute#4
+storage_class:           sc_unspecified
+is_inline:               TRUE
+always_inline:           TRUE
+
+file-scope routine#6
+  name:                  file-scope id-name#6: "n"
+  decl_position.seq:     25
+  attributes:            NULL
+storage_class:           sc_unspecified
+
+file-scope attribute#5
+kind:                    noinline
+on_primary_declaration:  TRUE
+position.seq:            26
+
+file-scope attribute#6
+kind:                    unrecognized
+on_primary_declaration:  TRUE
+position.seq:            26
+
+file-scope routine#7
+  name:                  file-scope id-name#7: "na"
+  decl_position.seq:     26
+  attributes:            file-scope attribute#5
+storage_class:           sc_unspecified
+never_inline:            TRUE
+
+file-scope attribute#7
+kind:                    always_inline
+on_primary_declaration:  TRUE
+position.seq:            27
+
+file-scope attribute#8
+kind:                    unrecognized
+on_primary_declaration:  TRUE
+position.seq:            27
+
+file-scope routine#8
+  name:                  file-scope id-name#8: "an"
+  decl_position.seq:     27
+  attributes:            file-scope attribute#7
+storage_class:           sc_unspecified
+always_inline:           TRUE
+
+file-scope attribute#9
+kind:                    noinline
+position.seq:            28
+
+file-scope attribute#10
+kind:                    unrecognized
+on_primary_declaration:  TRUE
+position.seq:            29
+
+file-scope routine#9
+  name:                  file-scope id-name#9: "dna"
+  decl_position.seq:     29
+  attributes:            file-scope attribute#9
+storage_class:           sc_unspecified
+never_inline:            TRUE
+
+file-scope attribute#11
+kind:                    always_inline
+position.seq:            30
+
+file-scope attribute#12
+kind:                    unrecognized
+on_primary_declaration:  TRUE
+position.seq:            31
+
+file-scope routine#10
+  name:                  file-scope id-name#10: "dan"
+  decl_position.seq:     31
+  attributes:            file-scope attribute#11
+storage_class:           sc_unspecified
+always_inline:           TRUE
+
+file-scope attribute#13
+kind:                    always_inline
+on_primary_declaration:  TRUE
+position.seq:            32
+
+file-scope routine#11
+  name:                  file-scope id-name#11: "ta"
+  decl_position.seq:     32
+  attributes:            file-scope attribute#13
+storage_class:           sc_extern
+always_inline:           TRUE
+
+file-scope attribute#14
+kind:                    unrecognized
+on_primary_declaration:  TRUE
+position.seq:            32
+
+file-scope attribute#15
+kind:                    noinline
+on_primary_declaration:  TRUE
+position.seq:            33
+
+file-scope routine#12
+  name:                  file-scope id-name#11: "ta"
+  decl_position.seq:     33
+  attributes:            file-scope attribute#14
+storage_class:           sc_unspecified
+never_inline:            TRUE
+
+file-scope attribute#16
+kind:                    noinline
+on_primary_declaration:  TRUE
+position.seq:            34
+
+file-scope routine#13
+  name:                  file-scope id-name#12: "tn"
+  decl_position.seq:     34
+  attributes:            file-scope attribute#16
+storage_class:           sc_extern
+never_inline:            TRUE
+
+file-scope attribute#17
+kind:                    unrecognized
+on_primary_declaration:  TRUE
+position.seq:            34
+
+file-scope attribute#18
+kind:                    always_inline
+on_primary_declaration:  TRUE
+position.seq:            35
+
+file-scope routine#14
+  name:                  file-scope id-name#12: "tn"
+  decl_position.seq:     35
+  attributes:            file-scope attribute#17
+storage_class:           sc_unspecified
+always_inline:           TRUE
+
+file-scope routine#15
+  name:                  file-scope id-name#13: "ts"
+  decl_position.seq:     36
+  attributes:            NULL
+storage_class:           sc_extern
+
+file-scope attribute#19
+kind:                    noinline
+on_primary_declaration:  TRUE
+position.seq:            37
+
+file-scope attribute#20
+kind:                    unrecognized
+on_primary_declaration:  TRUE
+position.seq:            37
+
+file-scope routine#16
+  name:                  file-scope id-name#13: "ts"
+  decl_position.seq:     37
+  attributes:            file-scope attribute#19
+storage_class:           sc_unspecified
+never_inline:            TRUE
+
+file-scope attribute#21
+kind:                    always_inline
+on_primary_declaration:  TRUE
+position.seq:            38
+
+file-scope routine#17
+  name:                  file-scope id-name#14: "ta0"
+  decl_position.seq:     38
+  attributes:            file-scope attribute#21
+storage_class:           sc_extern
+always_inline:           TRUE
+
+file-scope attribute#22
+kind:                    unrecognized
+on_primary_declaration:  TRUE
+position.seq:            38
+
+file-scope routine#18
+  name:                  file-scope id-name#14: "ta0"
+  decl_position.seq:     39
+  attributes:            file-scope attribute#22
+storage_class:           sc_unspecified
+
+file-scope attribute#23
+kind:                    always_inline
+on_primary_declaration:  TRUE
+position.seq:            40
+
+file-scope routine#19
+  name:                  file-scope id-name#15: "tia0"
+  decl_position.seq:     40
+  attributes:            file-scope attribute#23
+storage_class:           sc_extern
+is_inline:               TRUE
+always_inline:           TRUE
+
+file-scope attribute#24
+kind:                    unrecognized
+on_primary_declaration:  TRUE
+position.seq:            40
+
+file-scope routine#20
+  name:                  file-scope id-name#15: "tia0"
+  decl_position.seq:     41
+  attributes:            file-scope attribute#24
+storage_class:           sc_unspecified
+
+file-scope attribute#25
+kind:                    noinline
+on_primary_declaration:  TRUE
+position.seq:            42
+
+file-scope routine#21
+  name:                  file-scope id-name#16: "tn0"
+  decl_position.seq:     42
+  attributes:            file-scope attribute#25
+storage_class:           sc_extern
+never_inline:            TRUE
+
+file-scope attribute#26
+kind:                    unrecognized
+on_primary_declaration:  TRUE
+position.seq:            42
+
+file-scope routine#22
+  name:                  file-scope id-name#16: "tn0"
+  decl_position.seq:     43
+  attributes:            file-scope attribute#26
+storage_class:           sc_unspecified
+
+file-scope attribute#27
+kind:                    always_inline
+position.seq:            48
+
+file-scope attribute#28
+kind:                    always_inline
+position.seq:            49
+
+file-scope attribute#29
+kind:                    unrecognized
+on_primary_declaration:  TRUE
+position.seq:            50
+
+file-scope routine#23
+  name:                  file-scope id-name#17: "daan"
+  decl_position.seq:     50
+  attributes:            file-scope attribute#27
+storage_class:           sc_unspecified
+always_inline:           TRUE
+
+file-scope attribute#30
+kind:                    noinline
+position.seq:            51
+
+file-scope attribute#31
+kind:                    noinline
+position.seq:            52
+
+file-scope attribute#32
+kind:                    unrecognized
+on_primary_declaration:  TRUE
+position.seq:            53
+
+file-scope routine#24
+  name:                  file-scope id-name#18: "dnna"
+  decl_position.seq:     53
+  attributes:            file-scope attribute#30
+storage_class:           sc_unspecified
+never_inline:            TRUE
+
+file-scope attribute#33
+kind:                    noinline
+position.seq:            54
+
+file-scope attribute#34
+kind:                    unrecognized
+position.seq:            55
+
+file-scope routine#25
+  name:                  file-scope id-name#19: "tnn"
+  decl_position.seq:     54
+  attributes:            file-scope attribute#33
+storage_class:           sc_extern
+never_inline:            TRUE
+
+file-scope attribute#35
+kind:                    unrecognized
+position.seq:            54
+
+file-scope attribute#36
+kind:                    unrecognized
+position.seq:            55
+
+file-scope attribute#37
+kind:                    always_inline
+on_primary_declaration:  TRUE
+position.seq:            56
+
+file-scope routine#26
+  name:                  file-scope id-name#19: "tnn"
+  decl_position.seq:     56
+  attributes:            file-scope attribute#35
+storage_class:           sc_unspecified
+always_inline:           TRUE
+
+file-scope attribute#38
+kind:                    noinline
+position.seq:            57
+
+file-scope routine#27
+  name:                  file-scope id-name#20: "tsn"
+  decl_position.seq:     57
+  attributes:            file-scope attribute#38
+storage_class:           sc_extern
+never_inline:            TRUE
+
+file-scope attribute#39
+kind:                    unrecognized
+position.seq:            57
+
+file-scope attribute#40
+kind:                    noinline
+position.seq:            58
+
+file-scope attribute#41
+kind:                    unrecognized
+on_primary_declaration:  TRUE
+position.seq:            59
+
+file-scope routine#28
+  name:                  file-scope id-name#20: "tsn"
+  decl_position.seq:     59
+  attributes:            file-scope attribute#39
+storage_class:           sc_unspecified
+never_inline:            TRUE
+
+file-scope routine#29
+  name:                  file-scope id-name#21: "bar"
+  decl_position.seq:     61
+  attributes:            NULL
+storage_class:           sc_unspecified
+

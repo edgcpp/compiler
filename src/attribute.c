@@ -6093,6 +6093,80 @@ cause linker errors.  GCC in C mode will warn on this while it does not in C++.
 }  /* gnu_accepts_noinline_on_inline_routine */
 
 
+#if GNU_EXTENSIONS_ALLOWED
+
+static void warn_of_inline_attr_conflict(an_attribute_ptr   ap,
+                                         an_attribute_kind  earlier_kind,
+                                         a_routine_ptr      rp)
+/*
+Issue a warning that the attribute ap ("noinline" or "always_inline") on the
+routine rp conflicts with an earlier attribute of the given kind (the other
+one of the two), which is kept.
+*/
+{
+  an_attribute_ptr  earlier_ap = find_attribute(earlier_kind,
+                                                rp->source_corresp.attributes);
+  a_const_char      *earlier_name;
+
+  if (earlier_ap != NULL) {
+    earlier_name = attribute_display_name(earlier_ap);
+  } else if (earlier_kind == ak_noinline) {
+    earlier_name = "noinline";
+  } else {
+    earlier_name = "always_inline";
+  }  /* if */
+  pos_st2_diagnostic(es_warning, ec_attribute_conflict, &ap->position,
+                     earlier_name, ap->name);
+}  /* warn_of_inline_attr_conflict */
+
+
+static void make_attrs_unrecognized(an_attribute_kind  kind,
+                                    a_routine_ptr      rp)
+/*
+Make all the attributes of the given kind of the routine rp unrecognized
+(e.g., when they are dropped in favor of a conflicting attribute).
+*/
+{
+  an_attribute_ptr  ap;
+
+  for (ap = rp->source_corresp.attributes; ap != NULL; ap = ap->next) {
+    if (ap->kind == kind) make_attr_unrecognized(ap);
+  }  /* for */
+}  /* make_attrs_unrecognized */
+
+
+void drop_template_inline_attrs(a_routine_ptr  rp)
+/*
+rp is an instance of a function template that is being declared as an
+explicit specialization for the first time, and its attributes are the ones
+copied from the template.  In GNU mode (but not in Clang mode), drop the
+"always_inline" and "noinline" attributes, which GCC doesn't copy from the
+template to an explicit specialization.
+*/
+{
+  if (gnu_mode && !clang_mode) {
+    rp->always_inline = FALSE;
+    rp->never_inline = FALSE;
+    make_attrs_unrecognized(ak_always_inline, rp);
+    make_attrs_unrecognized(ak_noinline, rp);
+  }  /* if */
+}  /* drop_template_inline_attrs */
+
+
+static a_boolean replaces_earlier_inline_attr(an_attribute_ptr  ap)
+/*
+ap is a "noinline" or "always_inline" attribute being applied to a routine
+that is not "inline", but already has the other one of those two attributes.
+Return TRUE if ap replaces the earlier attributes (otherwise, ap is ignored).
+Clang always keeps "noinline", and GNU keeps the earlier attribute.
+*/
+{
+  return clang_mode && ap->kind == ak_noinline;
+}  /* replaces_earlier_inline_attr */
+
+#endif /* GNU_EXTENSIONS_ALLOWED */
+
+
 static char* apply_noinline_attr(an_attribute_ptr  ap,
                                  char              *entity,
                                  an_il_entry_kind  entity_kind)
@@ -6107,8 +6181,21 @@ and return the entity.
 #if GNU_EXTENSIONS_ALLOWED
     has_always_inline = find_attribute(ak_always_inline,
                                        rp->source_corresp.attributes) != NULL;
-#endif /* GNU_EXTENSIONS_ALLOWED */
+    if (!rp->always_inline || rp->is_inline) {
+      rp->never_inline = TRUE;
+    } else if (replaces_earlier_inline_attr(ap)) {
+      /* Earlier "always_inline" attributes were kept on a routine that is
+         not "inline" (see apply_always_inline_attr), and are now dropped. */
+      rp->always_inline = FALSE;
+      make_attrs_unrecognized(ak_always_inline, rp);
+      rp->never_inline = TRUE;
+    } else {
+      warn_of_inline_attr_conflict(ap, ak_always_inline, rp);
+      make_attr_unrecognized(ap);
+    }  /* if */
+#else /* !GNU_EXTENSIONS_ALLOWED */
     rp->never_inline = TRUE;
+#endif /* GNU_EXTENSIONS_ALLOWED */
     if (rp->is_inline && is_gcc_attribute(ap) &&
         (!rp->source_corresp.is_class_member ||
          rp->defined_outside_of_parent || has_always_inline) &&
@@ -6362,22 +6449,34 @@ to it and return the entity.
 */
 {
   a_routine_ptr  rp = (a_routine_ptr)entity;
+  a_boolean      keep_attribute = TRUE;
 
   check_assertion(entity_kind == iek_routine && gnu_mode);
-  if (!rp->is_inline && gnu_version >= 40700) {
-    /* Later GNU versions give a warning and don't mark the routine as
-       "inline". */
-    if (ap->on_primary_declaration) {
-      /* Only give a warning on the primary declaration. */
-      pos_warning(ec_always_inline_requires_inline, &ap->position);
+  if (rp->is_inline || gnu_version < 40700) {
+    /* Early versions of GNU simply implied "inline" in cases where it
+       wasn't already specified.  (For a routine that is already "inline",
+       this checks for a conflict with a "noinline" attribute.) */
+    set_inline_flag(rp, TRUE);
+  } else if (rp->never_inline && !replaces_earlier_inline_attr(ap)) {
+    if (!clang_mode) {
+      warn_of_inline_attr_conflict(ap, ak_noinline, rp);
     }  /* if */
     make_attr_unrecognized(ap);
+    keep_attribute = FALSE;
   } else {
-    /* Early versions of GNU simply implied "inline" in cases where it
-       wasn't already specified. */
-    set_inline_flag(rp, TRUE);
-    rp->always_inline = TRUE;
+    if (rp->never_inline) {
+      /* Earlier "noinline" attributes are dropped. */
+      rp->never_inline = FALSE;
+      make_attrs_unrecognized(ak_noinline, rp);
+    }  /* if */
+    if (!clang_mode && ap->on_primary_declaration) {
+      /* Later GNU versions don't mark the routine as "inline", and give a
+         warning, but they still inline calls of it (as does Clang, without
+         a warning).  Only give the warning on the primary declaration. */
+      pos_warning(ec_always_inline_requires_inline, &ap->position);
+    }  /* if */
   }  /* if */
+  if (keep_attribute) rp->always_inline = TRUE;
   return entity;
 }  /* apply_always_inline_attr */
 

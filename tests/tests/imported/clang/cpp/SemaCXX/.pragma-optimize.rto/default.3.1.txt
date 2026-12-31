@@ -3,10 +3,6 @@ fe_only -DTEST_NUMBER=3 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
   #pragma clang optimize off
           ^
 
-"SemaCXX/pragma-optimize.cpp", line 55: warning: the "always_inline" attribute is ignored on non-inline functions
-  int __attribute__((always_inline)) baz(int z) {
-                     ^
-
 "SemaCXX/pragma-optimize.cpp", line 62: warning: unknown attribute "minsize"
   int __attribute__((minsize)) bax(int z) {
                      ^
