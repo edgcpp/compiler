@@ -4909,6 +4909,8 @@ extern void pop_input_stack(void);
 
 extern void pop_cloned_input_stack_entry(void);
 
+extern a_const_char *file_name_below_cloned_input_stack_entry(void);
+
 extern void ensure_min_curr_source_line_length(sizeof_t  min_len);
 
 extern a_boolean processing_primary_source_file(void);

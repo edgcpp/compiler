@@ -8772,6 +8772,18 @@ tree structure of #line directives.
 }  /* pop_cloned_input_stack_entry */
 
 
+a_const_char *file_name_below_cloned_input_stack_entry(void)
+/*
+Return the file name of the input stack entry below the top element, which
+must have been added by push_cloned_input_stack_entry.
+*/
+{
+  check_assertion(curr_ise != NULL && curr_ise->cloned_for_line_directive &&
+                  depth_input_stack > 0);
+  return input_stack[depth_input_stack - 1].file_name;
+}  /* file_name_below_cloned_input_stack_entry */
+
+
 static void expand_curr_source_line(void)
 /*
 We have run into a source line that won't fit in curr_source_line;
