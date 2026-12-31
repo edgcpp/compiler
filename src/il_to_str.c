@@ -8655,9 +8655,12 @@ is properly maintained.  Do the output as indicated by octl.
 
 STATIC_THREAD uintptr_t
                 unique_id_counter;
-                        /* A ticket counter used by
-                           generate_unique_id_for_temporary to generate stable
-                           unique identifiers for a given pointer. */
+                        /* The counter for file-scope temporary names. */
+
+STATIC_THREAD uintptr_t
+                local_unique_id_counter;
+                        /* The counter for local temporary names, saved and
+                           restored across nested naming regions. */
 
 namespace {
 
@@ -8690,23 +8693,119 @@ golden-ratio constant scaled to the width of uintptr_t (simply truncating the
 
 using a_ptr_unique_id_map = Ptr_map<a_temporary_key, uintptr_t,
                                     General_allocator>;
-                        /* The type of ptr_to_unique_id used to map an
-                           arbitrary pointer to a unique identifier from the
-                           unique_id_counter. */
+                        /* A map from an IL pointer to a temporary ID. */
 
 STATIC_THREAD a_ptr_unique_id_map
                 *ptr_to_unique_id;
-                        /* A map of a given pointer to its unique identifiers
-                           from the unique_id_counter used by
-                           generate_unique_id_for_temporary. */
+                        /* The map for file-scope temporaries, retained for
+                           the entire generated file. */
+
+/*
+The naming state for one active function memory region.  The map is allocated
+separately so that relocating the stack does not copy the map object.
+*/
+struct a_temporary_naming_region {
+  a_memory_region_number
+                region;
+                        /* The memory region that owns these temporaries. */
+  a_ptr_unique_id_map
+                *map;
+                        /* The temporary names assigned in this region. */
+  uintptr_t     saved_counter;
+                        /* The local counter to restore when popping. */
+};  /* a_temporary_naming_region */
+
+namespace detail {
+
+template<>
+struct Is_trivially_copyable_edg_impl<a_temporary_naming_region> :
+                                               Integral_constant<bool, true> {
+};  /* Is_trivially_copyable_edg_impl */
+
+template<>
+struct Is_trivially_destructible_edg_impl<a_temporary_naming_region> :
+                                               Integral_constant<bool, true> {
+};  /* Is_trivially_destructible_edg_impl */
+
+}  /* namespace detail */
+
+
+using a_temporary_naming_region_stack =
+                    Dyn_array<a_temporary_naming_region, General_allocator>;
+                        /* The type of temporary_naming_regions: a stack of
+                           memory regions and their naming state. */
+
+STATIC_THREAD a_temporary_naming_region_stack
+                *temporary_naming_regions;
+                        /* The memory regions of the functions whose
+                           definitions are being generated, innermost last
+                           (maintained by push_temporary_naming_region and
+                           pop_temporary_naming_region).  A temporary name
+                           may be given to an IL entry in one of these
+                           regions or in the file scope region. */
+
+
+void push_temporary_naming_region(a_memory_region_number region)
+/*
+Note that the definition of a function in the indicated memory region is
+being generated.
+*/
+{
+  a_ptr_unique_id_map *map = alloc_general_of_type(a_ptr_unique_id_map);
+
+  construct(map, /*mask_width=*/4u);
+  temporary_naming_regions->push_back(
+                                    {region, map, local_unique_id_counter});
+}  /* push_temporary_naming_region */
+
+
+void pop_temporary_naming_region()
+/*
+Note that the generation of the definition noted by the matching
+push_temporary_naming_region is complete.
+*/
+{
+  check_assertion(!temporary_naming_regions->is_empty());
+  auto &entry = temporary_naming_regions->back_elem();
+
+  local_unique_id_counter = entry.saved_counter;
+  destroy(entry.map);
+  free_general(entry.map, sizeof(a_ptr_unique_id_map));
+  temporary_naming_regions->pop_back();
+}  /* pop_temporary_naming_region */
+
+
+static a_boolean temporary_is_in_naming_region(void *ptr)
+/*
+Return TRUE if the IL entry at ptr may be given a temporary name now: A
+file-scope entry must be in the file scope memory region, and any other entry
+must be in the memory region of a function whose definition is being
+generated.
+*/
+{
+  a_boolean result = FALSE;
+
+  if (in_file_scope(ptr)) {
+    result = is_in_memory_region((char*)ptr, 1, file_scope_region_number);
+  } else {
+    size_t i;
+
+    for (i = temporary_naming_regions->length(); i > 0 && !result; --i) {
+      tally_expensive_op(1);
+      result = is_in_memory_region((char*)ptr, 1,
+                                   (*temporary_naming_regions)[i-1].region);
+    }  /* for */
+  }  /* if */
+  return result;
+}  /* temporary_is_in_naming_region */
 
 
 static uintptr_t generate_unique_id_for_temporary(void *ptr)
 /*
-Return an identifier unique to the current generated file for the given IL
-pointer.  Identifiers are assigned in order of first use, so (unlike the IL
-pointer itself) they do not depend on where the IL happens to be allocated,
-and the generated output is reproducible from run to run.
+Return an identifier for the given IL pointer, unique within its naming scope.
+File-scope identifiers last for the entire generated file.  Local identifiers
+last until their owning region is popped.  Search active regions
+before assigning a new name, and assign it in the region that owns the entry.
 */
 {
   uintptr_t result;
@@ -8716,10 +8815,41 @@ and the generated output is reproducible from run to run.
   } else {
     a_temporary_key key = (a_temporary_key)(uintptr_t)ptr;
 
-    result = ptr_to_unique_id->get(key);
-    if (result == 0) {
-      result = ++unique_id_counter;
-      ptr_to_unique_id->map(key, result);
+    if (expensive_checking(eck_temporary_naming_region)) {
+      check_assertion(temporary_is_in_naming_region(ptr));
+    }  /* if */
+    if (in_file_scope(ptr)) {
+      result = ptr_to_unique_id->get(key);
+      if (result == 0) {
+        result = ++unique_id_counter;
+        ptr_to_unique_id->map(key, result);
+      }  /* if */
+    } else {
+      size_t depth = temporary_naming_regions->length();
+
+      result = 0;
+      for (size_t i = depth; i > 0 && result == 0; --i) {
+        result = (*temporary_naming_regions)[i-1].map->get(key);
+      }  /* for */
+      if (result == 0) {
+        size_t owner = depth;
+
+        for (size_t i = depth; i > 0; --i) {
+          if (is_in_memory_region((char*)ptr, 1,
+                                  (*temporary_naming_regions)[i-1].region)) {
+            owner = i-1;
+            break;
+          }  /* if */
+        }  /* for */
+        check_assertion(owner < depth);
+        result = ++local_unique_id_counter;
+        (*temporary_naming_regions)[owner].map->map(key, result);
+        /* An enclosing region's new name must survive all inner pops.
+           Reserve its ID in each intervening saved counter as well. */
+        for (size_t i = owner+1; i < depth; ++i) {
+          (*temporary_naming_regions)[i].saved_counter = result;
+        }  /* for */
+      }  /* if */
     }  /* if */
   }  /* if */
   return result;
@@ -8731,7 +8861,9 @@ a_temp_var_name_buffer form_temporary_name_for_back_end(void *ptr)
 Return a temporary name generated for the given IL pointer.
 */
 {
-  a_temp_var_name_buffer result("__T", generate_unique_id_for_temporary(ptr));
+  a_temp_var_name_buffer result(ptr != NULL && in_file_scope(ptr) ?
+                                 "__TF" : "__T",
+                               generate_unique_id_for_temporary(ptr));
   return result;
 }  /* form_temporary_name_for_back_end */
 
@@ -8743,6 +8875,7 @@ are initializations that must be redone for each generated file.
 */
 {
   unique_id_counter = 0;
+  local_unique_id_counter = 0;
   if (ptr_to_unique_id == NULL) {
     ptr_to_unique_id = alloc_general_of_type(a_ptr_unique_id_map);
     construct(ptr_to_unique_id, /*mask_width=*/10u);
@@ -8750,6 +8883,13 @@ are initializations that must be redone for each generated file.
     /* Reuse the map from the previous generated file rather than leaving it
        allocated until general memory is released. */
     ptr_to_unique_id->clear();
+  }  /* if */
+  if (temporary_naming_regions == NULL) {
+    temporary_naming_regions =
+                        alloc_general_of_type(a_temporary_naming_region_stack);
+    construct(temporary_naming_regions);
+  } else {
+    check_assertion(temporary_naming_regions->is_empty());
   }  /* if */
 }  /* il_to_str_back_end_file_init */
 
@@ -8767,6 +8907,7 @@ One-time initialization for il_to_str static variables.
 #endif /* BACK_END_IS_CP_GEN_BE */
 #if BACK_END_IS_C_GEN_BE || BACK_END_IS_CP_GEN_BE
   ptr_to_unique_id = NULL;
+  temporary_naming_regions = NULL;
 #endif /* BACK_END_IS_C_GEN_BE || BACK_END_IS_CP_GEN_BE */
 #if BACK_END_IS_C_GEN_BE
 #if LONG_DOUBLE_AS_DOUBLE_IN_GENERATED_C

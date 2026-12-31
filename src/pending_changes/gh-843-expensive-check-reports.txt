@@ -6,3 +6,9 @@ Expensive checks can now be disabled individually in DEBUG builds with
 --set_flag controls.  When DEBUG and EXPENSIVE_CHECKING are enabled, checks
 that exceed configured operation-count and ratio limits are reported at
 compilation exit with the option needed to disable them.
+
+Region membership validation for temporary names and freed front-end
+allocations uses the named checks temporary_naming_region and
+front_end_allocation.  Both checks count the memory blocks visited.
+Disabling temporary-name validation preserves the region lookups required
+to assign names.

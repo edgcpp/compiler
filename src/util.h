@@ -2739,6 +2739,35 @@ first one.
 }  /* max_val */
 
 
+template<typename an_Integer>
+INLINE an_Integer round_down_to_alignment(an_Integer value,
+                                          an_Integer alignment)
+/*
+Return value rounded down to a multiple of alignment, a power of two, by
+clearing the low bits.  For example, with an alignment of 0x1000 (a mask of
+~0xFFF), 0x5000 through 0x5FFF become 0x5000.
+*/
+{
+  check_assertion(alignment > 0 && (alignment & (alignment - 1)) == 0);
+  return (an_Integer)(value & ~(alignment - 1));
+}  /* round_down_to_alignment */
+
+
+template<typename an_Integer>
+INLINE an_Integer round_up_to_alignment(an_Integer value,
+                                        an_Integer alignment)
+/*
+Return value rounded up to a multiple of alignment, a power of two.  For
+example, with an alignment of 0x1000, adding 0xFFF takes 0x5000 to 0x5FFF,
+which rounds down to 0x5000, and 0x5001 through 0x5FFF to 0x6000 through
+0x6FFE, which round down to 0x6000.
+*/
+{
+  return round_down_to_alignment((an_Integer)(value + alignment - 1),
+                                 alignment);
+}  /* round_up_to_alignment */
+
+
 template<typename an_Object>
 INLINE an_Object& min_ref(an_Object &x,
                           an_Object &y)
@@ -3266,8 +3295,8 @@ INLINE an_Object* align_to_cache_line(an_Object *p)
 Return p minimally advanced to be aligned to a cache line.
 */
 {
-  return (an_Object*)
-             (((uintptr_t)p+CACHE_LINE_SIZE-1) & (uintptr_t)-CACHE_LINE_SIZE);
+  return (an_Object*)round_up_to_alignment((uintptr_t)p,
+                                           (uintptr_t)CACHE_LINE_SIZE);
 }  /* align_to_cache_line */
 
 
