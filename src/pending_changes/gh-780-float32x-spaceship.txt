@@ -1,0 +1,13 @@
+[GH #780]
+Internal error lowering <=> on _Float32x or _Float64x operands
+
+Lowering a three-way comparison of _Float32x or _Float64x operands (in GNU
+mode) caused an internal error ("assertion failed ... in make_isnan_call")
+when the test for NaN operands was generated.  For example:
+
+  #include <compare>
+  auto f(_Float32x a, _Float32x b) { return a <=> b; }
+
+These types have the formats of double and long double, and their NaN tests
+now use the routines for those types.  This was a regression in version 7.0,
+introduced by the change for EDGcpfe/28822.
