@@ -16692,12 +16692,12 @@ created and activated for the current scope.
                            using_pos, /*compiler_generated=*/FALSE,
                            /*inline_namespace=*/FALSE, attributes);
       if (scope_stack_top().exporting_decl) {
+        /* An exported using-directive need not nominate a namespace with
+           any members (P2615R1). */
         a_boolean non_empty = FALSE, has_internal_linkage = FALSE;
         (void)namespace_is_exportable(sym->variant.namespace_info.ptr,
                                       &non_empty, &has_internal_linkage);
-        if (!non_empty) {
-          pos_error(ec_export_must_introduce_name, using_pos);
-        } else if (has_internal_linkage) {
+        if (has_internal_linkage) {
           pos_error(ec_export_internal_linkage, using_pos);
         }  /* if */
       }  /* if */
@@ -20690,11 +20690,10 @@ An export declaration can take the following forms:
       pos_diagnostic(severity, ec_export_only_in_modules, &export_pos);
     }  /* if */
     if (entered_export_block) {
-      a_decl_sequence_number old_decl_seq_counter = decl_seq_counter;
       a_source_position      lbrace_pos = pos_curr_token;
-      a_diag_count_snapshot  counter_snapshot;
 
-      /* Advance past the "{". */
+      /* Advance past the "{".  An export block need not declare anything
+         (P2615R1). */
       add_stop_token(tok_rbrace);
       (void)get_token();
       while (curr_token != tok_rbrace && curr_token != tok_end_of_source) {
@@ -20709,13 +20708,6 @@ An export declaration can take the following forms:
       remove_stop_token(tok_rbrace);
       (void)required_token(tok_rbrace, ec_exp_rbrace, ec_matching_lbrace,
                            &lbrace_pos);
-      /* If no declarations were introduced and no errors were introduced:
-         emit a diagnostic for the empty export block. */
-      if (decl_seq_counter == old_decl_seq_counter &&
-          (counter_snapshot.captured_total_state.all_error_types() ==
-           diagnostic_counters.total.all_error_types())) {
-        pos_error(ec_export_must_introduce_name, &export_pos);
-      }  /* if */
       scope_stack_top().in_export_block = saved_in_export_block;
     } else {
       init_decl_parse_state(&dps);
@@ -21406,9 +21398,6 @@ processing should proceed after the call.
   }  /* if */
   if (curr_token == tok_static_assert) {
     end_potential_abbr_func_templ_caching(state);
-    if (scope_stack_top().exporting_decl) {
-      pos_error(ec_export_must_introduce_name, &pos_curr_token);
-    }  /* if */
     static_assert_declaration(/*leave_semicolon=*/TRUE);
     state->decl_okay_in_constexpr_body = TRUE;
     end_of_decl_action = eoda_check_semicolon;
@@ -21570,11 +21559,7 @@ processing should proceed after the call.
       /* C++11 allows empty declarations. */
       cannot_bind_to_curr_construct();
       attach_decl_attributes(state, /*primary_decl=*/FALSE);
-      if (scope_stack_top().exporting_decl) {
-        pos_error(ec_export_must_introduce_name, &pos_curr_token);
-      } else {
-        state->is_empty_decl = TRUE;
-      }  /* if */
+      state->is_empty_decl = TRUE;
       end_of_decl_action = eoda_check_semicolon;
     } else if (check_for_overload_anachronism()) {
       /* We check for and discard declarations of the form "overload f;" --
