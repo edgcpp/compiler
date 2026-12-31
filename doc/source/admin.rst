@@ -632,6 +632,11 @@ The following routines are used to open files in various ways:
 * | ``open_output_file``
 * | ``reopen_error_output_file``
 
+The macro ``getc_source`` reads the next character from a source file,
+converting UTF-16 to UTF-8 as needed.  ``decode_utf16_char`` decodes one UTF-16
+character; it is also used to convert UTF-16 source files to UTF-8 a block at
+a time when they are read in blocks (see ``READ_SOURCE_FILES_IN_BLOCKS``).
+
 ``delete_file`` is used to delete files (specifically, files that were
 partially generated and are to be canceled because of detection of an
 error).
