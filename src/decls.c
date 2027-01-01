@@ -10901,6 +10901,28 @@ skip_overloading:;
 }  /* decl_routine */
 
 
+static void copy_param_qualifiers_from_definition(a_type_ptr  def_type,
+                                                  a_type_ptr  rout_type)
+/*
+def_type is the type of the definition of a function template or a member
+function of a class template, and rout_type is the type recorded for its
+prototype instantiation, which may come from an earlier declaration.  Replace
+the top-level qualifiers recorded for the parameters of rout_type by those of
+the definition.  If rout_type is a typedef, leave it alone: Other functions can
+be declared with the same typedef.
+*/
+{
+  if (rout_type->kind != (a_type_kind)tk_typeref) {
+    a_param_type_ptr  def_ptp = function_type_params(skip_typerefs(def_type));
+    a_param_type_ptr  ptp = function_type_params(rout_type);
+    for (; ptp != NULL && def_ptp != NULL;
+         ptp = ptp->next, def_ptp = def_ptp->next) {
+      ptp->qualifiers = def_ptp->qualifiers;
+    }  /* for */
+  }  /* if */
+}  /* copy_param_qualifiers_from_definition */
+
+
 void decl_function_template(a_symbol_locator            *locator,
                             a_func_info_block           *func_info,
                             a_symbol_ptr                *symbol_ptr,
@@ -11101,6 +11123,14 @@ definition of a member function of a class template.
         reconcile_routine_types(tssp->variant.function.routine, type_ptr,
                                 /*preserve_rout_type=*/TRUE,
                                 /*preserve_type_ptr=*/FALSE, dps);
+        if (func_info->is_definition) {
+          /* The type of the declaration in the class was preserved, but the
+             qualifiers on the parameters should be those of the
+             definition. */
+          copy_param_qualifiers_from_definition(
+                                       type_ptr,
+                                       tssp->variant.function.routine->type);
+        }  /* if */
         /* Merge the default template argument information. */
         if (symbol_is(sym, sk_function_template)) {
           (void)reconcile_template_param_lists(
@@ -11400,11 +11430,7 @@ definition of a member function of a class template.
            avoid difficulties scanning return types).  However, the qualifiers
            on the parameters should be those of the definition.  That is
            ensured here for the prototype instantiation. */
-        a_param_type_ptr  def_ptp = function_type_params(type_ptr);
-        ptp = function_type_params(skip_typerefs(rout_ptr->type));
-        for (; ptp != NULL; ptp = ptp->next, def_ptp = def_ptp->next) {
-          ptp->qualifiers = def_ptp->qualifiers;
-        }  /* for */
+        copy_param_qualifiers_from_definition(type_ptr, rout_ptr->type);
       }  /* if */
       /* If appropriate, clear the is_invisible flag in the symbol and
          in the symbol representing its overload set. */

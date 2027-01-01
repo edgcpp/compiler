@@ -1,0 +1,13 @@
+eccp -DTEST_NUMBER=3 --diag_warning=nonstd_default_arg Test_name.c
+"Test_name.c", line 6: warning: specifying a default argument on this declaration is nonstandard
+  typedef int F(int = 1);
+                    ^
+
+"Test_name.c", line 14: warning: specifying a default argument on this declaration is nonstandard
+    typedef int G(T = T(3));
+                    ^
+
+"Test_name.c", line 19: warning: specifying a default argument on this declaration is nonstandard
+    typedef int H(int = 5);
+                      ^
+

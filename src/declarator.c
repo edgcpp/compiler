@@ -3079,6 +3079,33 @@ with a prototype.
 }  /* diag_unprototyped_func_declarator */
 
 
+void remove_declared_param_cv_qualifiers(a_param_id_ptr    pip,
+                                         a_param_type_ptr  ptp)
+/*
+pip and ptp are the param-id and param-type lists of a function declarator.
+Remove from the param-type entries the top-level cv-qualifiers that were
+written in the declarator itself.  Qualifiers that come from the type of the
+parameter (e.g., from the substitution of "int const" for a template parameter
+T) are preserved.
+*/
+{
+  for (; ptp != NULL; ptp = ptp->next) {
+    while (pip != NULL && pip->param_num < ptp->param_num) {
+      pip = pip->next;
+    }  /* while */
+    if (pip != NULL && pip->param_num == ptp->param_num) {
+      copy_qualifiers((~pip->eff_top_level_cv_quals & ptp->qualifiers),
+                      ptp->qualifiers);
+      if (pip->next != NULL && pip->next->param_num == pip->param_num) {
+        /* The elements of a parameter pack have the same parameter number,
+           but their qualifiers can differ. */
+        pip = pip->next;
+      }  /* if */
+    }  /* if */
+  }  /* for */
+}  /* remove_declared_param_cv_qualifiers */
+
+
 void function_declarator(a_decl_parse_state  *state,
                          a_decl_flag_set     di_flags,
                          a_type_ptr          *new_type_ptr,
@@ -4578,17 +4605,8 @@ done:
        be preserved.  This adjustment has to happen after trailing return
        types and exception-specifications are scanned, because in those
        contexts the cv-qualifiers do apply. */
-    a_param_id_ptr    pip = func_info->param_id_list;
-    a_param_type_ptr  ptp = extra_info->param_type_list;
-    for (; ptp != NULL; ptp = ptp->next) {
-      while (pip != NULL && pip->param_num < ptp->param_num) {
-        pip = pip->next;
-      }  /* while */
-      if (pip != NULL && pip->param_num == ptp->param_num) {
-        copy_qualifiers((~pip->eff_top_level_cv_quals & ptp->qualifiers),
-                        ptp->qualifiers);
-      }  /* if */
-    }  /* for */
+    remove_declared_param_cv_qualifiers(func_info->param_id_list,
+                                        extra_info->param_type_list);
   }  /* if */
   copy_source_position(start_pos, error_position);
   state->function_declarator_seen = TRUE;
