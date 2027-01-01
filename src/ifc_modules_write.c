@@ -2288,7 +2288,23 @@ state.  Return the declaration index of the variable declaration.
   if (vp->is_thread_local) {
     traits = traits | ifc_otb_thread_local;
   }  /* if */
-  /* FIXME: Set specifiers. */
+  /* Set the specifiers.  A variable with C language linkage gets the C
+     specifier.  The reader emits the declaration with an extern "C"
+     specification (see cache_linkage_specification in ifc_modules_read.c),
+     which preserves the C-mangled name of the variable for importing
+     translation units. */
+  an_ifc_basic_specifiers_bitfield_query
+                specifiers = (an_ifc_basic_specifiers_bitfield_query)0;
+
+  if (vp->source_corresp.name_linkage == nlk_external) {
+    specifiers = specifiers | ifc_bsb_c;
+  }  /* if */
+  an_ifc_basic_specifiers_bitfield_storage
+                ifc_raw_specifiers = to_bitmask(var_decl.get_file(),
+                                                specifiers);
+  an_ifc_basic_specifiers_bitfield
+                ifc_specifiers(var_decl.get_file(), ifc_raw_specifiers);
+  set_ifc_specifiers(&var_decl, ifc_specifiers);
 
   /* Set the access specifier. */
   set_ifc_access(&var_decl, ifc_as_none);
@@ -3283,12 +3299,12 @@ for the pointer type.
 
   if (type->variant.pointer.is_reference) {
     if (type->variant.pointer.is_rvalue_reference) {
-      an_ifc_type_lvalue_reference ref_type;
+      an_ifc_type_rvalue_reference ref_type;
 
       result = this->map_new_type(type, &ref_type);
       set_ifc_referee(&ref_type, ifc_pointee_type);
     } else {
-      an_ifc_type_rvalue_reference ref_type;
+      an_ifc_type_lvalue_reference ref_type;
 
       result = this->map_new_type(type, &ref_type);
       set_ifc_referee(&ref_type, ifc_pointee_type);

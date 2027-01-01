@@ -21720,10 +21720,13 @@ about what to cache.
   /* Cache all variable declarations explicitly marked with external linkage
      with the extern specifier.  Additionally, for lazy loading purposes if a
      variable is in namespace scope and it's lazily loadable, cache the extern
-     specifier. */
-  if (test_bitmask<ifc_bsb_external>(specifiers) ||
-      (is_namespace_scope(get_ifc_home_scope(decl)) &&
-       var_init_can_be_deferred(decl, cinfo))) {
+     specifier.  A declaration with a linkage specification (e.g., "extern
+     \"C\"") gets neither, since an extern specifier is redundant there and
+     "extern \"C\" extern int x = ...;" is not accepted. */
+  if (!test_bitmask<ifc_bsb_c>(specifiers) &&
+      (test_bitmask<ifc_bsb_external>(specifiers) ||
+       (is_namespace_scope(get_ifc_home_scope(decl)) &&
+        var_init_can_be_deferred(decl, cinfo)))) {
     cache_token(cache, tok_extern);
   }  /* if */
 }  /* cache_var_storage_class_specifier */
@@ -27192,6 +27195,7 @@ about what to cache.
 
         construct_node_prechecked(&variable_decl, decl);
         cache_attrs(cache, decl);
+        cache_linkage_specification(cache, variable_decl);
         cache_var_alignment(cache, variable_decl);
         if (is_class_scope(get_ifc_home_scope(decl))) {
           cache_token(cache, tok_static);

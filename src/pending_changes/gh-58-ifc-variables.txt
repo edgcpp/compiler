@@ -28,5 +28,13 @@ exported const variable of integral or enumeration type with a constant
 initializer, can be needed by an importing translation unit in a constant
 expression, an error is issued when the initializer of such a variable cannot
 be written.  Array and pointer-to-member variable types and the thread_local
-property of an exported variable are now also written.  Variable templates
-and static data members are not yet covered by this change.
+property of an exported variable are now also written.  Reference variables
+keep their reference kind, and variables with C language linkage keep their
+mangled name, in importing translation units.  A name mentioned in a written
+initializer binds by lookup when the importing translation unit replays the
+initializer, so it can refer to a different declaration than in the interface
+unit.  For example, if a namespace declares a same-named variable after the
+referring variable, the initializer names the later variable when imported.
+Replay of imported function bodies (which predates this change) behaves the
+same way.  Variable templates and static data members are not yet covered by
+this change.
