@@ -5006,6 +5006,7 @@ IL prefix is accessed).
   a_constant_ptr addressed_con;
 
   if (!visited_yet(constant) && !ignore_constant_in_back_end(constant)) {
+    a_variable_ptr saved_assoc_var = constant->assoc_var;
     mark_as_visited(constant);
     lower_source_correspondence(&constant->source_corresp);
     if (constant->type != NULL) lower_os_type(constant->type);
@@ -5107,15 +5108,19 @@ IL prefix is accessed).
           case abk_temporary:
             { /* Re-write an abk_temporary with the address of a static
                  temporary that is created. */
-              a_boolean const_okay = FALSE;
+              a_boolean const_okay = FALSE, is_mutable_temp;
               a_type_ptr ptd_to_type;
               addressed_con = constant->variant.address.variant.constant;
               check_assertion(addressed_con->kind !=
                                               (a_constant_repr_kind)ck_string);
+              /* A temporary of a non-const type can be modified through other
+                 references to it, even if this address is a pointer to
+                 const.  (Check before lowering, which can change the type.) */
+              is_mutable_temp = !is_const_qualified_type(addressed_con->type);
               lower_os_constant(addressed_con);
               check_assertion(is_ptr_or_ref_type(constant->type));
               ptd_to_type = type_pointed_to(constant->type);
-              if (is_const_qualified_type(ptd_to_type) &&
+              if (!is_mutable_temp && is_const_qualified_type(ptd_to_type) &&
                   !(is_class_struct_union_type(ptd_to_type) &&
                     skip_typerefs(ptd_to_type)->
                               variant.class_struct_union.any_mutable_member)) {
@@ -5221,6 +5226,11 @@ IL prefix is accessed).
       default:
         unexpected_condition_str("lower_constant: bad kind");
     }  /* switch */
+    if (saved_assoc_var != NULL) {
+      /* A file-scope constant can get an associated variable while a function
+         that refers to it is lowered, before the constant is lowered. */
+      constant->assoc_var = saved_assoc_var;
+    }  /* if */
   }  /* if */
 }  /* lower_constant */
 

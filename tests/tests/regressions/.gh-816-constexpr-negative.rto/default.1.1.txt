@@ -1,0 +1,98 @@
+fe_only -DTEST_NUMBER=1 --c++11 Test_name.c
+"Test_name.c", line 17: error: expression must have a constant value
+  constexpr int v1 = r1;                    // Error.
+                     ^
+"Test_name.c", line 17: note: attempt to access run-time storage
+  constexpr int v1 = r1;                    // Error.
+                     ^
+
+"Test_name.c", line 18: error: expression must have a constant value
+  constexpr int v2 = *p;                    // Error.
+                     ^
+"Test_name.c", line 18: note: attempt to access run-time storage
+  constexpr int v2 = *p;                    // Error.
+                     ^
+
+"Test_name.c", line 19: error: expression must have a constant value
+  constexpr int v3 = cr;                    // Error.
+                     ^
+"Test_name.c", line 19: note: attempt to access run-time storage
+  constexpr int v3 = cr;                    // Error.
+                     ^
+
+"Test_name.c", line 20: error: expression must have a constant value
+  constexpr int v4 = cs.a[1];               // Error.
+                     ^
+"Test_name.c", line 20: note: attempt to access run-time storage
+  constexpr int v4 = cs.a[1];               // Error.
+                         ^
+
+"Test_name.c", line 21: error: expression must have a constant value
+  constexpr S v5 = cs;                      // Error.
+                   ^
+"Test_name.c", line 21: note: attempt to access run-time storage
+  constexpr S v5 = cs;                      // Error.
+                   ^
+
+"Test_name.c", line 22: error: expression must have a constant value
+  static_assert(*p == 42, "");              // Error.
+                ^
+"Test_name.c", line 22: note: attempt to access run-time storage
+  static_assert(*p == 42, "");              // Error.
+                ^
+
+"Test_name.c", line 24: error: expression must have a constant value
+  constexpr int v6 = read_r1();             // Error.
+                     ^
+"Test_name.c", line 23: note: attempt to access run-time storage
+  constexpr int read_r1() { return *p; }
+                                   ^
+
+"Test_name.c", line 26: error: static assertion failed with ""
+  static_assert(&r1 == &r2, "");            // Error.
+  ^
+
+"Test_name.c", line 27: error: static assertion failed with ""
+  static_assert(p != &r1, "");              // Error.
+  ^
+
+"Test_name.c", line 31: error: expression must have a constant value
+    constexpr int v7 = lr;                  // Error.
+                       ^
+"Test_name.c", line 31: note: attempt to access run-time storage
+    constexpr int v7 = lr;                  // Error.
+                       ^
+
+"Test_name.c", line 32: error: static assertion failed with ""
+    static_assert(&lr == &r1, "");          // Error.
+    ^
+
+"Test_name.c", line 31: warning: variable "v7" was declared but never referenced
+    constexpr int v7 = lr;                  // Error.
+                  ^
+
+"Test_name.c", line 17: warning: variable "v1" was declared but never referenced
+  constexpr int v1 = r1;                    // Error.
+                ^
+
+"Test_name.c", line 18: warning: variable "v2" was declared but never referenced
+  constexpr int v2 = *p;                    // Error.
+                ^
+
+"Test_name.c", line 19: warning: variable "v3" was declared but never referenced
+  constexpr int v3 = cr;                    // Error.
+                ^
+
+"Test_name.c", line 20: warning: variable "v4" was declared but never referenced
+  constexpr int v4 = cs.a[1];               // Error.
+                ^
+
+"Test_name.c", line 21: warning: variable "v5" was declared but never referenced
+  constexpr S v5 = cs;                      // Error.
+              ^
+
+"Test_name.c", line 24: warning: variable "v6" was declared but never referenced
+  constexpr int v6 = read_r1();             // Error.
+                ^
+
+11 errors detected in the compilation of "Test_name.c".

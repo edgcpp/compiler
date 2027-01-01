@@ -1,0 +1,19 @@
+[GH #816]
+Addresses of lifetime-extended temporaries with static storage duration
+
+When a reference with static storage duration was bound to a temporary, a
+constant that took the address of that temporary could designate a separate
+copy of it.  Reading through such an address produced the initial value,
+writing through it did not modify the original temporary, and comparing it to
+another address of the temporary produced the wrong result, both at run time
+and in constant expressions.  If the temporary contained its own address, the
+front end could abort.  All such addresses now designate the same object.
+For example, with --c++11:
+
+  int &&r = 42;
+  const int *p = &r;
+  static_assert(&r == &r, "");  // Was an error.
+  int main() {
+    r = 5;
+    return *p != 5;             // Returned 1; now returns 0.
+  }

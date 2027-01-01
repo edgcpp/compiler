@@ -6881,8 +6881,16 @@ copy_constant_full should be called to start a copy.
                                          (an_address_base_kind)abk_temporary) {
       a_constant_ptr old_constant_pointed_to =
                                 old_constant->variant.address.variant.constant;
-      if (force_copy ||
-          old_constant_pointed_to->part_of_constexpr_master_expr ||
+      a_boolean      force_ptd_to_copy =
+                      (force_copy ||
+                       old_constant_pointed_to->part_of_constexpr_master_expr);
+      if (address_base_is(new_constant, abk_temporary) &&
+          !is_const_qualified_type(old_constant_pointed_to->type)) {
+        /* The pointed-to constant identifies a mutable temporary, so a copy
+           of it would represent a different object. */
+        force_ptd_to_copy = FALSE;
+      }  /* if */
+      if (force_ptd_to_copy ||
           (!in_file_scope(old_constant_pointed_to) &&
            (curr_il_region_number == file_scope_region_number ||
             copying_from_one_func_to_another))) {

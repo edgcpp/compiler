@@ -35896,15 +35896,25 @@ static a_boolean alloc_const_for_object(an_interpreter_state  *ips,
                                         a_constexpr_address   *cap,
                                         a_constant_ptr        *result)
 /*
-Allocate a new constant in the current memory region for the interpreter object
-pointed to by cap, for the interpreter state ips.  *result is updated to point
-to the allocated constant.  Return TRUE when the allocation operation is
-successful, FALSE otherwise.
+Allocate a new constant for the interpreter object pointed to by cap, for the
+interpreter state ips.  *result is updated to point to the allocated constant.
+Use the current memory region, except for a temporary with static storage
+duration, which needs a single constant in the file scope memory region.
+Return TRUE when the allocation operation is successful, FALSE otherwise.
 */
 {
-  a_boolean       success = TRUE;
-  a_constant_ptr  cp;
+  a_boolean               success = TRUE;
+  a_constant_ptr          cp;
+  a_memory_region_number  region_to_switch_back_to = NULL_region_number;
 
+  if (ips->static_lifetime_init && (cap->flags & CA_LIFETIME_EXTENDED) &&
+      curr_il_region_number != file_scope_region_number) {
+    /* The temporary of a local static variable.  A constant in the function
+       scope memory region would be copied when it is referred to from the file
+       scope or from another function, and each copy represents a different
+       temporary. */
+    switch_to_file_scope_region(&region_to_switch_back_to);
+  }  /* if */
   /* Set up a reverse mapping, so other address constants into this object can
      use the same constant entry (see the case in
      copy_interpreter_object_to_constant where tk_pointer's mptr variable
@@ -35924,6 +35934,9 @@ successful, FALSE otherwise.
       success = FALSE;
     }  /* if */
   }
+  if (region_to_switch_back_to != NULL_region_number) {
+    switch_back_to_original_region(region_to_switch_back_to);
+  }  /* if */
   return success;
 }  /* alloc_const_for_object */
 
@@ -36240,6 +36253,14 @@ diagnostic in *ips.
                   cp->variant.string.sequence_number = 0;
 #endif /* DO_IL_LOWERING && ASSIGN_STRING_LITERAL_SEQUENCE_NUMBERS */
                 }  /* if */
+              }  /* if */
+              if (curr_il_region_number == file_scope_region_number &&
+                  !in_file_scope(cp)) {
+                /* The address is part of a temporary allocated in the file
+                   scope memory region (see alloc_const_for_object), which
+                   cannot refer to a string in a function scope memory
+                   region. */
+                cp = alloc_unshared_constant(cp);
               }  /* if */
               con->variant.address.kind = abk_constant;
             } else if (!ips->is_constant_evaluated) {
