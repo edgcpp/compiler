@@ -1387,6 +1387,34 @@ which will be overwritten when ctime is called again.
 }  /* get_file_modification_time_string */
 
 
+a_boolean get_source_date_epoch(time_t *epoch_time)
+/*
+If the SOURCE_DATE_EPOCH environment variable is set to a valid time (a
+decimal number of seconds since the epoch, no later than the end of the year
+9999, as GCC requires), set *epoch_time to that time and return TRUE.
+Otherwise (including when the value is invalid), return FALSE.
+*/
+{
+  a_boolean    result = FALSE;
+  a_const_char *str = getenv("SOURCE_DATE_EPOCH");
+
+  /* strtoull would also accept leading white space and a sign. */
+  if (str != NULL && *str >= '0' && *str <= '9') {
+    char               *end;
+    unsigned long long value;
+
+    errno = 0;
+    value = strtoull(str, &end, 10);
+    if (errno == 0 && *end == '\0' && value <= 253402300799ULL &&
+        (unsigned long long)(time_t)value == value) {
+      *epoch_time = (time_t)value;
+      result = TRUE;
+    }  /* if */
+  }  /* if */
+  return result;
+}  /* get_source_date_epoch */
+
+
 size_t get_file_size(a_const_char *file_name)
 /*
 Return the size in bytes of the file designated by file_name.  The caller

@@ -1,0 +1,16 @@
+[GH #219]
+SOURCE_DATE_EPOCH and reproducible temporary names in generated code
+
+If the environment variable SOURCE_DATE_EPOCH is set to a decimal number of
+seconds since the epoch that is no later than the end of the year 9999, that
+time (in UTC) is now used as the time of the compilation, as GCC and Clang
+do: in the expansions of __DATE__ and __TIME__ and in the heading of a
+generated C file.  Any other value is ignored.
+
+Since GH #426 (earlier in this version), temporaries in generated C and C++
+have been named from a per-file counter.  However, a temporary whose IL was
+allocated in memory freed after an earlier function was generated could get
+the number of a temporary of that function, and which memory was reused
+could differ between builds of the front end (e.g., a front end built from
+the C generated for its own sources).  Such a temporary now gets a new
+number, so the generated code no longer depends on how memory is reused.

@@ -1206,6 +1206,11 @@ needed (e.g., it has been written out to the IL file).
   /* Traverse the list of blocks and free each one. */
   for (hdr = mem_region_table[region_number]; hdr != NULL;) {
     next_hdr = hdr->next;
+#if BACK_END_IS_C_GEN_BE || BACK_END_IS_CP_GEN_BE
+    /* Let the back end forget the temporary names of IL in the block. */
+    forget_temporaries_in_memory_block(hdr->start_of_block,
+                                       hdr->next_avail_in_block);
+#endif /* BACK_END_IS_C_GEN_BE || BACK_END_IS_CP_GEN_BE */
     free_mem_block(hdr);
     hdr = next_hdr;
   }  /* for */
