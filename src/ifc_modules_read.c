@@ -9372,11 +9372,26 @@ variable initializer.
 
           a_module_entity_rescan
                 rescan(&init_cache);
+
+          /* In an EDG-authored module the tokens of an initializer are those
+             that follow the declarator in the source declaration:  "= ..."
+             (copy-initialization), "= { ... }" (copy-list-initialization),
+             "( ... )" (direct-initialization with parentheses), or
+             "{ ... }" (direct-list-initialization).  The "=" of a
+             copy-initialization is skipped below. */
+
           a_boolean
                 paren_flag = curr_token == tok_lparen;
+          a_boolean
+                copy_initialization = curr_token == tok_assign;
+
           /* If the initial token is a paren, set the paren flag and consume
              the opening paren. */
           if (paren_flag) {
+            (void)get_token();
+          } else if (copy_initialization) {
+            /* Copy-initialization:  Skip the "=" that precedes the
+               initializer. */
             (void)get_token();
           }  /* if */
 
@@ -9386,8 +9401,17 @@ variable initializer.
                 decl_pos_block;
           a_boolean
                 incomplete_type_err = FALSE;
+
           init_decl_parse_state(&dps);
+
           dps.sym = symbol_for(vp);
+
+          /* A brace-enclosed initializer of an EDG-authored module that
+             directly follows the declarator (i.e., that is not preceded by
+             a "=") is a direct-list-initialization. */
+          dps.has_direct_initializer = curr_token == tok_lbrace &&
+                                        !copy_initialization &&
+                                        is_edg_authored(var_decl);
 
           /* Convert the name linkage back to an id linkage. */
           /* FIXME: Is this right/should this be extracted? */
@@ -16738,6 +16762,12 @@ no corresponding type, return an error type.
               ifc_unexpected(module_of(ita), "integer overflow on type array");
               goto invalid;
             }  /* if */
+            /* An explicit extent of zero is a zero-length array ("[0]"),
+               which is a different type from an array whose bound is
+               unspecified.  This must be set before the array type size is
+               determined below. */
+            result->variant.array.bound_is_zero =
+                    (result->variant.array.variant.number_of_elements == 0);
           } else if (elem_count != NULL &&
                      elem_count->kind == ck_template_param) {
             result->variant.array.is_template_dependent_size_array = TRUE;
@@ -21690,10 +21720,13 @@ about what to cache.
   /* Cache all variable declarations explicitly marked with external linkage
      with the extern specifier.  Additionally, for lazy loading purposes if a
      variable is in namespace scope and it's lazily loadable, cache the extern
-     specifier. */
-  if (test_bitmask<ifc_bsb_external>(specifiers) ||
-      (is_namespace_scope(get_ifc_home_scope(decl)) &&
-       var_init_can_be_deferred(decl, cinfo))) {
+     specifier.  A declaration with a linkage specification (e.g., "extern
+     \"C\"") gets neither, since an extern specifier is redundant there and
+     "extern \"C\" extern int x = ...;" is not accepted. */
+  if (!test_bitmask<ifc_bsb_c>(specifiers) &&
+      (test_bitmask<ifc_bsb_external>(specifiers) ||
+       (is_namespace_scope(get_ifc_home_scope(decl)) &&
+        var_init_can_be_deferred(decl, cinfo)))) {
     cache_token(cache, tok_extern);
   }  /* if */
 }  /* cache_var_storage_class_specifier */
@@ -27162,6 +27195,7 @@ about what to cache.
 
         construct_node_prechecked(&variable_decl, decl);
         cache_attrs(cache, decl);
+        cache_linkage_specification(cache, variable_decl);
         cache_var_alignment(cache, variable_decl);
         if (is_class_scope(get_ifc_home_scope(decl))) {
           cache_token(cache, tok_static);
