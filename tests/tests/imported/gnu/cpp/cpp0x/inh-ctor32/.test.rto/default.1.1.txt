@@ -1,1 +1,17 @@
 fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_diagnostics --c++11 Test_name.c
+"Test_name.c", line 102: warning: an argument for the ellipsis parameter of function "evaled_bad_call_in_u::one_arg_before_ellipsis::without_template::bar::foo(int, ...)" is not passed on to the inherited constructor
+        bar u(0, 1); // { dg-message "sorry, unimplemented: passing arguments to ellipsis" }
+              ^
+
+"Test_name.c", line 118: warning: an argument for the ellipsis parameter of function "evaled_bad_call_in_u::one_arg_before_ellipsis::with_template::bar::bar(T, ...) [with T=int]" is not passed on to the inherited constructor
+        bar u(0,1); // { dg-message "sorry, unimplemented: passing arguments to ellipsis" }
+              ^
+
+"Test_name.c", line 134: warning: an argument for the ellipsis parameter of function "evaled_bad_call_in_u::no_arg_before_ellipsis::without_template::bar::foo(...)" is not passed on to the inherited constructor
+        bar u(0); // { dg-message "sorry, unimplemented: passing arguments to ellipsis" }
+              ^
+
+"Test_name.c", line 149: warning: an argument for the ellipsis parameter of function "evaled_bad_call_in_u::no_arg_before_ellipsis::with_template::bar::bar<T...>(...) [with T=<>]" is not passed on to the inherited constructor
+        bar u(0); // { dg-message "sorry, unimplemented: passing arguments to ellipsis" }
+              ^
+

@@ -1,0 +1,25 @@
+[GH #814]
+By-value parameters of inherited constructors are no longer copied again
+
+Initialization by an inherited constructor is a single function call (P0136R1,
+[class.inhctor.init]), so the arguments initialize the parameters of the
+inherited constructor directly.  Previously, the constructor generated for the
+derived class passed on its by-value class parameters with an additional copy
+or move.  That also caused spurious errors if the type was not movable, or if
+the additional overload resolution was ambiguous.  That is now fixed.  For
+example (in C++17 and later modes):
+
+  struct A {
+    A(int);
+    A(A&&) = delete;
+  };
+  struct B { B(A); };
+  struct D : B { using B::B; };
+  D d(A(1));  // Previously a spurious error, now okay.
+
+An argument for the ellipsis parameter of an inherited constructor is still not
+passed on.  That now results in a warning.  For example:
+
+  struct V { V(int, ...); };
+  struct W : V { using V::V; };
+  W w(1, 2);  // Now a warning.

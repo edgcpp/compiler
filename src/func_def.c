@@ -3119,7 +3119,9 @@ return a pointer to it.
 {
   a_variable_ptr vp;
 
-  vp = make_param_variable(ptp->type, sc_auto);
+  /* The type in the param-type entry doesn't include the qualifiers. */
+  vp = make_param_variable(make_qualified_type(ptp->type, ptp->qualifiers),
+                           sc_auto);
   vp->variant.assoc_param_type = ptp;
   add_to_parameters_list(vp);
   return(vp);
