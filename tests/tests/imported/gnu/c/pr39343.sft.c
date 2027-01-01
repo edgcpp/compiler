@@ -1,6 +1,6 @@
 //type: rp
 //options: 
-//options_all: --set_flag=no_checking_pragmas
+//options_all: --disable-expensive-check=checking_pragmas
 /* PR tree-optimization/39343 */
 /* { dg-do run } */
 /* { dg-options "-O2" } */

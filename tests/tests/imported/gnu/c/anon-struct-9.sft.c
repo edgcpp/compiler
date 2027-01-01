@@ -1,5 +1,5 @@
 //type: fn
-//options: 
+//options:--disable-expensive-check=find_pragma_validation
 /* Test for diagnostics for duplicate member names in anonymous
    structures and unions.  PR 4784.  */
 /* { dg-do compile } */

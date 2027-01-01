@@ -1,5 +1,5 @@
 //type: fp
-//options:  --target linux_aarch64
+//options:--target linux_aarch64 --disable-expensive-check=find_pragma_validation
 # 1 "SemaCXX/aarch64-sve-lax-vector-conversions.cpp"
 # 1 "<built-in>" 1
 # 1 "<built-in>" 3

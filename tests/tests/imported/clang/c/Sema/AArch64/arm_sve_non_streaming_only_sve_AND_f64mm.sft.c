@@ -1,5 +1,5 @@
 //type: fp
-//options:  --c --target linux_aarch64
+//options:--c --target linux_aarch64 --disable-expensive-check=find_pragma_validation
 # 1 "Sema/AArch64/arm_sve_non_streaming_only_sve_AND_f64mm.c"
 # 1 "<built-in>" 1
 # 1 "<built-in>" 3

@@ -1,5 +1,5 @@
 //type: fp
-//options: 
+//options:--disable-expensive-check=find_pragma_validation
 /* { dg-additional-options "-Wno-analyzer-double-free" } */
 
 #define DOUBLE_FREE()				\

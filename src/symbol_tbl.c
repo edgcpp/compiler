@@ -4353,8 +4353,7 @@ STATIC_THREAD an_allocated_symbols_list
                         /* The symbols allocated in the current translation
                            unit.  This is used for post-memory region and
                            post-compilation sanity checks.  Note that this is
-                           only populated when no_very_expensive_checking is
-                           FALSE. */
+                           populated when eck_symbol_table is enabled. */
 
 #endif /* EXPENSIVE_CHECKING */
 
@@ -4377,8 +4376,9 @@ hdr_ptr == NULL indicates that an error symbol should be constructed.
 #endif /* DEBUG */
 #if EXPENSIVE_CHECKING
   /* Add the symbol to the list of allocated symbols to check. */
-  if (!no_very_expensive_checking) {
+  if (expensive_checking(eck_symbol_table)) {
     allocated_symbols->push_back(sym_ptr);
+    tally_expensive_op(1);
   }  /* if */
 #endif /* EXPENSIVE_CHECKING */
   /* Set the shared fields to default values, set the kind, and initialize
@@ -20654,31 +20654,34 @@ void symbol_table_memory_region_wrap_up(a_memory_region_number region)
 Sanitize the symbol table for the given memory region being freed.
 */
 {
-  if (!no_very_expensive_checking && allocated_symbols != NULL) {
-    for (a_symbol_ptr sym : *allocated_symbols) {
-      if (sym->kind == sk_freed) {
-        /* This symbol was already freed. */
-        continue;
-      }  /* if */
+  if (expensive_checking(eck_symbol_table)) {
+    if (allocated_symbols != NULL) {
+      for (a_symbol_ptr sym : *allocated_symbols) {
+        tally_expensive_op(1);
+        if (sym->kind == sk_freed) {
+          /* This symbol was already freed. */
+          continue;
+        }  /* if */
 
-      an_il_entry_kind kind;
-      char             *ptr = il_entry_for_symbol_null_okay(sym, &kind);
-      if (ptr == NULL) {
-        continue;
-      }  /* if */
+        an_il_entry_kind kind;
+        char             *ptr = il_entry_for_symbol_null_okay(sym, &kind);
+        if (ptr == NULL) {
+          continue;
+        }  /* if */
 
-      an_il_entry_prefix_ptr prefix = &il_entry_prefix_of(ptr);
-      a_memory_region_number prefix_region = prefix->region_number;
-      if (prefix_region != region) {
-        continue;
-      }  /* if */
-      /* This symbol's IL entry is being freed. */
-      sym->kind = sk_freed;
-    }  /* for */
-    /* Note: It's conceptually tempting to remove symbols from the list here
-       after they've been marked freed (so they're not checked again).
-       However, in practice normally only a small number of symbols are removed
-       so this actually increases the cost of the checking. */
+        an_il_entry_prefix_ptr prefix = &il_entry_prefix_of(ptr);
+        a_memory_region_number prefix_region = prefix->region_number;
+        if (prefix_region != region) {
+          continue;
+        }  /* if */
+        /* This symbol's IL entry is being freed. */
+        sym->kind = sk_freed;
+      }  /* for */
+      /* Note: It's conceptually tempting to remove symbols from the list here
+         after they've been marked freed (so they're not checked again).
+         However, in practice normally only a small number of symbols are
+         removed so this actually increases the cost of the checking. */
+    }  /* if */
   }  /* if */
 }  /* symbol_table_memory_region_wrap_up */
 
@@ -20689,10 +20692,11 @@ Validate the current state of the symbol table for the current translation
 unit.
 */
 {
-  if (!no_very_expensive_checking) {
+  if (expensive_checking(eck_symbol_table)) {
     a_boolean any_errors = FALSE;
 
     for (a_symbol_ptr sym : *allocated_symbols) {
+      tally_expensive_op(1);
       if (sym->kind == sk_freed) {
         /* Don't check freed symbols, they're no longer relevant. */
         continue;
@@ -20733,8 +20737,9 @@ unit.
     check_assertion_str(!any_errors,
                         "at least one symbol has the incorrect "
                         "translation unit information");
-    delete_general(&allocated_symbols);
   }  /* if */
+  /* Release tracking storage even when validation is disabled. */
+  delete_general(&allocated_symbols);
 }  /* symbol_table_trans_unit_validate */
 
 #endif /* EXPENSIVE_CHECKING */

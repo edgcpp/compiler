@@ -1,6 +1,6 @@
 //type: rp
 //options: 
-//options_all: --set_flag=no_checking_pragmas
+//options_all: --disable-expensive-check=checking_pragmas
 /* PR rtl-optimization/85376 */
 /* { dg-do run { target int128 } } */
 /* { dg-options "-Og -fno-dce -fgcse -fno-tree-ccp -fno-tree-copy-prop -Wno-psabi" } */

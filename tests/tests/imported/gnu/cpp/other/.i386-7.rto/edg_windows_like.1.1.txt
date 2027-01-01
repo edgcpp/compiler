@@ -1,4 +1,4 @@
-fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_diagnostics -W Test_name.c
+fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_diagnostics -W --disable-expensive-check=find_pragma_validation Test_name.c
 "/mds/gnu/build/gcc-15-20250413/lib/gcc/x86_64-pc-linux-gnu/15.0.1/include/mmintrin.h", line 79: error: builtin function is not available because vector types are not supported
     return (__m64) __builtin_ia32_vec_init_v2si (__i, 0);
                    ^

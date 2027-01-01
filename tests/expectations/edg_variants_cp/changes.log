@@ -8,5 +8,5 @@ EDGcpfe25334.sft.cpp:fp:-DTEST_NUMBER=1:ABORT:[6.4] Mangling of requires express
 EDGcpfe25760.sft.cpp:fp:-DTEST_NUMBER=1:PASS:
 EDGcpfe27177.sft.cpp:fp:-DTEST_NUMBER=1:PASS:
 EDGcpfe28681.sft.cpp:fp:-DTEST_NUMBER=1:FAIL:Assertion failure when casting 128-bit complex type
-GH36.sft.cpp:fp:-DTEST_NUMBER=1 --c++26 --set_flag reflection:FAIL:[GH #36] <meta> defines __cpp_lib_reflection
+GH36.sft.cpp:fp:-DTEST_NUMBER=1 --c++26 --set_flag reflection --disable-expensive-check=member_parent_scope:FAIL:[GH #36] <meta> defines __cpp_lib_reflection
 GH447.sft.cpp:fp:-DTEST_NUMBER=1 --c++23:ABORT:[GH #447] co_await has the value category of await_resume()

@@ -1,5 +1,5 @@
 //type: rp
-//options: --c11
+//options:--c11 --disable-expensive-check=find_pragma_validation
 /* Test for _Atomic in C11.  Basic execution tests for atomic
    increment and decrement.  */
 /* { dg-do run } */

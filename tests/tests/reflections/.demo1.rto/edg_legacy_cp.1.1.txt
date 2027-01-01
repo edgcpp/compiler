@@ -1,4 +1,4 @@
-eccp -DTEST_NUMBER=1 --c++26 --set_flag=reflection Test_name.c
+eccp -DTEST_NUMBER=1 --c++26 --set_flag=reflection --disable-expensive-check=member_parent_scope Test_name.c
 "Test_name.c", line 23: error: no instance of function template "std::meta::substitute" matches the argument list
             argument types are: (std::meta::info, {...})
   return substitute((decltype(^^0){}), {reflect_constant(N)}); 

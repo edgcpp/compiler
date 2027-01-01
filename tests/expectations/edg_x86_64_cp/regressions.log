@@ -18,7 +18,7 @@ gh-627-reference-spelling-il.sft.cpp:fp:-DTEST_NUMBER=1 --c++17:PASS:
 gh-627-reference-spelling-il.sft.cpp:fp:-DTEST_NUMBER=2 --c++17:PASS:
 gh-627-unnamed-lambda-cast-reference-contexts.sft.cpp:cppbe:-DTEST_NUMBER=1:PASS:
 gh-627-unnamed-lambda-cast-spelling.sft.cpp:cppbe:-DTEST_NUMBER=1:PASS:
-gh-642.sft.cpp:fp:-DTEST_NUMBER=4 --ms_c++20 --microsoft_version 1952:FAIL:
+gh-642.sft.cpp:fp:-DTEST_NUMBER=4 --ms_c++20 --microsoft_version 1952 --disable-expensive-check=base_path_consistency:FAIL:
 gh-690-negative/test.mft.cpp:fn:-DTEST_NUMBER=1:REQUIREMENTS NOT MET:Mismatches checked through a concept from an enclosing scope
 gh-690/test.mft.cpp:fp:-DTEST_NUMBER=1:REQUIREMENTS NOT MET:A concept from an enclosing scope in two translation units
 gh-725-il.sft.cpp:fp:-DTEST_NUMBER=1 --c++11:REQUIREMENTS NOT MET:Parenthesis flag on a dependent template argument pack expansion

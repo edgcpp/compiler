@@ -1,5 +1,5 @@
 //type: fp
-//options:  --c --target linux_aarch64
+//options:--c --target linux_aarch64 --disable-expensive-check=find_pragma_validation
 # 1 "Sema/AArch64/arm_sve_feature_dependent_sve_AND_LP_sve2p2_OR_sme2p2_RP___sme_AND_sme2p2.c"
 # 1 "<built-in>" 1
 # 1 "<built-in>" 3

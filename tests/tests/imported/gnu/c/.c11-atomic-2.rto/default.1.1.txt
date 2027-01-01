@@ -1,4 +1,4 @@
-fe_only -DTEST_NUMBER=1 --gnu_version=999999 -e 200 --no_wrap --no_wrap_diagnostics --gcc --c11 Test_name.c
+fe_only -DTEST_NUMBER=1 --gnu_version=999999 -e 200 --no_wrap --no_wrap_diagnostics --gcc --c11 --disable-expensive-check=find_pragma_validation Test_name.c
 "Test_name.c", line 106: warning: variable "a" was set but never used
     TEST_ASSIGN_ARITHBOTH (=);
     ^

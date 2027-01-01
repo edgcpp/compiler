@@ -1,5 +1,5 @@
 //type:rp
-//options:--c++20 --no_exceptions --set_flag=no_checking_pragmas
+//options:--c++20 --no_exceptions --disable-expensive-check=checking_pragmas
 
 #include <coroutine>
 

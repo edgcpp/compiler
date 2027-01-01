@@ -1,5 +1,5 @@
 //type: fp
-//options:  --c++11
+//options:--c++11 --disable-expensive-check=member_parent_scope
 # 0 "./warn/uninit-pr105562.C"
 # 0 "<built-in>"
 # 0 "<command-line>"

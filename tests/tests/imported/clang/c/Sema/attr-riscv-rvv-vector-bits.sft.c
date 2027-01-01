@@ -1,5 +1,5 @@
 //type: fn
-//options:  --c
+//options:--c --disable-expensive-check=symbol_table
 # 1 "Sema/attr-riscv-rvv-vector-bits.c"
 # 1 "<built-in>" 1
 # 1 "<built-in>" 3

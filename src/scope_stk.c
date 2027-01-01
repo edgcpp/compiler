@@ -9799,7 +9799,7 @@ containing a generic lambda.
 
 #if EXPENSIVE_CHECKING
 
-static void check_parent_scope_of_member_entities(a_scope_ptr  sp)
+static void check_parent_scope_of_member_entities(a_scope_ptr sp)
 /*
 Verify that the members of the given scope have their parent_scope pointers
 set correctly.
@@ -9815,11 +9815,13 @@ set correctly.
 
   /* Namespaces: */
   for (; nsp != NULL; nsp = nsp->next) {
+    tally_expensive_op(1);
     check_assertion(parent_scope_of(nsp) == sp ||
                     (nsp->is_namespace_alias && parent_scope_of(nsp) == NULL));
   }  /* for */
   /* Constants: */
   for (; cp != NULL; cp = cp->next) {
+    tally_expensive_op(1);
     if (parent_scope_of(cp) == sp || parent_scope_of(cp) == NULL) {
       /* Normal cases. */
     } else {
@@ -9833,6 +9835,7 @@ set correctly.
   }  /* for */
   /* Types: */
   for (; tp != NULL; tp = tp->next) {
+    tally_expensive_op(1);
     if (sp == parent_scope_of(tp) ||
         (parent_scope_of(tp) == NULL && in_file_scope(tp) &&
                                         !in_file_scope(sp)) ||
@@ -9848,6 +9851,7 @@ set correctly.
   }  /* for */
   /* Static storage variables: */
   for (; vp != NULL; vp = vp->next) {
+    tally_expensive_op(1);
     if (sp == parent_scope_of(vp) ||
         (parent_scope_of(vp) == NULL && in_file_scope(vp) &&
                                         !in_file_scope(sp))) {
@@ -9861,16 +9865,19 @@ set correctly.
   }  /* for */
   /* Automatic variables: */
   for (; np != NULL; np = np->next) {
+    tally_expensive_op(1);
     check_assertion(parent_scope_of(np) == sp ||
                     (sp->kind == (a_scope_kind)sck_func_prototype &&
                      is_at_least_one_error()));
   }  /* for */
   /* Labels: */
   for (; lp != NULL; lp = lp->next) {
+    tally_expensive_op(1);
     check_assertion(parent_scope_of(lp) == sp);
   }  /* for */
   /* Routines: */
   for (; rp != NULL; rp = rp->next) {
+    tally_expensive_op(1);
     check_assertion(parent_scope_of(rp) != NULL);
     if (sp->kind == (a_scope_kind)sck_file &&
         (parent_scope_of(rp)->kind == (a_scope_kind)sck_namespace ||
@@ -10022,7 +10029,7 @@ being popped.
       generate_required_virtual_destructor_bodies(il_scope);
     }  /* if */
 #if EXPENSIVE_CHECKING
-    if (!no_very_expensive_checking) {
+    if (expensive_checking(eck_member_parent_scope)) {
       check_parent_scope_of_member_entities(il_scope);
     }  /* if */
 #endif /* EXPENSIVE_CHECKING */

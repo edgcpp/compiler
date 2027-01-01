@@ -1,4 +1,4 @@
-//options_all:-r -x -tused --microsoft_version=1400 --set_flag=no_checking_pragmas
+//options_all:-r -x -tused --microsoft_version=1400 --disable-expensive-check=checking_pragmas
 //type:rp
 
 inline void f();

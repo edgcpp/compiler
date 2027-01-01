@@ -1,5 +1,5 @@
 //type: fp
-//options: 
+//options:--disable-expensive-check=find_pragma_validation
 /* PR rtl-optimization/69592 */
 /* { dg-do compile } */
 /* { dg-options "-O2" } */

@@ -1,6 +1,6 @@
 //type: rp
 //options: 
-//options_all: --set_flag=no_checking_pragmas
+//options_all: --disable-expensive-check=checking_pragmas
 /* { dg-do run } */
 /* { dg-require-effective-target int32plus } */
 /* { dg-options "-O -fno-tree-ccp -fno-tree-fre -fno-tree-copy-prop -fwrapv" } */

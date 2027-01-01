@@ -1,5 +1,5 @@
 //type: lp
-//options: 
+//options:--disable-expensive-check=find_pragma_validation
 // PR c++/5964
 // This testcase failed to link on sparc -m64 -O0, because instruction
 // lengths were incorrectly computed

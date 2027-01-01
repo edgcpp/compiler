@@ -37,15 +37,6 @@ pointer the caller may alter the list pointed to by the current pointer.
 #define curr_list_of_curr_construct_pragmas()		         	      \
   (&scope_stack[depth_scope_stack].curr_construct_pragmas)
 
-#if EXPENSIVE_CHECKING
-
-STATIC_THREAD unsigned long
-		num_entity_pragmas_validated;
-			/* The number of pragmas bound to an entity whose
-			   placement in the IL add_pragma_to_il has
-			   verified. */
-
-#endif /* EXPENSIVE_CHECKING */
 #if DEBUG
 
 void db_pragma_list(a_pragma_ptr pp)
@@ -718,14 +709,16 @@ otherwise return FALSE.
     }  /* for */
   }
 #if ADD_CHECKING_PRAGMAS_FOR_INTERNAL_TESTING
-  if (curr_construct_list->is_empty() && !no_checking_pragmas &&
-      !no_very_expensive_checking) {
-    curr_construct_list->push_back(shared_obj<a_pending_pragma>(
-                 pragma_description_for_pragma_kind[(int)pk_checking_pragma]));
+  if (curr_construct_list->is_empty() && !no_checking_pragmas) {
+    if (expensive_checking(eck_checking_pragmas)) {
+      tally_expensive_op(1);
+      curr_construct_list->push_back(shared_obj<a_pending_pragma>(
+                pragma_description_for_pragma_kind[(int)pk_checking_pragma]));
 #if GENERATE_SOURCE_SEQUENCE_LISTS
-    curr_construct_list->back_elem()->source_sequence_entry =
+      curr_construct_list->back_elem()->source_sequence_entry =
                                              add_empty_source_sequence_entry();
 #endif /* GENERATE_SOURCE_SEQUENCE_LISTS */
+    }  /* if */
   }  /* if */
 #endif /* ADD_CHECKING_PRAGMAS_FOR_INTERNAL_TESTING */
   *curr_list_of_curr_construct_pragmas() = curr_construct_list;
@@ -850,7 +843,7 @@ there is additional processing to be done.
                                      entity_kind);
 #if EXPENSIVE_CHECKING
       /* Verify that the constructed IL pragma can be found. */
-      if (!no_find_pragma_validation && !no_very_expensive_checking) {
+      if (expensive_checking(eck_find_pragma_validation)) {
         a_pragma_ptr                npp = NULL;
         a_boolean                   tu_pushed = FALSE;
         a_scope_ptr                 scope_for_function_local = NULL;
@@ -871,26 +864,12 @@ there is additional processing to be done.
           scope_for_function_local =
                         scope_stack[depth_template_declaration_scope].il_scope;
         }  /* if */
-        check_assertion(is_last_pragma_of_assoc_list(
-                                                 pp, entity_ptr, entity_kind,
-                                                 scope_for_function_local));
-        num_entity_pragmas_validated++;
-        if ((num_entity_pragmas_validated &
-             (num_entity_pragmas_validated - 1)) == 0) {
-          /* find_assoc_pragma searches the list from its start, so doing
-             this for every pragma would take time quadratic in the length
-             of the list (and debug builds add a checking pragma to every
-             declaration and statement).  To avoid that growth we only
-             check the 1st, 2nd, 4th, etc. pragmas, which amortizes to
-             linear complexity (at the risk of not catching every broken
-             list). */
-          do {
-            npp = find_assoc_pragma(entity_ptr, entity_kind,
-                                    scope_for_function_local,
-                                    npp);
-          } while (pp != npp && npp->next != NULL);
-          check_assertion(pp == npp);
-        }  /* if */
+        do {
+          npp = find_assoc_pragma(entity_ptr, entity_kind,
+                                  scope_for_function_local,
+                                  npp);
+        } while (pp != npp && npp->next != NULL);
+        check_assertion(pp == npp);
         if (tu_pushed) {
           pop_translation_unit_stack();
         }  /* if */

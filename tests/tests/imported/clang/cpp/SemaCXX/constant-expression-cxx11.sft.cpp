@@ -1,5 +1,5 @@
 //type: fn
-//options:  --c++23 --exceptions: --c++20 --exceptions: --c++11 --exceptions
+//options:--c++23 --exceptions --disable-expensive-check=base_path_consistency:--c++20 --exceptions --disable-expensive-check=base_path_consistency:--c++11 --exceptions --disable-expensive-check=base_path_consistency
 # 1 "SemaCXX/constant-expression-cxx11.cpp"
 # 1 "<built-in>" 1
 # 1 "<built-in>" 3

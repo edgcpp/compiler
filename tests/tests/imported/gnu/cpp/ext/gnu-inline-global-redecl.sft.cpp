@@ -1,6 +1,6 @@
 //type: lp
 //options: 
-//options_all: --set_flag=no_checking_pragmas
+//options_all: --disable-expensive-check=checking_pragmas
 # 0 "./ext/gnu-inline-global-redecl.C"
 # 0 "<built-in>"
 # 0 "<command-line>"

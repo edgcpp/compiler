@@ -1,4 +1,4 @@
-fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_diagnostics --gnu_version=80200 -tused -e 200 --no_wrap Test_name.c
+fe_only -DTEST_NUMBER=1 --gnu_version=999999 -tused -e 200 --no_wrap --no_wrap_diagnostics --gnu_version=80200 -tused -e 200 --no_wrap --disable-expensive-check=find_pragma_validation Test_name.c
 "/home/gnu/gcc-8.2.0/lib/gcc/x86_64-pc-linux-gnu/8.2.0/include/xmmintrin.h", line 528: error: identifier "__builtin_ia32_cvtss2si64" is undefined
     return __builtin_ia32_cvtss2si64 ((__v4sf) __A);
            ^

@@ -256,6 +256,9 @@ enum an_option_kind {
   optk_long_long,
   optk_context_limit,
   optk_set_flag,
+#if DEBUG
+  optk_disable_expensive_check,
+#endif /* DEBUG */
 #if UPC_EXTENSIONS_ALLOWED
   optk_upc_mode,
   optk_upc_strict_access,
@@ -2562,18 +2565,6 @@ EXTERN_THREAD a_boolean
 			/* TRUE if, when using EXPENSIVE_CHECKING, the
 			   generation of checking pragmas should be
 			   suppressed. */
-
-EXTERN_THREAD a_boolean
-		no_find_pragma_validation;
-			/* TRUE if, when using EXPENSIVE_CHECKING, pragmas
-			   added by add_entity_pragma_to_list should not be
-			   verified discoverable by find_assoc_pragma. */
-
-EXTERN_THREAD a_boolean
-		no_very_expensive_checking;
-			/* Disable certain EXPENSIVE_CHECKING tests that
-			   can take a prohibitive amount of time on large
-			   test cases. */
 
 
 #if DEBUG

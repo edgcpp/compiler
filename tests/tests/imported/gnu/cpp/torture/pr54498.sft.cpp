@@ -1,5 +1,5 @@
 //type: rp
-//options: --set_flag=no_checking_pragmas
+//options: --disable-expensive-check=checking_pragmas
 //filter:sed -E -e 's/in function `[^`]+`/in function `FUNC`/g' | edg-normalize-test-output
 # 0 "./torture/pr54498.C"
 # 0 "<built-in>"

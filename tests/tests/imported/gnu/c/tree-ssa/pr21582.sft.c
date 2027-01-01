@@ -1,6 +1,6 @@
 //type: lp
 //options: 
-//options_all: --set_flag=no_checking_pragmas
+//options_all: --disable-expensive-check=checking_pragmas
 /* { dg-do link }  */
 /* { dg-options "-O2 -fdump-tree-vrp1" }  */
 

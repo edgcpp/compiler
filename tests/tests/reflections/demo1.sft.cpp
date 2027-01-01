@@ -1,7 +1,7 @@
 //type:rp
 //use_system_includes: true
 //edg_header_pack: meta
-
+//options_all:--disable-expensive-check=member_parent_scope
 /*
 Output should be:
 $ ./a.out

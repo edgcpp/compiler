@@ -64,9 +64,9 @@ gnu/cpp/DRs/dr2836.sft.cpp:fp:-DTEST_NUMBER=1 --c++23:FAIL:
 gnu/cpp/abi/bitfield6.sft.cpp:rp:-DTEST_NUMBER=1 -w:FAIL(COMPILE):
 gnu/cpp/abi/enum1.sft.cpp:rp:-DTEST_NUMBER=1:FAIL(COMPILE):
 gnu/cpp/abi/mangle25.sft.cpp:fp:-DTEST_NUMBER=1:FAIL:
-gnu/cpp/abi/mangle36.sft.cpp:fp:-DTEST_NUMBER=1:FAIL:
-gnu/cpp/abi/mangle40.sft.cpp:fp:-DTEST_NUMBER=1:FAIL:
-gnu/cpp/abi/mangle41.sft.cpp:fn:-DTEST_NUMBER=1:PASS:
+gnu/cpp/abi/mangle36.sft.cpp:fp:-DTEST_NUMBER=1 --disable-expensive-check=find_pragma_validation:FAIL:
+gnu/cpp/abi/mangle40.sft.cpp:fp:-DTEST_NUMBER=1 --disable-expensive-check=find_pragma_validation:FAIL:
+gnu/cpp/abi/mangle41.sft.cpp:fn:-DTEST_NUMBER=1 --disable-expensive-check=find_pragma_validation:PASS:
 gnu/cpp/alias-checks.sft.cpp:fp:-DTEST_NUMBER=1 --c++17:FAIL:
 gnu/cpp/analyzer/cstdlib.sft.cpp:fp:-DTEST_NUMBER=1:FAIL:
 gnu/cpp/analyzer/fanalyzer-show-events-in-system-headers.sft.cpp:fp:-DTEST_NUMBER=1:FAIL:
@@ -196,12 +196,12 @@ gnu/cpp/lto/pr66180_1.sft.cpp:fp:-DTEST_NUMBER=1:FAIL:
 gnu/cpp/lto/pr80287_0.sft.cpp:fp:-DTEST_NUMBER=1:FAIL:
 gnu/cpp/lto/pr89358_0.sft.cpp:fp:-DTEST_NUMBER=1:FAIL:
 gnu/cpp/modules/global-3_a.sft.cpp:fp:-DTEST_NUMBER=1 --c++20 --modules:FAIL:
-gnu/cpp/modules/gmf-xtreme.sft.cpp:fp:-DTEST_NUMBER=1 --c++20 --modules:FAIL:
+gnu/cpp/modules/gmf-xtreme.sft.cpp:fp:-DTEST_NUMBER=1 --c++20 --modules --disable-expensive-check=member_parent_scope:FAIL:
 gnu/cpp/modules/hello-1_a.sft.cpp:fp:-DTEST_NUMBER=1 --c++20 --modules:FAIL:
 gnu/cpp/modules/hello-2_a.sft.cpp:fp:-DTEST_NUMBER=1 --c++20 --modules:FAIL:
 gnu/cpp/modules/p1689-2.sft.cpp:fp:-DTEST_NUMBER=1 --c++20 --modules:FAIL:
 gnu/cpp/modules/string-view1.sft.cpp:fp:-DTEST_NUMBER=1 --c++20 --modules:FAIL:
-gnu/cpp/modules/xtreme-header-8.sft.cpp:fp:-DTEST_NUMBER=1 --c++20 --modules:FAIL:
+gnu/cpp/modules/xtreme-header-8.sft.cpp:fp:-DTEST_NUMBER=1 --c++20 --modules --disable-expensive-check=member_parent_scope:FAIL:
 gnu/cpp/opt/20050511-1.sft.cpp:rp:-DTEST_NUMBER=1 -w -w:FAIL(COMPILE):
 gnu/cpp/opt/eh4.sft.cpp:rp:-DTEST_NUMBER=1:FAIL(COMPILE):
 gnu/cpp/opt/nrv17.sft.cpp:rp:-DTEST_NUMBER=1:FAIL(COMPILE):
@@ -210,7 +210,7 @@ gnu/cpp/opt/pr19650.sft.cpp:rp:-DTEST_NUMBER=1 -w:FAIL(COMPILE):
 gnu/cpp/opt/pr30965.sft.cpp:fp:-DTEST_NUMBER=1:FAIL:
 gnu/cpp/opt/pr65074.sft.cpp:lp:-DTEST_NUMBER=1:FAIL:
 gnu/cpp/opt/pr77844.sft.cpp:fp:-DTEST_NUMBER=1:FAIL:
-gnu/cpp/opt/pr80385.sft.cpp:fp:-DTEST_NUMBER=1:FAIL:
+gnu/cpp/opt/pr80385.sft.cpp:fp:-DTEST_NUMBER=1 --disable-expensive-check=find_pragma_validation:FAIL:
 gnu/cpp/opt/pr94589-2.sft.cpp:fp:-DTEST_NUMBER=1 --c++20:ABORT:
 gnu/cpp/opt/pr94589-4.sft.cpp:rp:-DTEST_NUMBER=1 --c++20:ABORT(COMPILE):
 gnu/cpp/opt/pr94589-5.sft.cpp:fp:-DTEST_NUMBER=1 --c++20:ABORT:
@@ -220,10 +220,10 @@ gnu/cpp/opt/range-test-2.sft.cpp:rp:-DTEST_NUMBER=1:FAIL(COMPILE):
 gnu/cpp/opt/reload3.sft.cpp:rp:-DTEST_NUMBER=1:FAIL(COMPILE):
 gnu/cpp/other/armv7m-1.sft.cpp:rp:-DTEST_NUMBER=1:FAIL(COMPILE):
 gnu/cpp/other/i386-1.sft.cpp:rp:-DTEST_NUMBER=1:FAIL(COMPILE):
-gnu/cpp/other/i386-2.sft.cpp:fp:-DTEST_NUMBER=1 -W:FAIL:
-gnu/cpp/other/i386-3.sft.cpp:fp:-DTEST_NUMBER=1:FAIL:
+gnu/cpp/other/i386-2.sft.cpp:fp:-DTEST_NUMBER=1 -W --disable-expensive-check=find_pragma_validation:FAIL:
+gnu/cpp/other/i386-3.sft.cpp:fp:-DTEST_NUMBER=1 --disable-expensive-check=find_pragma_validation:FAIL:
 gnu/cpp/other/i386-4.sft.cpp:fp:-DTEST_NUMBER=1:FAIL:
-gnu/cpp/other/i386-7.sft.cpp:fp:-DTEST_NUMBER=1 -W:FAIL:
+gnu/cpp/other/i386-7.sft.cpp:fp:-DTEST_NUMBER=1 -W --disable-expensive-check=find_pragma_validation:FAIL:
 gnu/cpp/other/i386-8.sft.cpp:fp:-DTEST_NUMBER=1:FAIL:
 gnu/cpp/other/mmintrin.sft.cpp:fp:-DTEST_NUMBER=1:FAIL:
 gnu/cpp/other/pr34435.sft.cpp:fp:-DTEST_NUMBER=1:FAIL:

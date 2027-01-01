@@ -1,4 +1,4 @@
-cpfe -DTEST_NUMBER=1 -r -x -tused --set_flag=no_checking_pragmas --strict Test_name.c
+cpfe -DTEST_NUMBER=1 -r -x -tused --disable-expensive-check=checking_pragmas --strict Test_name.c
 "Test_name.c", line 4: error: extra ";" ignored
   int f() { return 0; };
                        ^

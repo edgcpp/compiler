@@ -1,4 +1,4 @@
-eccp -DTEST_NUMBER=1 -r -x -tused --set_flag=no_checking_pragmas --cfront_3.0 Test_name.c
+eccp -DTEST_NUMBER=1 -r -x -tused --disable-expensive-check=checking_pragmas --cfront_3.0 Test_name.c
 "Test_name.c", line 11: warning: "D::operator B()" will not be called for implicit or explicit conversions
       operator B() { flag++; return *((B*)this); }
       ^

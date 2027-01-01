@@ -1,6 +1,6 @@
 //type: fn
 //options:  --exceptions --exceptions --c++17
-//options_all: --set_flag=no_very_expensive_checking
+//options_all: --disable-expensive-check=all
 //filter:sed -E -e '/check_new_class_instantiation:/,/^$/d' -e 's/"Test_name\.c", line [0-9]+:/"Test_name.c", line N:/' -e 's/assertion failed at: "[^"]+", line <suppressed> in [A-Za-z0-9_]+/assertion failed/' -e '/^\s*(static_assert|constexpr bool is_same)/,/^\s*\^/d' | edg-normalize-test-output
 // RUN: %clang_cc1 -triple x86_64-linux-pc -fsyntax-only -verify -fexceptions -fcxx-exceptions %s -std=c++17
 // Note that this test depends on the size of long-long to be different from

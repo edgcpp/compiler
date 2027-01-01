@@ -1,5 +1,5 @@
 //type: fp
-//options: --c23
+//options:--c23 --disable-expensive-check=binary_search_order --disable-expensive-check=find_pragma_validation
 # 0 "./c2x-binary-constants-1.c"
 # 0 "<built-in>"
 # 0 "<command-line>"

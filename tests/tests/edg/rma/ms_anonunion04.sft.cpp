@@ -1,4 +1,4 @@
-//options_all:-r --microsoft_version=1400 --set_flag=no_checking_pragmas
+//options_all:-r --microsoft_version=1400 --disable-expensive-check=checking_pragmas
 //type:rp
 
 class LEWORD {

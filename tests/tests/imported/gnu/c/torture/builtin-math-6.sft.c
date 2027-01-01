@@ -1,5 +1,5 @@
 //type: lp
-//options: 
+//options:--disable-expensive-check=find_pragma_validation
 /* Copyright (C) 2009  Free Software Foundation.
 
    Verify that folding of built-in complex math functions with

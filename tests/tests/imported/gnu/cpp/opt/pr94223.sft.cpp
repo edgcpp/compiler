@@ -1,5 +1,5 @@
 //type: fp
-//options:  --c++20
+//options:--c++20 --disable-expensive-check=member_parent_scope
 # 0 "./opt/pr94223.C"
 # 0 "<built-in>"
 # 0 "<command-line>"

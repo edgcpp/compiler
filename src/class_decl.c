@@ -8415,7 +8415,7 @@ want to be sure that the base classes pointed to from the derivation
 path entries are also on the base classes list of class_type.
 */
 {
-  if (!no_very_expensive_checking) {
+  if (expensive_checking(eck_base_path_consistency)) {
     a_derivation_step_ptr        dsp, tail;
     a_base_class_ptr             bcp;
     a_base_class_derivation_ptr  bcdp;
@@ -8428,17 +8428,20 @@ path entries are also on the base classes list of class_type.
        if base_class is marked as direct, none otherwise. */
     count = 0;
     for (bcdp = base_class->derivation; bcdp != NULL; bcdp = bcdp->next) {
+      tally_expensive_op(1);
       if (bcdp->direct) ++count;
     }  /* for */
     check_assertion((a_boolean)base_class->direct == (count == 1));
     /* There should be exactly one preferred derivation. */
     count = 0;
     for (bcdp = base_class->derivation; bcdp != NULL; bcdp = bcdp->next) {
+      tally_expensive_op(1);
       if (bcdp->preferred) ++count;
     }  /* for */
     check_assertion(count == 1);
     /* Examine each derivation's path. */
     for (bcdp = base_class->derivation; bcdp != NULL; bcdp = bcdp->next) {
+      tally_expensive_op(1);
       /* The path should not be NULL. */
       check_assertion(bcdp->path != NULL && bcdp->path_tail != NULL);
       /* The first step should be either a direct base class or a virtual base
@@ -8448,9 +8451,11 @@ path entries are also on the base classes list of class_type.
       /* Go through each step of the path. */
       tail = bcdp->path_tail;
       for (dsp = bcdp->path; dsp != tail->next; dsp = dsp->next) {
+        tally_expensive_op(1);
         /* Be sure the base class entry pointed to from the step entry is
            actually on the class type's list of base classes. */
         for (bcp = base_classes_of(class_type); bcp != NULL; bcp = bcp->next) {
+          tally_expensive_op(1);
           if (bcp == dsp->base_class) break;
           check_assertion(bcp->next != NULL);
         }  /* if */

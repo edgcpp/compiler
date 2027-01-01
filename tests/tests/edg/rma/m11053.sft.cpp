@@ -1,4 +1,4 @@
-//options_all:-r -x -tused --set_flag=no_checking_pragmas
+//options_all:-r -x -tused --disable-expensive-check=checking_pragmas
 //options: --strict;cn
 
 // #053 _113p41a can't adjust if derived has same mem name

@@ -160,7 +160,6 @@ STATIC_THREAD a_boolean
 			   cleared by a --set_flag or --clear_flag option, so
 			   that the language mode does not determine it. */
 
-
 static void add_config_dependent_option_description(
 				an_option_kind		kind,
 				a_const_char		*keyword,
@@ -1336,6 +1335,12 @@ Initialize the option information table.
   add_option_description(optk_set_flag, "clear_flag", '\0',
                          /*value=*/FALSE, /*arg_required=*/TRUE,
                          pchek_command_line);
+#if DEBUG
+  add_option_description(optk_disable_expensive_check,
+                         "disable-expensive-check", '\0',
+                         /*value=*/TRUE, /*arg_required=*/TRUE,
+                         pchek_command_line);
+#endif /* DEBUG */
 #if UPC_EXTENSIONS_ALLOWED
   add_option_description(optk_upc_mode,
                          "upc",
@@ -2501,8 +2506,6 @@ STATIC_THREAD a_flag_name
   { "space_used", &display_space_used },
 #endif /* DEBUG */
   { "use_nonstd_partial_ordering", &use_nonstd_partial_ordering },
-  { "no_checking_pragmas", &no_checking_pragmas },
-  { "no_find_pragma_validation", &no_find_pragma_validation },
   { "warn_on_try_statement", &warn_on_try_statement },
 #if WRITE_CPPCLI_PORTABLE_ASSEMBLIES
   { "generate_portable_assemblies", &generate_portable_assemblies },
@@ -2526,7 +2529,6 @@ STATIC_THREAD a_flag_name
   { "coroutines", &coroutines_enabled },
   { "suppress_deferral_on_partial_spec_members",
     &suppress_deferral_on_partial_spec_members },
-  { "no_very_expensive_checking", &no_very_expensive_checking },
   { "diag_override_does_not_affect_sfinae",
     &diag_override_does_not_affect_sfinae },
 #if BUILTIN_FUNCTIONS_ENABLED
@@ -11897,6 +11899,13 @@ enable_microsoft_mode:
         /* Set the value of a specified flag name. */
         set_flag_value(opt_arg, opt_value);
         break;
+#if DEBUG
+      case optk_disable_expensive_check:
+        if (!disable_expensive_check(opt_arg)) {
+          str_command_line_error(ec_cl_unknown_expensive_check, opt_arg);
+        }  /* if */
+        break;
+#endif /* DEBUG */
 #if UPC_EXTENSIONS_ALLOWED
       case optk_upc_mode:
         /* Enable (or disable) support for Unified Parallel C.  Specifying
@@ -13456,7 +13465,6 @@ variables declared in cmd_line.h.
   instantiate_before_pch_creation = INSTANTIATE_BEFORE_PCH_CREATION;
   null_template_ptr_arg_enabled = FALSE;
   template_linkage_depends_on_instantiation_args = TRUE;
-  no_very_expensive_checking = FALSE;
 #if AUTOMATIC_TEMPLATE_INSTANTIATION
   automatic_instantiation_mode = DEFAULT_AUTOMATIC_INSTANTIATION_MODE;
   suppress_instantiation_flags = FALSE;
@@ -13691,7 +13699,6 @@ variables declared in cmd_line.h.
 #endif /* EXPENSIVE_CHECKING */
   use_nonstd_partial_ordering = FALSE;
   no_checking_pragmas = FALSE;
-  no_find_pragma_validation = FALSE;
 #if DEBUG
   display_space_used = FALSE;
 #endif /* DEBUG */

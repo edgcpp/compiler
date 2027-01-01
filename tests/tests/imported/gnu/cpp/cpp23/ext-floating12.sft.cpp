@@ -1,5 +1,5 @@
 //type: fn
-//options: --c++23
+//options:--c++23 --disable-expensive-check=member_parent_scope
 # 0 "./cpp23/ext-floating12.C"
 # 0 "<built-in>"
 # 0 "<command-line>"

@@ -1,6 +1,6 @@
 //type: rp
 //options: --c++17
-//options_all: --set_flag=no_checking_pragmas
+//options_all: --disable-expensive-check=checking_pragmas
 // PR c++/70796
 // { dg-do run { target c++11 } }
 // { dg-options "-fstrong-eval-order" { target c++14_down } }

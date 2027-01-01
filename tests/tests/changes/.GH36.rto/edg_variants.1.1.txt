@@ -1,4 +1,4 @@
-fe_only -DTEST_NUMBER=1 --c++26 --set_flag reflection Test_name.c
+fe_only -DTEST_NUMBER=1 --c++26 --set_flag reflection --disable-expensive-check=member_parent_scope Test_name.c
 "/usr/include/wchar.h", line 432: error: identifier "_Float128" is undefined
   extern _Float128 wcstof128 (const wchar_t *__restrict __nptr,
          ^

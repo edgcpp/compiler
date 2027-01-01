@@ -1,5 +1,5 @@
 //type:fp
-//options:--c++26 --set_flag reflection
+//options:--c++26 --set_flag reflection --disable-expensive-check=member_parent_scope
 //use_system_includes: true
 //edg_header_pack: meta
 //require:TARG_SUPPORTS_X86_64 1

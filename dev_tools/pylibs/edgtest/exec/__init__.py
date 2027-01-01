@@ -471,14 +471,23 @@ async def invoke_tested_process(test_descript: runtest.TestDescription,
     injected_command_args.copy() if injected_command_args else []
   )
   injected_command_args.append('--no_wrap_diagnostics')
-  if faster_mode:
-    injected_command_args.append('--set_flag=no_very_expensive_checking')
+  if faster_mode and build_constants.debug:
+    injected_command_args.append('--disable-expensive-check=all')
 
   # If --il_display is used, checking pragma variance between faster and
   # non-faster modes can cause output divergence.  Do not inject checking
   # pragmas in --il_display tests.
-  if _IL_DISP_REGEX.search(command_args_str) is not None:
-    injected_command_args.append('--set_flag=no_checking_pragmas')
+  if (build_constants.debug and
+      _IL_DISP_REGEX.search(command_args_str) is not None):
+    injected_command_args.append('--disable-expensive-check=checking_pragmas')
+
+  # Test directives use the joined form for debug-only check controls.
+  # Omit them in release invocations while retaining the recording identity.
+  if not build_constants.debug:
+    command_args = [
+      arg for arg in command_args
+      if not arg.startswith('--disable-expensive-check=')
+    ]
 
   return_code = await invoke_recorded_process(
     exec_cmd,

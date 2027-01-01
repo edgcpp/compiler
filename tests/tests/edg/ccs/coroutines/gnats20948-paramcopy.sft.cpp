@@ -1,5 +1,5 @@
 //type:cp
-//options_all:--c++20 --set_flag=coroutines --set_flag=no_checking_pragmas -tused
+//options_all:--c++20 --set_flag=coroutines --disable-expensive-check=checking_pragmas -tused
 //linker_options:--c_to_obj_option -Dco_return=return
 //require:BACK_END_IS_CP_GEN_BE 1
 

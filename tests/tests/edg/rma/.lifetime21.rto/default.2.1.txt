@@ -1,4 +1,4 @@
-cpfe -DTEST_NUMBER=2 -r -x -tused --set_flag=no_checking_pragmas Test_name.c
+cpfe -DTEST_NUMBER=2 -r -x -tused --disable-expensive-check=checking_pragmas Test_name.c
 "Test_name.c", line 16: remark: destructor for base class "A" (declared at line 5) is not virtual
   struct C : public A, public B {
                     ^

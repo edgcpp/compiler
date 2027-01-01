@@ -1,4 +1,4 @@
-fe_only -DTEST_NUMBER=2 -W -r --diag_suppress 174 --set_flag=no_checking_pragmas --c++20 Test_name.c
+fe_only -DTEST_NUMBER=2 -W -r --diag_suppress 174 --disable-expensive-check=checking_pragmas --c++20 Test_name.c
 "Test_name.c", line 8: error: an unparenthesized comma operator in an array subscript expression is deprecated
   int r = x[f(), two]; // deprecated
                ^

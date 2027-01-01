@@ -1,5 +1,5 @@
 //type: fp
-//options:  -W
+//options:-W --disable-expensive-check=find_pragma_validation
 # 0 "./other/i386-2.C"
 # 0 "<built-in>"
 # 0 "<command-line>"

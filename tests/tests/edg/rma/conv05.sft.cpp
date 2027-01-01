@@ -1,4 +1,4 @@
-//options_all:-r -x -tused --set_flag=no_checking_pragmas
+//options_all:-r -x -tused --disable-expensive-check=checking_pragmas
 //options: --cfront_3.0;rp:;rp
 
 // Different behavior and diagnostics in cfront 2.1 mode

@@ -2532,6 +2532,12 @@ severe diagnostic issued in this compilation.  This routine does not return.
 */
 {
 #if !USING_DRIVER && !STANDALONE_UTILITY_PROGRAM
+#if !MAKE_FRONT_END_CALLABLE
+#if EXPENSIVE_CHECKING_REPORTING
+  analyze_expensive_checking();
+#endif /* EXPENSIVE_CHECKING_REPORTING */
+  checking_cleanup();
+#endif /* !MAKE_FRONT_END_CALLABLE */
   if (output_mode == om_text) {
     /* For the more serious severities, write a message about the abrupt
        termination. */

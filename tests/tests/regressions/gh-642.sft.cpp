@@ -1,5 +1,5 @@
 //type:fp
-//options:--c++20:--c++20 --gnu_version 150200:--c++20 --clang_version 230100:--ms_c++20 --microsoft_version 1952
+//options:--c++20 --disable-expensive-check=base_path_consistency:--c++20 --gnu_version 150200 --disable-expensive-check=base_path_consistency:--c++20 --clang_version 230100 --disable-expensive-check=base_path_consistency:--ms_c++20 --microsoft_version 1952 --disable-expensive-check=base_path_consistency
 // Member lookup in base classes visits only the direct base classes of each
 // class and reaches indirect base classes by recursion.  Check that the
 // results of such lookups are unchanged for deep hierarchies, shared and
