@@ -1,0 +1,274 @@
+#!/bin/bash
+
+# Part of the EDG Compiler Project, under the Apache License v2.0 with LLVM
+# Exceptions.
+# See https://edgcpp.org/LICENSE.txt for license information.
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+# Build Boost's compiled libraries with cpfe and check the result against a
+# GCC build of the same tree (see .github/workflows/boost-build.yml).  Run it
+# inside the dev-env or ci-runner container (edg-exec on a host):
+#
+#   build-boost build <gcc|edg> <boost-dir> <out-dir>
+#     Run b2 for every compiled library but Boost.Cobalt, Boost.MPI and
+#     Boost.GraphParallel, with GCC or with cpfe through edg-gxx, and write
+#     into <out-dir>: b2.log, b2.exit, the staged libraries (stage/lib),
+#     their names (libs.txt), and the results of b2's configuration checks
+#     (checks.txt).  For edg, logs/ holds edg-gxx's records of failures
+#     (failures/*.json), front end diagnostics (diags.jsonl) and timings
+#     (compiles.jsonl).  MPI and GraphParallel are left out because this
+#     job does not install or configure an MPI implementation.
+
+#
+#   build-boost compare <gcc-out-dir> <edg-out-dir>
+#     Check that both builds staged the same libraries and that the
+#     configuration checks agree (b2 quietly leaves out a library, or part
+#     of one, when a check fails).
+#
+#   build-boost smoke <boost-dir> <edg-out-dir> [<smoke.cpp option>...]
+#     Build smoke.cpp with cpfe against the libraries the edg build staged,
+#     and run it.
+#
+# <boost-dir> is a checkout of the Boost superproject with its submodules,
+# with b2 bootstrapped (./bootstrap.sh).  The cpfe build directory is
+# $CPFE_BUILD_DIR, by default build/gcc-release in this checkout (a release
+# cpfe builds Boost about 12 times as fast as a debug one).  b2 runs
+# $JOBS (by default, nproc) jobs at once.  For example, from the root of
+# this checkout:
+#
+#   edg-exec -- cmake --preset linux-gcc-release
+#   edg-exec --wdir build/gcc-release -- ninja
+#   git clone --recurse-submodules --depth 1 --shallow-submodules \
+#     https://github.com/boostorg/boost.git .tmp/boost/boost
+#   edg-exec --wdir .tmp/boost/boost -- ./bootstrap.sh
+#   edg-exec -- dev_tools/boost/build-boost build gcc .tmp/boost/boost \
+#     .tmp/boost/gcc
+#   edg-exec -- dev_tools/boost/build-boost build edg .tmp/boost/boost \
+#     .tmp/boost/edg
+#   edg-exec -- dev_tools/boost/build-boost compare .tmp/boost/gcc \
+#     .tmp/boost/edg
+#   edg-exec -- dev_tools/boost/build-boost smoke .tmp/boost/boost \
+#     .tmp/boost/edg
+
+set -eo pipefail
+
+script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+repo_dir=$(cd "${script_dir}/../.." && pwd)
+
+function usage {
+  sed -n '/^#   build-boost/p' "${BASH_SOURCE[0]}" | sed 's/^#   /usage: /' >&2
+  exit 2
+}
+
+function use_cpfe {
+  local build_dir=${CPFE_BUILD_DIR:-${repo_dir}/build/gcc-release}
+  if [[ ! -f "${build_dir}/environment.sh" ]]; then
+    echo "error: no cpfe build in ${build_dir}" >&2
+    exit 2
+  fi
+  # Sets CPFE and ECCP_LIBDIR for edg-gxx.
+  source "${build_dir}/environment.sh"
+}
+
+# The results of b2's configuration checks in a b2 log, one per line, as
+# "<check> : <result> : <property set>", sorted.  b2 numbers the property
+# sets ("yes [2]") in the order it meets them and lists them at the end
+# ("[2] gcc-15/release/..."), so the number is replaced by the set.
+function config_checks {
+  awk '
+    /^\[[0-9]+\] / {
+      sets[substr($1, 2, length($1) - 2)] = substr($0, length($1) + 2)
+      next
+    }
+    /^    - .* : / {
+      lines[++n] = substr($0, 7)
+    }
+    END {
+      for (i = 1; i <= n; ++i) {
+        line = lines[i]
+        set = ""
+        if (match(line, / \[[0-9]+\]$/)) {
+          set = " : " sets[substr(line, RSTART + 2, RLENGTH - 3)]
+          line = substr(line, 1, RSTART - 1)
+        }
+        gsub(/  +/, " ", line)
+        print line set
+      }
+    }
+  ' "$1" | LC_ALL=C sort -u
+}
+
+function build {
+  local toolset=$1 boost_dir out_dir
+  boost_dir=$(realpath "$2")
+  mkdir -p "$3"
+  out_dir=$(realpath "$3")
+  case "${toolset}" in
+    gcc)
+      echo 'using gcc ;' > "${out_dir}/user-config.jam"
+      ;;
+    edg)
+      use_cpfe
+      export EDG_GXX_LOG_DIR=${out_dir}/logs
+      echo "using gcc : $(gcc -dumpversion) : \"${script_dir}/edg-gxx\" ;" \
+        > "${out_dir}/user-config.jam"
+      ;;
+    *)
+      usage
+      ;;
+  esac
+
+  # bootstrap.sh writes "option.set keep-going : false ;", which overrides
+  # --keep-going.  Keep going, so that one failure doesn't hide others.
+  sed -i '/option.set keep-going : false ;/d' "${boost_dir}/project-config.jam"
+
+  # Some configuration checks include headers through the boost/ tree (e.g.,
+  # Boost.Thread's has_atomic_flag_lockfree), which b2 otherwise creates only
+  # during the build, so that those checks fail in the first build of a tree.
+  (
+    cd "${boost_dir}"
+    ./b2 --user-config="${out_dir}/user-config.jam" headers
+  ) > "${out_dir}/headers.log" 2>&1 || {
+    echo "error: b2 headers failed (see ${out_dir}/headers.log)" >&2
+    return 1
+  }
+
+  local status=0
+  echo "b2 (${toolset}) started $(date -u)"
+  (
+    cd "${boost_dir}"
+    ./b2 --user-config="${out_dir}/user-config.jam" --debug-configuration \
+      --build-dir="${out_dir}/build" --stagedir="${out_dir}/stage" \
+      -j"${JOBS:-$(nproc)}" --keep-going=yes --without-cobalt \
+      --without-mpi --without-graph_parallel
+  ) > "${out_dir}/b2.log" 2>&1 || status=$?
+
+  echo "b2 (${toolset}) finished $(date -u) with status ${status}"
+  echo "${status}" > "${out_dir}/b2.exit"
+  grep -E '^\.\.\.(updated|failed updating|skipped) [0-9]+ targets?\.\.\.$' \
+    "${out_dir}/b2.log" || true
+
+  { find "${out_dir}/stage/lib" -maxdepth 1 -name 'lib*' -printf '%f\n' \
+      2> /dev/null || true; } | LC_ALL=C sort > "${out_dir}/libs.txt"
+  config_checks "${out_dir}/b2.log" > "${out_dir}/checks.txt"
+  echo "$(wc -l < "${out_dir}/libs.txt") libraries staged"
+
+  if [[ ${status} -ne 0 ]]; then
+    grep -E '^\.\.\.failed ' "${out_dir}/b2.log" | head -n 50 >&2 || true
+  fi
+  return "${status}"
+}
+
+# Report the lines that only one of two sorted files has, and fail if there
+# are any.  The files are read once (they may be pipes), and the ci-runner
+# image has no diff.
+function compare_lines {
+  local what=$1 left=$2 right=$3 differences only_gcc only_edg
+  if [[ ! -f "${left}" ]]; then
+    echo "error: missing ${left}" >&2
+    return 1
+  fi
+  if [[ ! -f "${right}" ]]; then
+    echo "error: missing ${right}" >&2
+    return 1
+  fi
+  # set -e does not fail on errors in $(...); keep a failed comm from looking
+  # like equality.
+  if ! differences=$(LC_ALL=C comm -3 "${left}" "${right}"); then
+    echo "error: comm failed while comparing the ${what}" >&2
+    return 1
+  fi
+  if [[ -z "${differences}" ]]; then
+    return 0
+  fi
+  echo "error: the ${what} differ" >&2
+  # comm indents the lines that only the second file has with a tab.
+  only_gcc=$(grep -v $'^\t' <<< "${differences}" || true)
+  only_edg=$(grep $'^\t' <<< "${differences}" | cut -c 2- || true)
+  if [[ -n "${only_gcc}" ]]; then
+    echo "Only in the GCC build:"
+    echo "  ${only_gcc//$'\n'/$'\n'  }"
+  fi
+  if [[ -n "${only_edg}" ]]; then
+    echo "Only in the cpfe build:"
+    echo "  ${only_edg//$'\n'/$'\n'  }"
+  fi
+  return 1
+}
+
+function compare {
+  local gcc_dir=$1 edg_dir=$2 status=0
+  local gcc_checks edg_checks expected
+  for f in libs.txt checks.txt; do
+    if [[ ! -f "${gcc_dir}/${f}" ]]; then
+      echo "error: missing ${gcc_dir}/${f}" >&2
+      return 1
+    fi
+    if [[ ! -f "${edg_dir}/${f}" ]]; then
+      echo "error: missing ${edg_dir}/${f}" >&2
+      return 1
+    fi
+  done
+  compare_lines 'staged libraries' "${gcc_dir}/libs.txt" \
+    "${edg_dir}/libs.txt" || status=1
+  # Boost.Predef identifies cpfe as EDG rather than GCC, so BOOST_COMP_GNUC
+  # is 0 (GCC is only emulated); that is expected.
+  expected='^BOOST_COMP_GNUC '
+  gcc_checks=$(mktemp)
+  edg_checks=$(mktemp)
+  # grep exits 1 when nothing matches; that is fine once the files exist.
+  grep -Ev "${expected}" "${gcc_dir}/checks.txt" > "${gcc_checks}" || \
+    [[ $? -eq 1 ]]
+  grep -Ev "${expected}" "${edg_dir}/checks.txt" > "${edg_checks}" || \
+    [[ $? -eq 1 ]]
+  compare_lines 'configuration check results' "${gcc_checks}" \
+    "${edg_checks}" || status=1
+  rm -f "${gcc_checks}" "${edg_checks}"
+  if [[ ${status} -eq 0 ]]; then
+    echo "The same $(wc -l < "${edg_dir}/libs.txt") libraries and" \
+      "$(wc -l < "${edg_dir}/checks.txt") configuration check results"
+  fi
+  return "${status}"
+}
+
+function smoke {
+  local boost_dir out_dir
+  boost_dir=$(realpath "$1")
+  out_dir=$(realpath "$2")
+  shift 2
+  use_cpfe
+  export EDG_GXX_LOG_DIR=${out_dir}/smoke/logs
+  local lib_dir=${out_dir}/stage/lib
+  mkdir -p "${out_dir}/smoke"
+  cd "${out_dir}/smoke"
+  # The build's warnings are in its logs; keep this step's output short.
+  "${script_dir}/edg-gxx" -O2 -pthread -w "$@" -I"${boost_dir}" \
+    -c "${script_dir}/smoke.cpp" -o smoke.o
+  # -rpath-link lets the linker find the libraries' own dependencies (e.g.,
+  # libboost_charconv.so for libboost_json.so); LD_LIBRARY_PATH does the same
+  # when it runs.
+  "${script_dir}/edg-gxx" -pthread smoke.o -o smoke -L"${lib_dir}" \
+    -Wl,-rpath-link,"${lib_dir}" -lboost_filesystem -lboost_json \
+    -lboost_regex -lboost_program_options -lboost_date_time -lboost_url \
+    -lboost_serialization
+  LD_LIBRARY_PATH=${lib_dir} ./smoke
+}
+
+case "$1" in
+  build)
+    [[ $# -eq 4 ]] || usage
+    build "$2" "$3" "$4"
+    ;;
+  compare)
+    [[ $# -eq 3 ]] || usage
+    compare "$2" "$3"
+    ;;
+  smoke)
+    [[ $# -ge 3 ]] || usage
+    shift
+    smoke "$@"
+    ;;
+  *)
+    usage
+    ;;
+esac

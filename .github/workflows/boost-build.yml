@@ -1,0 +1,151 @@
+# Part of the EDG Compiler Project, under the Apache License v2.0 with LLVM
+# Exceptions.
+# See https://edgcpp.org/LICENSE.txt for license information.
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+#
+# Build the compiled libraries of the Boost superproject's master branch (the
+# release in progress) with a release cpfe and the C-generating back end,
+# through the g++-compatible driver dev_tools/boost/edg-gxx, and run a smoke
+# test of the libraries built.  Boost.Cobalt is left out: the C-generating
+# back end does not support coroutines (GH #179).  Boost.MPI and
+# Boost.GraphParallel are left out: this job does not install or configure
+# an MPI implementation.
+
+#
+# The same tree is first built with GCC.  That build failing means a problem
+# with Boost or with this job, not with cpfe.  The cpfe build must then stage
+# the same libraries and get the same results from b2's configuration checks
+# (b2 quietly leaves out a library, or part of one, when a check fails); see
+# dev_tools/boost/build-boost, which also runs these steps locally.
+#
+# Boost master moves, so this runs nightly and on demand (with any Boost
+# branch, tag or commit) rather than on every pull request; pull requests
+# run it only when they change it.
+
+name: Boost Build
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/boost-build.yml
+      - dev_tools/boost/**
+  schedule:
+    - cron: '41 7 * * *'
+  workflow_dispatch:
+    inputs:
+      boost_ref:
+        description: The Boost superproject branch, tag or commit to build
+        required: false
+        default: master
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  boost:
+    name: Boost (all but Cobalt, MPI, GraphParallel)
+    if: >-
+      github.event_name != 'schedule' ||
+      github.repository == 'edgcpp/compiler'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    container:
+      image: ghcr.io/edgcpp/ci-runner@sha256:1a594bb42ba068c4b7e0194235770335107e5e12e9f7a561f726450173a02b3f
+    defaults:
+      run:
+        shell: edg-container-exec "bash -eo pipefail {0}"
+    env:
+      EDG_BASE: ${{ github.workspace }}/bases/docker/dev-env/gcc
+      BOOST_REF: ${{ inputs.boost_ref || 'master' }}
+      # Relative to the checkout.
+      BOOST_WORK: .tmp/boost
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # What b2 looks for beyond the image: the Python headers for
+      # Boost.Python, compression libraries for Boost.Iostreams' filters, and
+      # ICU for Boost.Locale's ICU back end.
+      - name: Install Boost's dependencies
+        run: >-
+          dnf install -y python3-devel zlib-ng-compat-devel bzip2-devel
+          xz-devel libzstd-devel libicu-devel
+
+      - name: Configure linux-gcc-release
+        run: cmake --preset linux-gcc-release
+
+      - name: Build linux-gcc-release
+        run: cmake --build build/gcc-release
+
+      - name: Check out Boost
+        run: |
+          mkdir -p "${BOOST_WORK}"
+          cd "${BOOST_WORK}"
+          git init -q boost
+          # The submodule URLs are relative to origin's.
+          git -C boost remote add origin https://github.com/boostorg/boost.git
+          git -C boost fetch -q --depth 1 origin "${BOOST_REF}"
+          git -C boost checkout -q FETCH_HEAD
+          git -C boost submodule update -q --init --depth 1 --jobs 8
+          echo "Boost \`${BOOST_REF}\` at" \
+            "boostorg/boost@$(git -C boost rev-parse HEAD)" \
+            >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Build b2
+        run: cd "${BOOST_WORK}/boost" && ./bootstrap.sh
+
+      - name: Build Boost with GCC
+        id: gcc
+        run: |
+          if ! dev_tools/boost/build-boost build gcc "${BOOST_WORK}/boost" \
+               "${BOOST_WORK}/gcc"; then
+            echo "::error::The GCC build of Boost failed, so Boost or this" \
+              "job has a problem (not cpfe)."
+            exit 1
+          fi
+
+      - name: Build Boost with cpfe
+        id: edg
+        run: >-
+          dev_tools/boost/build-boost build edg "${BOOST_WORK}/boost"
+          "${BOOST_WORK}/edg"
+
+      - name: Compare with the GCC build
+        if: ${{ !cancelled() && steps.edg.outcome != 'skipped' }}
+        run: >-
+          dev_tools/boost/build-boost compare "${BOOST_WORK}/gcc"
+          "${BOOST_WORK}/edg"
+
+      # Boost.JSON is left out until GH #439 is fixed: the release cpfe's
+      # inliner turns an unaligned SSE2 load in it into an aligned one.
+      - name: Run the smoke test
+        if: ${{ !cancelled() && steps.edg.outcome == 'success' }}
+        run: >-
+          dev_tools/boost/build-boost smoke "${BOOST_WORK}/boost"
+          "${BOOST_WORK}/edg" -DSMOKE_SKIP_JSON
+
+      - name: Upload logs
+        if: ${{ failure() && steps.gcc.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: boost-build-logs
+          path: |
+            ${{ env.BOOST_WORK }}/*/b2.*
+            ${{ env.BOOST_WORK }}/*/headers.log
+            ${{ env.BOOST_WORK }}/*/libs.txt
+            ${{ env.BOOST_WORK }}/*/checks.txt
+            ${{ env.BOOST_WORK }}/*/user-config.jam
+            ${{ env.BOOST_WORK }}/edg/logs
+            ${{ env.BOOST_WORK }}/edg/smoke/logs
+          # BOOST_WORK is under .tmp/, which would otherwise be left out.
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 7
