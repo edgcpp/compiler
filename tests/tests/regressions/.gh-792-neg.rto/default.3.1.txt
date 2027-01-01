@@ -1,0 +1,22 @@
+fe_only -DTEST_NUMBER=3 --c++17 --clang --clang_version=210100 Test_name.c
+"Test_name.c", line 16: warning: out-of-order initializers are nonstandard in C++
+  S s = {.y = 2, .x = 1};          // Error: out of order.
+                  ^
+
+"Test_name.c", line 18: error: class "B::<unnamed>" has no field "z"
+  B b = {{{.z = 7}}};              // Error: z is not in the anonymous struct.
+            ^
+
+"Test_name.c", line 19: error: class "C::<unnamed>::<unnamed>" has no field "w"
+  C c = {{{{.w = 1}}}};            // Error: w is not in the anonymous struct.
+             ^
+
+"Test_name.c", line 21: error: invalid designator kind
+  E e[2] = {1, .y = 2};            // Error: .y applies to the array.
+                ^
+
+"Test_name.c", line 23: error: class "D" has no field "y"
+  D d = {1, .y = 2};               // Error: .y applies to D, not to its base.
+             ^
+
+4 errors detected in the compilation of "Test_name.c".

@@ -495,6 +495,16 @@ typedef struct an_init_state {
 			   This is only really needed when dealing with
 			   nonstandard anonymous unions (whose parents cannot
 			   otherwise be identified). */
+  a_type_ptr	braced_class;
+			/* While traversing an aggregate initializer in C++,
+			   the innermost class whose initializer is enclosed
+			   in braces, or NULL if there is none.  A designator
+			   applies to the object initialized by the innermost
+			   braces (C11 6.7.9p17), so a designator that follows
+			   the initializer of a member of an anonymous struct
+			   can continue that struct only if it is reached from
+			   this class through anonymous members alone (see
+			   designator_continues_anonymous_struct). */
   struct an_arg_match_summary
 		*arg_match;
 			/* Used by expression processing to track the worst

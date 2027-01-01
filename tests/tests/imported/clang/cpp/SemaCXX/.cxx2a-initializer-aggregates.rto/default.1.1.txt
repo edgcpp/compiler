@@ -81,14 +81,6 @@ fe_only -DTEST_NUMBER=1 --clang -tused -e 200 --no_wrap_diagnostics --clang_vers
     derived d = {.x = 1, .y = 2}; // expected-error {{'x' does not refer to any field}}
                   ^
 
-"Test_name.c", line 92: warning: out-of-order initializers are nonstandard in C++
-    derived d = {.x = 1, .y = 2}; // expected-error {{'x' does not refer to any field}}
-                  ^
-
-"Test_name.c", line 92: warning: out-of-order initializers are nonstandard in C++
-    derived d = {.x = 1, .y = 2}; // expected-error {{'x' does not refer to any field}}
-                          ^
-
 "Test_name.c", line 109: error: more than one instance of overloaded function "overload_resolution::f" matches the argument list:
             function "overload_resolution::f(overload_resolution::A)" (declared at line 107)
             function "overload_resolution::f(overload_resolution::B)" (declared at line 108)
