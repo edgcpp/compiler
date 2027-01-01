@@ -1,0 +1,11 @@
+[GH #744]
+IFC module files: write union types
+
+A module interface file was not written for a module interface that uses a
+union type (e.g., as a parameter type):  the writer asserted that the type
+is a class or a struct, although the rest of the writer handles unions.  The
+assertion was overly strict.  Union types are now written like class types,
+and an importing translation unit can use them.  The same assertion was hit
+for an internal union type created for a class with a user-provided
+constructor under the Cfront ABI (e.g., in the linux-gcc-legacy
+configuration).
