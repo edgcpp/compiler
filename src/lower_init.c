@@ -13561,7 +13561,7 @@ Do IL lowering of an enk_temp_init expression node.
                              (this is needed for optimized class rvalue "?"
                              operations). */
                           (is_variable_node(second_operand) &&
-                           node_variable(second_operand) == dip->variable));
+                           node_variable(second_operand) == ipd.variable));
           if (result_is_not_used) {
             /* The result is not used and the second operand has no side
                effects (because it's a simple variable reference).  Do

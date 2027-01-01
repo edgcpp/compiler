@@ -1,0 +1,31 @@
+[GH #819]
+Local static variables initialized by GNU statement expressions
+
+If the initializer of a local static variable was a GNU statement expression
+with a result of a class type that requires a constructor call, the lowered
+code contained two nested guard variables for the variable.  In an inline
+function or a function template instance both had the same name, and the
+generated C did not compile.  In other functions, the constructor was not
+called again if a first initialization had exited by throwing an exception
+after the constructor call.  For example (in GNU C++ modes):
+
+  struct S { int v; S(int i): v(i) {} S(const S &s): v(s.v) {} };
+  inline int f() {
+    static S s = ({ S(3); });  // Previously, two definitions of the guard
+    return s.v;                // variable _ZGVZ1fvE1s in the generated C.
+  }
+
+That is now fixed.  In addition, a local static reference bound to such a
+result was not initialized if the result was a constant but the statement
+expression as a whole was not:
+
+  struct C {
+    int v;
+    constexpr C(int i): v(i) {}
+    constexpr C(const C &c): v(c.v) {}
+  };
+  void h();
+  int g() {
+    static const C &r = ({ h(); C(3); });
+    return r.v;  // Previously returned 0; now returns 3.
+  }

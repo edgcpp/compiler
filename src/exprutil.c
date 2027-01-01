@@ -7246,6 +7246,23 @@ statements in the dropped expression.
 }  /* eliminate_stmt_expr_refs_if_operand_dropped */
 
 
+static void eliminate_stmt_expr_refs_in_dropped_expr(an_expr_node_ptr  expr)
+/*
+expr is being dropped because an expression that contains it was folded to a
+constant.  If it contains GNU statement expressions, folded or not, eliminate
+any IL entries that refer to statements in them.
+*/
+{
+  if (innermost_function_scope != NULL &&
+      current_routine_entry()->contains_statement_expression) {
+    eliminate_statement_expr_pragmas(expr);
+#if GENERATE_SOURCE_SEQUENCE_LISTS
+    eliminate_statement_expr_src_seq_entries(expr);
+#endif /* GENERATE_SOURCE_SEQUENCE_LISTS */
+  }  /* if */
+}  /* eliminate_stmt_expr_refs_in_dropped_expr */
+
+
 static a_boolean expr_fold_constexpr_call(an_expr_node_ptr  call_expr,
                                           a_routine_ptr     *p_rout,
                                           an_operand        *result,
@@ -18638,6 +18655,12 @@ successful folding.
              (non-local) memory region and the expression can be attached
              directly. */
           add_temp_init_backing_expression(folded_con, orig_dip);
+        } else {
+          /* The arguments are dropped. */
+          an_expr_node_ptr  arg;
+          for (arg = args; arg != NULL; arg = arg->next) {
+            eliminate_stmt_expr_refs_in_dropped_expr(arg);
+          }  /* for */
         }  /* if */
       } else {
         release_local_constant(&folded_con);
@@ -23087,15 +23110,18 @@ lvalue_adjust:
 #if EXTRA_SOURCE_POSITIONS_IN_IL
       node->expr_range = saved_expr_range;
 #endif /* EXTRA_SOURCE_POSITIONS_IN_IL */
-    } else if (con_expr_value->expr != NULL) {
-      /* We need to clear the expression pointer in the constant (someone
-         decided we don't want to record the expression, possibly because
-         of memory region problems). */
-      a_constant_ptr con_copy = local_constant();
-      copy_constant(con_expr_value, con_copy);
-      con_copy->expr = NULL;
-      con_expr_value = alloc_shareable_constant(con_copy);
-      release_local_constant(&con_copy);
+    } else {
+      if (con_expr_value->expr != NULL) {
+        /* We need to clear the expression pointer in the constant (someone
+           decided we don't want to record the expression, possibly because
+           of memory region problems). */
+        a_constant_ptr con_copy = local_constant();
+        copy_constant(con_expr_value, con_copy);
+        con_copy->expr = NULL;
+        con_expr_value = alloc_shareable_constant(con_copy);
+        release_local_constant(&con_copy);
+      }  /* if */
+      if (node != NULL) eliminate_stmt_expr_refs_in_dropped_expr(node);
     }  /* if */
     node = NULL;
   } else if (template_constant) {
