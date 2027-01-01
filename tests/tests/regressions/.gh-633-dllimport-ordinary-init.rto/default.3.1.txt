@@ -1,0 +1,17 @@
+fe_only -DTEST_NUMBER=3 --c++17 --clang --ms_extensions Test_name.c
+global_dynamic: no static vtable
+global_explicit: static vtable
+global_explicit_braced: static vtable
+global_implicit: static vtable
+global_implicit_braced: static vtable
+global_member: static vtable
+global_member_braced: static vtable
+local_dynamic: no static vtable
+local_explicit: static vtable
+local_explicit_braced: static vtable
+local_implicit: static vtable
+local_implicit_braced: static vtable
+local_member: static vtable
+local_member_braced: static vtable
+lifetime temporary implicit static vtables: 2
+lifetime temporary explicit static vtables: 2
