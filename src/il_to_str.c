@@ -8655,9 +8655,12 @@ is properly maintained.  Do the output as indicated by octl.
 
 STATIC_THREAD uintptr_t
                 unique_id_counter;
-                        /* A ticket counter used by
-                           generate_unique_id_for_temporary to generate stable
-                           unique identifiers for a given pointer. */
+                        /* The counter for file-scope temporary names. */
+
+STATIC_THREAD uintptr_t
+                local_unique_id_counter;
+                        /* The counter for temporary names in the outermost
+                           function definition being generated. */
 
 namespace {
 
@@ -8690,23 +8693,59 @@ golden-ratio constant scaled to the width of uintptr_t (simply truncating the
 
 using a_ptr_unique_id_map = Ptr_map<a_temporary_key, uintptr_t,
                                     General_allocator>;
-                        /* The type of ptr_to_unique_id used to map an
-                           arbitrary pointer to a unique identifier from the
-                           unique_id_counter. */
+                        /* A map from an IL pointer to a temporary ID. */
 
 STATIC_THREAD a_ptr_unique_id_map
                 *ptr_to_unique_id;
-                        /* A map of a given pointer to its unique identifiers
-                           from the unique_id_counter used by
-                           generate_unique_id_for_temporary. */
+                        /* The map for file-scope temporaries, retained for
+                           the entire generated file. */
+
+STATIC_THREAD a_ptr_unique_id_map
+                *ptr_to_local_unique_id;
+                        /* The map shared by an outermost function definition
+                           and any nested function definitions. */
+
+STATIC_THREAD unsigned int
+                temporary_naming_depth;
+                        /* The number of function definitions currently being
+                           generated, including nested definitions. */
+
+
+void push_temporary_naming_scope()
+/*
+Note that a function definition is being generated.  Start a new naming
+scope only for an outermost function; nested function definitions share its
+map and counter.
+*/
+{
+  if (temporary_naming_depth == 0) {
+    local_unique_id_counter = 0;
+  }  /* if */
+  ++temporary_naming_depth;
+}  /* push_temporary_naming_scope */
+
+
+void pop_temporary_naming_scope()
+/*
+Note that the generation of the definition noted by the matching
+push_temporary_naming_scope is complete.  Discard local names when the
+outermost function definition is complete.
+*/
+{
+  check_assertion(temporary_naming_depth > 0);
+  --temporary_naming_depth;
+  if (temporary_naming_depth == 0) {
+    ptr_to_local_unique_id->clear();
+  }  /* if */
+}  /* pop_temporary_naming_scope */
 
 
 static uintptr_t generate_unique_id_for_temporary(void *ptr)
 /*
-Return an identifier unique to the current generated file for the given IL
-pointer.  Identifiers are assigned in order of first use, so (unlike the IL
-pointer itself) they do not depend on where the IL happens to be allocated,
-and the generated output is reproducible from run to run.
+Return an identifier for the given IL pointer, unique within its naming scope.
+File-scope identifiers last for the entire generated file.  Local identifiers
+last for the outermost function definition being generated, including all
+nested function definitions.
 */
 {
   uintptr_t result;
@@ -8716,10 +8755,19 @@ and the generated output is reproducible from run to run.
   } else {
     a_temporary_key key = (a_temporary_key)(uintptr_t)ptr;
 
-    result = ptr_to_unique_id->get(key);
-    if (result == 0) {
-      result = ++unique_id_counter;
-      ptr_to_unique_id->map(key, result);
+    if (in_file_scope(ptr)) {
+      result = ptr_to_unique_id->get(key);
+      if (result == 0) {
+        result = ++unique_id_counter;
+        ptr_to_unique_id->map(key, result);
+      }  /* if */
+    } else {
+      check_assertion(temporary_naming_depth > 0);
+      result = ptr_to_local_unique_id->get(key);
+      if (result == 0) {
+        result = ++local_unique_id_counter;
+        ptr_to_local_unique_id->map(key, result);
+      }  /* if */
     }  /* if */
   }  /* if */
   return result;
@@ -8731,7 +8779,9 @@ a_temp_var_name_buffer form_temporary_name_for_back_end(void *ptr)
 Return a temporary name generated for the given IL pointer.
 */
 {
-  a_temp_var_name_buffer result("__T", generate_unique_id_for_temporary(ptr));
+  a_temp_var_name_buffer result(ptr != NULL && in_file_scope(ptr) ?
+                                 "__TF" : "__T",
+                               generate_unique_id_for_temporary(ptr));
   return result;
 }  /* form_temporary_name_for_back_end */
 
@@ -8743,6 +8793,7 @@ are initializations that must be redone for each generated file.
 */
 {
   unique_id_counter = 0;
+  local_unique_id_counter = 0;
   if (ptr_to_unique_id == NULL) {
     ptr_to_unique_id = alloc_general_of_type(a_ptr_unique_id_map);
     construct(ptr_to_unique_id, /*mask_width=*/10u);
@@ -8751,6 +8802,13 @@ are initializations that must be redone for each generated file.
        allocated until general memory is released. */
     ptr_to_unique_id->clear();
   }  /* if */
+  if (ptr_to_local_unique_id == NULL) {
+    ptr_to_local_unique_id = alloc_general_of_type(a_ptr_unique_id_map);
+    construct(ptr_to_local_unique_id, /*mask_width=*/4u);
+  } else {
+    ptr_to_local_unique_id->clear();
+  }  /* if */
+  check_assertion(temporary_naming_depth == 0);
 }  /* il_to_str_back_end_file_init */
 
 #endif /* BACK_END_IS_C_GEN_BE || BACK_END_IS_CP_GEN_BE */
@@ -8767,6 +8825,8 @@ One-time initialization for il_to_str static variables.
 #endif /* BACK_END_IS_CP_GEN_BE */
 #if BACK_END_IS_C_GEN_BE || BACK_END_IS_CP_GEN_BE
   ptr_to_unique_id = NULL;
+  ptr_to_local_unique_id = NULL;
+  temporary_naming_depth = 0;
 #endif /* BACK_END_IS_C_GEN_BE || BACK_END_IS_CP_GEN_BE */
 #if BACK_END_IS_C_GEN_BE
 #if LONG_DOUBLE_AS_DOUBLE_IN_GENERATED_C
