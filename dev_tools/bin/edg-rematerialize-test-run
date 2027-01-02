@@ -21,7 +21,7 @@ import edgtest.expectations
 import edgutil
 
 from datetime import datetime
-from typing import Dict, Iterable, List, Optional, Set, Tuple
+from typing import Any, Coroutine, Dict, Iterable, List, Optional, Set, Tuple
 from pathlib import Path, PurePosixPath
 
 from edgutil import eprint
@@ -240,6 +240,20 @@ def collect_affected_tests(test_fs: edgtest.TestFileSystem,
 
   return result
 
+class TaskLoop:
+  '''Schedules jobs with a shared limit on concurrently running work.'''
+
+  def __init__(self, loop: asyncio.AbstractEventLoop) -> None:
+    self._loop = loop
+    self._semaphore = asyncio.Semaphore(os.cpu_count() or 1)
+
+  def create_task(self, job: Coroutine[Any, Any, Any]) -> asyncio.Task:
+    async def run() -> Any:
+      async with self._semaphore:
+        return await job
+
+    return self._loop.create_task(run())
+
 async def patch_file(output_dir: Path,
                      input_dir: Path,
                      relative_path: PurePosixPath,
@@ -265,7 +279,7 @@ async def patch_file(output_dir: Path,
     output_path.unlink()
   return patch_proc.returncode == 0
 
-async def patch_files_with_prefix(loop: asyncio.AbstractEventLoop,
+async def patch_files_with_prefix(task_loop: TaskLoop,
                                   output_dir: Path,
                                   input_dir: Path,
                                   prefix: str,
@@ -275,7 +289,7 @@ async def patch_files_with_prefix(loop: asyncio.AbstractEventLoop,
   for diff_file in diff_files:
     if not diff_file.file_name.startswith(prefix):
       continue
-    subtasks.append(loop.create_task(
+    subtasks.append(task_loop.create_task(
       patch_file(
         output_dir,
         input_dir,
@@ -302,9 +316,9 @@ async def materialize_tests(loop: asyncio.AbstractEventLoop,
     relative_dir = test.parent.relative_to(tests_dir)
     edgtest.copy_raw_test_files(test, output_dir.joinpath(relative_dir))
 
-  # Patch the tests.
+  # Bound patch processes so large diffs stay below container PID limits.
   return await patch_files_with_prefix(
-    loop,
+    TaskLoop(loop),
     output_dir,
     tests_dir,
     'tests/tests/',
@@ -609,7 +623,7 @@ def load_test_suite_expectations(test_fs: edgtest.TestFileSystem,
       all_expectations[test_name] = []
     all_expectations[test_name].append(line)
 
-async def simulate_config_testing(loop: asyncio.AbstractEventLoop,
+async def simulate_config_testing(task_loop: TaskLoop,
                                   test_fs: edgtest.TestFileSystem,
                                   new_run_dir: Path,
                                   patched_tests_dir: Path,
@@ -643,7 +657,7 @@ async def simulate_config_testing(loop: asyncio.AbstractEventLoop,
 
       # Overwrite/patch any modified expectations files.
       await patch_files_with_prefix(
-        loop,
+        task_loop,
         dst_expectations,
         src_expectations,
         f"tests/expectations/{config_to_load}/",
@@ -678,7 +692,7 @@ async def simulate_config_testing(loop: asyncio.AbstractEventLoop,
       test_path.relative_to(test_fs.tests_dir)
     )
     subtasks.append(
-      loop.create_task(
+      task_loop.create_task(
         simulate_test(
           test_fs,
           config_run_dir,
@@ -728,10 +742,12 @@ async def simulate_testing(loop: asyncio.AbstractEventLoop,
     ancestors = set(test_fs.get_config_chain(config))
     if ancestors & test_change_state.configs:
       configs.add(config)
+  # Share the process limit across all concurrently simulated configurations.
+  task_loop = TaskLoop(loop)
   await asyncio.gather(
     *(
       simulate_config_testing(
-        loop,
+        task_loop,
         test_fs,
         new_run_dir,
         patched_tests_dir,
