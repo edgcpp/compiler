@@ -3427,6 +3427,10 @@ typedef unsigned an_open_file_flag_set;
 #define OFF_COMMAND_LINE	0x10u
 			/* TRUE if an open failure should be reported as a
 			   command-line error. */
+#define OFF_WARNING		0x20u
+			/* TRUE if an open failure should be reported as a
+			   warning (and a NULL file pointer returned).
+			   Mutually exclusive with OFF_COMMAND_LINE. */
 #if DEBUG
 #define OFF_FORCE_ERROR		0x80000000u
 			/* TRUE if the open operation should be considered to

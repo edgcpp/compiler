@@ -8003,12 +8003,12 @@ a catastrophic error is not issued, FALSE is returned.
       /* The file could not be opened.  This is normally a catastrophic error
          unless continue_on_open_failure is TRUE. */
       if (continue_on_open_failure) {
-        file_open_error(es_discretionary_error, ec_source, file_name,
-                        &open_result);
+        file_open_diag(es_discretionary_error, ec_source, file_name,
+                       &open_result);
       } else {
-        file_open_error(is_preinclude ? es_command_line_error : es_catastrophe,
-                        is_embed ? ec_embed : ec_source, file_name,
-                        &open_result);
+        file_open_diag(is_preinclude ? es_command_line_error : es_catastrophe,
+                       is_embed ? ec_embed : ec_source, file_name,
+                       &open_result);
       }  /* if */
     }  /* if */
   }  /* if */
@@ -8577,14 +8577,14 @@ at the next level down.
         /* File could not be re-opened; it was probably deleted since the
            compilation started or the Unicode encoding changed since it was
            last opened. */
-        file_open_error(es_catastrophe, ec_source, curr_ise->full_name,
-                        &open_result);
+        file_open_diag(es_catastrophe, ec_source, curr_ise->full_name,
+                       &open_result);
       }  /* if */
       if (fseek(curr_ise->file, curr_ise->position, SEEK_SET) != 0) {
         /* The seek could not be done.  Again, this implies some change
            in the file since last it was opened. */
-        file_open_error(es_catastrophe, ec_source, curr_ise->full_name,
-                        &open_result);
+        file_open_diag(es_catastrophe, ec_source, curr_ise->full_name,
+                       &open_result);
       }  /* if */
     }  /* if */
     curr_input_stream = curr_ise->file;

@@ -1,0 +1,14 @@
+#!/bin/bash
+# Compile with --pch when the PCH file cannot be opened for writing.
+
+echo "The PCH directory is read-only:"
+mkdir -p read_only_dir
+chmod a-w read_only_dir
+eccp --cpfe_only --pch --pch_dir read_only_dir --pch_messages "$@"
+status=$?
+chmod u+w read_only_dir
+[ $status -eq 0 ] || exit $status
+
+echo "A directory has the name of the PCH file:"
+mkdir -p pch_dir/Test_name.pch
+eccp --cpfe_only --pch --pch_dir pch_dir --pch_messages "$@"

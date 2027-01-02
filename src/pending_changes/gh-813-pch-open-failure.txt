@@ -1,0 +1,7 @@
+[GH #813]
+Failure to open a precompiled header file for writing is now a warning
+
+When a precompiled header file that is created automatically (e.g., via
+--pch) cannot be opened for writing, a warning is now issued instead of a
+catastrophic error, and the compilation continues.  Failures during
+explicit creation (e.g., via --create_pch) are unchanged.

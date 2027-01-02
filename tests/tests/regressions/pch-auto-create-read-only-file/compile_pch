@@ -1,0 +1,13 @@
+#!/bin/bash
+# Compile with --pch when a read-only file with the name of the PCH file exists
+# in a writable PCH directory.
+pch_file=pch_dir/Test_name.pch
+mkdir -p pch_dir
+echo dummy > $pch_file
+chmod a-w $pch_file
+eccp --cpfe_only --pch --pch_dir pch_dir --pch_messages "$@" || exit
+# The dummy file must have been replaced by an actual PCH file.
+if [ ! -f $pch_file ] || grep -qx dummy $pch_file; then
+  echo "error: $pch_file was not replaced"
+  exit 1
+fi
