@@ -1,0 +1,113 @@
+edg-first-stage-il -DTEST_NUMBER=2 --il_display --no_il_lower --c++20 --g++ --gnu_version=150000 Test_name.c
+func-scope dynamic-init#1
+destructor:              file-scope routine#1: ~T
+lifetime:                func-scope object-lifetime#1
+next_in_destruction_list:
+                         NULL
+constant:                func-scope constant#1: T{}
+
+func-scope object-lifetime#1
+entity:                  func-scope dynamic-init#2
+kind:                    olk_expr_temporary
+destructions:            func-scope dynamic-init#1
+parent_lifetime:         func-scope object-lifetime#2
+
+func-scope dynamic-init#3
+destructor:              file-scope routine#1: ~T
+lifetime:                func-scope object-lifetime#3
+next_in_destruction_list:
+                         NULL
+constant:                func-scope constant#2: T{}
+
+func-scope dynamic-init#4
+destructor:              file-scope routine#2: ~C
+lifetime:                func-scope object-lifetime#4
+next_in_destruction_list:
+                         NULL
+constant:                func-scope constant#3: C{}
+
+func-scope object-lifetime#4
+entity:                  func-scope dynamic-init#5
+kind:                    olk_expr_temporary
+destructions:            func-scope dynamic-init#4
+parent_lifetime:         func-scope object-lifetime#3
+
+func-scope dynamic-init#6
+destructor:              file-scope routine#2: ~C
+lifetime:                func-scope object-lifetime#5
+next_in_destruction_list:
+                         NULL
+constant:                func-scope constant#4: C{}
+
+func-scope object-lifetime#5
+entity:                  func-scope dynamic-init#7
+kind:                    olk_expr_temporary
+destructions:            func-scope dynamic-init#6
+parent_lifetime:         func-scope object-lifetime#3
+
+func-scope object-lifetime#3
+entity:                  func-scope dynamic-init#8
+kind:                    olk_expr_temporary
+destructions:            func-scope dynamic-init#3
+parent_lifetime:         func-scope object-lifetime#2
+
+func-scope dynamic-init#7
+variable:                func-scope variable#1: x
+init_expr_lifetime:      func-scope object-lifetime#5
+kind:                    dik_expression
+expression:              func-scope expr-node#1
+
+func-scope variable#1
+  name:                  func-scope id-name#1: "x"
+  decl_position.seq:     36
+init_kind:               initk_dynamic
+dynamic:                 func-scope dynamic-init#7
+
+func-scope dynamic-init#5
+variable:                func-scope variable#2: y
+init_expr_lifetime:      func-scope object-lifetime#4
+kind:                    dik_expression
+expression:              func-scope expr-node#2
+
+func-scope variable#2
+  name:                  func-scope id-name#2: "y"
+  decl_position.seq:     36
+init_kind:               initk_dynamic
+dynamic:                 func-scope dynamic-init#5
+
+func-scope dynamic-init#8
+variable:                func-scope variable#3
+init_expr_lifetime:      func-scope object-lifetime#3
+includes_struct_binding_inits:
+                         TRUE
+kind:                    dik_expression
+expression:              func-scope expr-node#3
+
+func-scope variable#3
+  decl_position.seq:     36
+bindings:                func-scope variable#1
+init_kind:               initk_dynamic
+dynamic:                 func-scope dynamic-init#8
+
+func-scope variable#4
+  name:                  func-scope id-name#3: "u"
+  decl_position.seq:     37
+init_kind:               initk_binding
+
+func-scope variable#5
+  name:                  func-scope id-name#4: "v"
+  decl_position.seq:     37
+init_kind:               initk_binding
+
+func-scope dynamic-init#2
+variable:                func-scope variable#6
+init_expr_lifetime:      func-scope object-lifetime#1
+kind:                    dik_expression
+expression:              func-scope expr-node#4
+
+func-scope variable#6
+  decl_position.seq:     37
+bindings:                func-scope variable#4
+init_kind:               initk_dynamic
+dynamic:                 func-scope dynamic-init#2
+

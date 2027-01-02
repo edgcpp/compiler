@@ -2035,7 +2035,9 @@ constant and expr_kind is not already a constant expression kind.
   }  /* if */
   push_expr_stack(expr_kind, expr_stack_entry,
                   /*force_object_lifetime=*/FALSE,
-                  /*suppress_object_lifetime=*/FALSE);
+                  /*suppress_object_lifetime=*/
+                             is_full_expr && is != NULL &&
+                             is->temps_in_curr_object_lifetime);
   if (is_full_expr) {
     transfer_expr_context_if_applicable(*saved_expr_stack);
     if (is != NULL) is->elements_are_full_expressions = FALSE;
